@@ -93,22 +93,22 @@ flowchart TD
 
 `GET /api/v1/health` returns `status`, `version`, `startedAt`, `uptimeSeconds`, `displayMode`, `firstFrameMs`, `clockSynchronized` and `environment`.
 
-### 1.8 Deploy scripts ✅ (untested on the Pi ⏳)
+### 1.8 Deploy scripts ✅ (run on the Pi 2026-11-24)
 
 - [x] `deploy/pi/deskdashboard.service` (from [02 §7](../02-raspberry-pi-setup.md#7-boot-straight-into-the-dashboard), changed to `Type=notify` and `TimeoutStopSec=15`)
 - [x] `deploy/pi/50-deskdashboard.rules` (polkit: time zone, reboot, power off)
 - [x] `deploy/pi/appsettings.Production.json`: bootstrap template, copied once, never overwritten
 - [x] `deploy/pi/setup.sh`: idempotent. Installs the packages (plus whichever `libicuNN` the release has), appends the panel block to `config.txt` between marker comments, updates `cmdline.txt` (with backups of both), creates the service user and directories, installs the unit, the polkit rule and a narrow sudoers rule, disables `getty@tty1`, turns Wi-Fi power save off with a NetworkManager drop-in, and caps the journal at 50 MB. Options: `ROTATE`, `SKIP_DISPLAY_CONFIG`, `TOUCH_MATRIX` (strategy B), `DISABLE_BLUETOOTH`.
 - [x] `deploy/scripts/deploy.ps1`: publish (`linux-arm64`, self-contained, ReadyToRun) → tarball → scp → stop, replace `/opt/deskdashboard`, start → last 25 journal lines → `GET /api/v1/health`. `-FirstTime` copies `deploy/pi/` and runs `setup.sh` first.
-- [ ] **Needs the Pi:** run `deploy.ps1 -FirstTime` end to end
+- [x] **Needs the Pi:** run `deploy.ps1 -FirstTime` end to end (2026-11-24). It found three app bugs (DRM card path, first-frame timing, shutdown hang) and one `setup.sh` issue (duplicate panel block); all fixed. See Notes.
 
-### 1.9 Boot polish (written; ⏳ verify on the Pi)
+### 1.9 Boot polish ✅ (verified on the Pi 2026-11-24)
 
 `setup.sh` applies `disable_splash=1`, `quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0`, and disables getty on tty1. The DRM backend draws no cursor.
 
-- [ ] **Needs the Pi:** from power-on to the clock there's no text, cursor or rainbow splash on the panel. Note anything that still shows.
+- [x] **Needs the Pi:** from power-on to the clock there's no text, cursor or rainbow splash on the panel. At first, text did show: cloud-init's banners, and the kernel console on tty1 (sideways, then rotated). Fixed by disabling cloud-init and moving the console to `console=tty3`; `setup.sh` now does both. Now clean.
 
-### 1.10 On-panel verification ⏳ (needs Phase 0 0.4 and 0.5)
+### 1.10 On-panel verification ✅ except steps 6 (true offline boot) and 7 (full design checklist)
 
 1. Set `Display:Rotation`, `Display:RotationStrategy` and `Display:DrmCard` in `/etc/deskdashboard/appsettings.Production.json` from the Phase 0 results.
 2. `./deploy/scripts/deploy.ps1 -FirstTime`, then reboot.
@@ -124,13 +124,13 @@ flowchart TD
 
 | Item | Value |
 |---|---|
-| Power-on → clock visible | |
-| `firstFrameMs` (health endpoint) | |
-| Idle CPU % (seconds hidden) / RSS MB | |
-| Restart ×5 clean? | |
-| Boot shows any text, cursor or splash? | |
-| NOT SYNCED shown offline, cleared on sync? | |
-| Clock legible from your seat (distance) | |
+| Power-on → clock visible | About 25–30 s (the app logs its first frame 22.4 s after the kernel starts, plus the firmware stage). Not timed by hand. |
+| `firstFrameMs` (health endpoint) | **1.6 s** warm restart; **5.9 s** on a cold boot (slightly over the 5 s target, from cold disk caches) |
+| Idle CPU % (seconds hidden) / RSS MB | **1.3 %** with seconds **shown** (60 s); RSS **192 MB** (44 MB anonymous, 127 MB file-backed) |
+| Restart ×5 clean? | **Yes**, about 1 s each, after the shutdown fix. Before it, every stop hit the 15 s timeout and SIGKILL. One later restart spent 10 s in dispose; not reproduced. |
+| Boot shows any text, cursor or splash? | **No** (after disabling cloud-init and `console=tty3`) |
+| NOT SYNCED shown offline, cleared on sync? | **Yes**, seen briefly after boot and when simulated (clearing the kernel sync flag with `date -s`); it clears at the next check after sync. The badge was clipped at the top (negative margins) and is fixed. A true offline boot isn't tested yet. |
+| Clock legible from your seat (distance) | **Yes**: legible and looks good |
 
 Measured on the dev PC (Windows, Debug build), 2026-11-24: first frame at roughly 0.5 s, and `/api/v1/health` answers.
 
@@ -146,6 +146,8 @@ Measured on the dev PC (Windows, Debug build), 2026-11-24: first frame at roughl
 | Not-yet-built widgets | A `placeholder` widget type | The default layout keeps its real column widths (400 / * / 360) until Weather and KVM exist |
 | Data dir on Windows | `%LOCALAPPDATA%\DeskDashboard` | So `settings.json` works in development without admin rights |
 | Unit type | `Type=notify` | `UseSystemd()` reports ready after Kestrel and the services start |
+| DRM device | `/dev/dri/by-path/platform-gpu-card` | vc4 and v3d come up as card0/card1 in either order, depending on the boot |
+| Boot console | `console=tty3`; cloud-init disabled after the first boot | Keeps boot text off the panel |
 
 ## Notes and surprises
 
@@ -153,10 +155,17 @@ Measured on the dev PC (Windows, Debug build), 2026-11-24: first frame at roughl
 - **Avalonia 12:** `IsHoldingEnabled` and `IsHoldWithMouseEnabled` became attached properties, and the holding event has no position (the host remembers the press position).
 - **`tools/gen-theme.cs`** now sets `#:property PublishAot=false`. File-based apps default to Native AOT, which pulled in an ILCompiler package with a security advisory (NU1903) on every theme check.
 
+- **2026-11-24, first deploy on the Pi:**
+  - **DRM card swapped:** this boot vc4 was `card0` (it was `card1` in Phase 0), so `drmModeGetResources` failed with EOPNOTSUPP on the v3d node. Default changed to udev's `/dev/dri/by-path/platform-gpu-card`.
+  - **`firstFrameMs` null on DRM:** in single-view mode the view attaches as soon as it's assigned as `MainView`, so the `AttachedToVisualTree` handler must be added first.
+  - **Stop hung until SIGKILL:** after Avalonia's loop ends, the main thread keeps Avalonia's `SynchronizationContext`, so `web.StopAsync(...).GetResult()` deadlocked on continuations posted to a stopped dispatcher. The host is now stopped and disposed on the thread pool.
+  - **Boot-file edits lost:** `/boot/firmware` is FAT, and pulling the power a few minutes after an edit lost it. Run `sync` after editing; `setup.sh` now does.
+  - **NOT SYNCED badge clipped:** negative top margins pushed it into the card's padding, where `WidgetHost` clips.
+
 ## Exit criteria
 
-- [ ] After a power cycle, the Pi shows the clock with no human interaction
-- [ ] `deploy.ps1` updates it in one command
+- [x] After a power cycle, the Pi shows the clock with no human interaction
+- [x] `deploy.ps1` updates it in one command
 - [x] Clock, layout, settings store and widget isolation are covered by tests (50 tests, all passing)
 
 ## Docs to update when done

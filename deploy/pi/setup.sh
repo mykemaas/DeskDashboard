@@ -82,6 +82,8 @@ EOF
     if [[ $new != *"video=HDMI-A-1:"* ]]; then
         new="video=HDMI-A-1:320x1480,rotate=${ROTATE} $new"
     fi
+    # Kernel and boot messages go to tty3, not the panel's tty1 (Phase 1: text showed during boot).
+    new="$(sed -E 's/(^| )console=tty1( |$)/\1console=tty3\2/' <<<"$new")"
     for flag in quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0; do
         [[ " $new " == *" $flag "* ]] || new="$new $flag"
     done
@@ -93,6 +95,14 @@ EOF
     else
         note "cmdline.txt already set"
     fi
+fi
+
+# ---------------------------------------------------------------- cloud-init
+# Raspberry Pi Imager applies its settings with cloud-init on the first boot. After that it only
+# prints banners and network tables to the console on every boot, so switch it off.
+if [[ -d /etc/cloud && ! -e /etc/cloud/cloud-init.disabled ]]; then
+    touch /etc/cloud/cloud-init.disabled
+    note "cloud-init disabled (it already ran on the first boot)"
 fi
 
 # ---------------------------------------------------------------- user and directories
@@ -170,6 +180,8 @@ if [[ -x /opt/deskdashboard/DeskDashboard.App ]]; then
 else
     note "No app in /opt/deskdashboard yet. Deploy it from the dev PC: ./deploy/scripts/deploy.ps1"
 fi
+# The boot partition is FAT and Linux caches its writes: flush them, or pulling the power can lose the edits.
+sync
 if [[ $REBOOT_NEEDED == 1 ]]; then
     note "Display config changed: reboot to apply (sudo reboot)."
 fi

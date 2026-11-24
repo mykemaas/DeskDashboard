@@ -129,6 +129,8 @@ Also append these to the end of the same line, for a clean, silent boot:
 quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0
 ```
 
+Also change `console=tty1` to **`console=tty3`**, so kernel and boot messages go to a console the panel doesn't show, and disable cloud-init once the first boot has applied Imager's settings: `sudo touch /etc/cloud/cloud-init.disabled`. Otherwise cloud-init prints banners and network tables on every boot. Then run **`sudo sync`**: `/boot/firmware` is FAT, and an edit can be lost if the power is pulled soon after. `setup.sh` does all three.
+
 > **About rotation:** `rotate=90` rotates the **text console** (fbcon) and sets a panel-orientation hint. A DRM app like ours draws to the raw 320×1480 framebuffer, so **the app must rotate its own output** (see [03-dashboard-app.md § Rotation](03-dashboard-app.md#rotation-and-touch-mapping)). Whether to use 90 or 270 depends on which way you mount the screen.
 
 Reboot. The console text should appear in landscape.
@@ -259,7 +261,7 @@ The Pi 4 has **no real-time clock**, so the time is wrong until NTP syncs.
 | App crash loop | `journalctl -u deskdashboard -b -e` |
 | "Permission denied /dev/dri/card*" | Is the service user in the `video` and `render` groups? |
 | Touch offset or mirrored | Revisit step 4; check the calibration matrix and the app's rotation setting. |
-| Wrong DRM card | On a Pi 4 with KMS, the HDMI output is usually `/dev/dri/card1` (`card0` is the V3D render node). Set `Display:DrmCard` in config. |
+| Wrong DRM card | On a Pi 4 with KMS, vc4 (HDMI) and v3d come up as `card0`/`card1` in either order, so use `/dev/dri/by-path/platform-gpu-card` (the default). `drmModeGetResources failed` means the path points at the v3d node. Set `Display:DrmCard` in config. |
 | Screen doesn't turn off when the PCs sleep | Check `GET /api/v1/kvm/state` for each machine's power state. Check the backlight method in [09](09-kvm-control-hardware.md#screen-backlight-screen-power). |
 | KVM doesn't switch from the dashboard | Test with `gpioset` by hand ([09](09-kvm-control-hardware.md)). Check the optocoupler's output polarity. Check the service user is in the `gpio` group. |
 | Random reboots or lightning-bolt icon | Undervoltage: `vcgencmd get_throttled`. Raise the Pi buck converter to 5.1–5.2 V, or use thicker wires. |

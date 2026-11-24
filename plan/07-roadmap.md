@@ -73,8 +73,8 @@ flowchart LR
 - [ ] Theme: dark palette, embedded fonts, card style. *(Done except the on-panel checklist.)* Generate `Theme.axaml` and `ThemeVariants.g.cs` with `dotnet run tools/gen-theme.cs` ([design/01 § Mapping to Avalonia](design/01-design-system.md#mapping-to-avalonia-themeaxaml)), add `gen-theme -- --check` to the build, and check the items in [design/README.md § Validate on the panel](design/README.md#validate-on-the-panel)
 - [x] **Clock widget**, with the NTP-sync indicator and tests
 - [x] `/api/v1/health`
-- [ ] `deploy/pi/` (systemd unit, `setup.sh` with Wi-Fi power-save off, polkit rule) and `deploy/scripts/deploy.ps1` *(written 2026-11-24; tick after the first run on the Pi)*
-- [ ] Boot polish: quiet boot, no cursor, getty disabled, `disable_splash` *(in `setup.sh`; verify on the Pi)*
+- [x] `deploy/pi/` (systemd unit, `setup.sh` with Wi-Fi power-save off, polkit rule) and `deploy/scripts/deploy.ps1` *(first run on the Pi 2026-11-24)*
+- [x] Boot polish: quiet boot, no cursor, getty disabled, `disable_splash`, kernel console on tty3, cloud-init disabled *(verified on the Pi 2026-11-24)*
 
 **Exit criteria:** after a power cycle, the Pi shows the clock with no human interaction. `deploy.ps1` updates it in one command.
 
