@@ -250,7 +250,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 - [ ] ~~**If there's a status line:** wire opto #2 to GPIO27 ([09](../09-kvm-control-hardware.md)), then `gpioget -c gpiochip0 27` while on each port.~~ No status line.
 - [ ] If the opto won't toggle the switch: re-check the polarity, then measure the voltage across the opto output while it's on (it should be under 0.4 V). Fall back to a photoMOS relay or a relay module.
 
-**Record:** [Results § KVM control](#kvm-control). Also save a photo of the wiring to `hardware/kvm/`.
+**Record:** [Results § KVM control](#kvm-control). Also save a photo of the wiring to `hardware/kvm/`: [optocoupler-wiring.jpg](../../hardware/kvm/optocoupler-wiring.jpg) (2026-11-24).
 
 **Done when:** 20 out of 20 pulses toggle correctly, and the status line's existence is known (yes or no).
 
