@@ -34,7 +34,8 @@ public static partial class Program
                 Console.WriteLine("""
                     UsbDiscover list
                     UsbDiscover discover [--rounds N] [--settle seconds] [--pi pi@deskdash.local]
-                        Without --pi it asks you to switch the KVM. With --pi it presses the KVM
+                        Without --pi you press the KVM front button; it detects each switch from the
+                        USB changes (no keypress, since the keyboard moves). With --pi it presses the KVM
                         button through the Pi over SSH (gpioset on GPIO17), always an even number of times.
                     UsbDiscover watch      log device arrivals/removals, suspend/resume, display state, lock
                     """);
@@ -71,10 +72,8 @@ public static partial class Program
         {
             Console.WriteLine($"--- round {r}/{rounds}");
             var here = Snapshot();
-            Switch(pi, "Switch the KVM to the OTHER PC, then press Enter", settleSeconds);
-            var away = Snapshot();
-            Switch(pi, "Switch the KVM BACK to this PC, then press Enter", settleSeconds);
-            var back = Snapshot();
+            var away = Switch(pi, here, "Press the KVM's front button to switch to the OTHER PC", settleSeconds);
+            var back = Switch(pi, away, "Now press the KVM's front button again to come BACK to this PC", settleSeconds);
 
             var disappeared = here.Keys.Except(away.Keys, StringComparer.OrdinalIgnoreCase).Select(k => here[k]).OrderBy(d => d.VidPid).ToList();
             var reappeared = back.Keys.Except(away.Keys, StringComparer.OrdinalIgnoreCase).Select(k => back[k]).OrderBy(d => d.VidPid).ToList();
@@ -114,14 +113,34 @@ public static partial class Program
         return stable ? 0 : 2;
     }
 
-    private static void Switch(string? pi, string prompt, int settleSeconds)
+    /// <summary>
+    /// Switches the KVM once and returns the settled snapshot afterwards. Without --pi there is no keypress
+    /// (the keyboard moves with the KVM): it waits until the USB devices change, then until they stop changing.
+    /// </summary>
+    private static Dictionary<string, UsbDevice> Switch(string? pi, Dictionary<string, UsbDevice> before, string prompt, int settleSeconds)
     {
         if (pi is null)
         {
-            Console.Write(prompt + " ");
-            Console.ReadLine();
-            Thread.Sleep(1000);
-            return;
+            Console.WriteLine($"{prompt} (waiting for the USB devices to change; no keypress needed)");
+            var deadline = DateTime.UtcNow.AddMinutes(3);
+            var current = Snapshot();
+            while (current.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(before.Keys))
+            {
+                if (DateTime.UtcNow > deadline) throw new TimeoutException("no USB change within 3 minutes");
+                Thread.Sleep(500);
+                current = Snapshot();
+            }
+            // Settle: the set must stay the same for settleSeconds.
+            var stableSince = DateTime.UtcNow;
+            while (DateTime.UtcNow - stableSince < TimeSpan.FromSeconds(settleSeconds))
+            {
+                Thread.Sleep(500);
+                var next = Snapshot();
+                if (!next.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(current.Keys)) { current = next; stableSince = DateTime.UtcNow; }
+            }
+            Console.WriteLine($"(USB change detected and settled: {before.Count} -> {current.Count} devices)");
+            Console.Beep();
+            return current;
         }
         var sw = Stopwatch.StartNew();
         using var p = Process.Start(new ProcessStartInfo("ssh", $"{pi} \"gpioset -t 200ms,0 -c gpiochip0 17=1\"") { UseShellExecute = false })!;
@@ -129,6 +148,7 @@ public static partial class Program
         if (p.ExitCode != 0) throw new InvalidOperationException($"ssh/gpioset failed with exit code {p.ExitCode}");
         Console.WriteLine($"(pressed the KVM button via {pi} in {sw.ElapsedMilliseconds} ms; waiting {settleSeconds} s)");
         Thread.Sleep(TimeSpan.FromSeconds(settleSeconds));
+        return Snapshot();
     }
 }
 
