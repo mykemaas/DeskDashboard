@@ -111,10 +111,10 @@ flowchart TD
     Start(["SelectAsync(target)"]) --> Same{"Current = target,<br/>confirmed recently?"}
     Same -->|"yes"| Noop(["No-op"])
     Same -->|"no"| Pulse["Pulse GPIO17 for 200 ms"]
-    Pulse --> Wait{"Confirmation within 3 s?"}
+    Pulse --> Wait{"Confirmation within 5 s?"}
     Wait -->|"target reports present,<br/>or previous PC reports absent,<br/>or status line = target port"| Ok(["Show 'Switched ✓'"])
     Wait -->|"confirmed the wrong PC<br/>(state was unknown)"| Count{"Fewer than<br/>2 pulses so far?"}
-    Count -->|"yes"| Lockout["Wait out 1.5 s lockout"] --> Pulse
+    Count -->|"yes"| Lockout["Wait out 3 s lockout"] --> Pulse
     Count -->|"no"| Unc
     Wait -->|"nothing"| Unc(["Show 'Switched? (unconfirmed)'<br/>stop pulsing"])
 ```
@@ -122,7 +122,7 @@ flowchart TD
 "Previous PC reports absent" covers a sleeping target PC, which can't report for itself.
 
 - `ToggleAsync()` (from the agent hotkey) just pulses, then confirms.
-- **Guard rails:** a 1.5 s lockout between pulses; a maximum of 2 pulses per request; every pulse is logged.
+- **Guard rails:** a 3 s lockout between pulses (Phase 0.7: presses 2.3 s apart were unreliable, ≥ 5 s apart gave 20/20, and a PC sees its USB devices change 2.5–3 s after a press); a maximum of 2 pulses per request; every pulse is logged.
 
 ### API additions (token required)
 

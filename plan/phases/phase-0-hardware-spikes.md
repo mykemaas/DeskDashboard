@@ -237,7 +237,7 @@ The display's power comes from buck #2, so cut that feed with a relay.
 Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Interface circuit](../09-kvm-control-hardware.md#interface-circuit-parts-purchased-35-mm-trs-cable--optocoupler): GPIO17 → 330 Ω → LED anode, cathode → GND, collector → the higher-voltage contact, emitter → the lower one.
 
 - [ ] Check the KVM's **front button still works**, with the opto idle.
-- [ ] Pulse it by hand. Use `gpioset --version` to see which syntax applies:
+- [x] Pulse it by hand. Use `gpioset --version` to see which syntax applies:
 
   ```bash
   # libgpiod v2:
@@ -246,7 +246,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
   gpioset --mode=time --usec=200000 gpiochip0 17=1
   ```
 
-- [ ] **Reliability:** 20 pulses, 2 s apart. Each must toggle exactly once. Then try pulse lengths of 50, 100, 200 and 500 ms, and find the shortest reliable one. Keep about 2× that as the default.
+- [x] **Reliability:** 20 pulses, 2 s apart. Each must toggle exactly once. Then try pulse lengths of 50, 100, 200 and 500 ms, and find the shortest reliable one. Keep about 2× that as the default.
 - [ ] **If there's a status line:** wire opto #2 to GPIO27 ([09](../09-kvm-control-hardware.md)), then `gpioget -c gpiochip0 27` while on each port.
 - [ ] If the opto won't toggle the switch: re-check the polarity, then measure the voltage across the opto output while it's on (it should be under 0.4 V). Fall back to a photoMOS relay or a relay module.
 
@@ -370,16 +370,16 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 
 | Item | Value |
 |---|---|
-| Wire colours → T / R / S | |
-| Button shorts which pair | |
-| Voltages T–S / R–S / T–R (port 1 selected) | |
+| Wire colours → T / R / S | Cable has **red, black, white** wires. Mapping to T/R/S not recorded (not needed). |
+| Button shorts which pair | **Red–black**: shorting them switches the KVM. |
+| Voltages T–S / R–S / T–R (port 1 selected) | Red to black **+3 V** (red is positive). Other pairs not measured. |
 | Voltages T–S / R–S / T–R (port 2 selected) | |
-| Status line present? Which conductor? | |
-| Button short-circuit current | |
-| Optocoupler part / module? | |
-| Opto output voltage when on | |
-| 20/20 pulses OK? | |
-| Shortest reliable pulse / chosen default | |
+| Status line present? Which conductor? | Not measured yet. **White** is the candidate: measure white to black on each port. |
+| Button short-circuit current | Not measured |
+| Optocoupler part / module? | **Module**: "bestep" 1-channel PC817C isolation board (sold as LBTODH "3-5 V 12 V 24 V"). Input: INPUT+ / INPUT−, R1 = **1 kΩ** (measured 0.98 kΩ), red indicator LED. Output: VCC / OUT / GND, with R2 pull-up from VCC to OUT. Wiring: INPUT+ → GPIO17 (pin 11), INPUT− → GND (pin 9), OUT → KVM **red**, output GND → KVM **black**, **VCC unconnected**, white taped off. On 3.3 V the indicator LED lights brightly. |
+| Opto output voltage when on | Not measured. On an ohmmeter (nothing else connected), OUT–GND reads OL when off and about 2.5 kΩ when on. That's enough to trigger the KVM. |
+| 20/20 pulses OK? | **Yes, 20/20 at 200 ms, with presses ≥ 5 s apart.** Checked automatically from the dev PC: its HID keyboard/mouse count goes 6 → 3 when the KVM leaves it, and Windows notices 2.5–3.1 s after the pulse. A run with presses 2.3 s apart scored 10/20, either because the check came too early or because the KVM ignores presses during a switch. The app should keep presses ≥ 3 s apart and wait ≥ 5 s for confirmation. |
+| Shortest reliable pulse / chosen default | 50 ms: 0/4. **100 ms: 4/4**, 200 ms: 20/20, 500 ms: 4/4. **Default 200 ms** (2× the shortest reliable). |
 
 ### USB and power discovery
 
