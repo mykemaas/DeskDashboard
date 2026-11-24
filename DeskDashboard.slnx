@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/spikes/">
     <Project Path="spikes/AvaloniaDrmHello/AvaloniaDrmHello.csproj" />
+    <Project Path="spikes/UsbDiscover/UsbDiscover.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/DeskDashboard.App/DeskDashboard.App.csproj" />

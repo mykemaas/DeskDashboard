@@ -1,0 +1,412 @@
+{
+  "machine": "HOME-DESKTOP-PC",
+  "at": "2026-11-24T16:22:06.8922466-05:00",
+  "switchedBy": "pi (pi@deskdash.local)",
+  "settleSeconds": 6,
+  "rounds": 3,
+  "stable": true,
+  "results": [
+    {
+      "round": 1,
+      "disappeared": [
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_00\\C\u00261C9E2D81\u00260\u00260000",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "Logitech USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\\B\u00262B17861B\u00260\u00262",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Composite Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_01\\C\u00261C9E2D81\u00260\u00260001",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_02\\C\u00261C9E2D81\u00260\u00260002",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0610\\A\u0026AB935FC\u00260\u00268",
+          "Vid": "05E3",
+          "Pid": "0610",
+          "Name": "Generic USB Hub",
+          "VidPid": "05E3:0610"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0626\\A\u0026AB935FC\u00260\u00262",
+          "Vid": "05E3",
+          "Pid": "0626",
+          "Name": "Generic SuperSpeed USB Hub",
+          "VidPid": "05E3:0626"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\\B\u00262B17861B\u00260\u00263",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Composite Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_00\\C\u00263367F387\u00260\u00260000",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_01\\C\u00263367F387\u00260\u00260001",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        }
+      ],
+      "reappeared": [
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_00\\C\u00261C9E2D81\u00260\u00260000",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "Logitech USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\\B\u00262B17861B\u00260\u00262",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Composite Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_01\\C\u00261C9E2D81\u00260\u00260001",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_02\\C\u00261C9E2D81\u00260\u00260002",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0610\\A\u0026AB935FC\u00260\u00268",
+          "Vid": "05E3",
+          "Pid": "0610",
+          "Name": "Generic USB Hub",
+          "VidPid": "05E3:0610"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0626\\A\u0026AB935FC\u00260\u00262",
+          "Vid": "05E3",
+          "Pid": "0626",
+          "Name": "Generic SuperSpeed USB Hub",
+          "VidPid": "05E3:0626"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\\B\u00262B17861B\u00260\u00263",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Composite Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_00\\C\u00263367F387\u00260\u00260000",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_01\\C\u00263367F387\u00260\u00260001",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        }
+      ],
+      "appearedWhileAway": []
+    },
+    {
+      "round": 2,
+      "disappeared": [
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_00\\C\u00261C9E2D81\u00260\u00260000",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "Logitech USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\\B\u00262B17861B\u00260\u00262",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Composite Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_01\\C\u00261C9E2D81\u00260\u00260001",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_02\\C\u00261C9E2D81\u00260\u00260002",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0610\\A\u0026AB935FC\u00260\u00268",
+          "Vid": "05E3",
+          "Pid": "0610",
+          "Name": "Generic USB Hub",
+          "VidPid": "05E3:0610"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0626\\A\u0026AB935FC\u00260\u00262",
+          "Vid": "05E3",
+          "Pid": "0626",
+          "Name": "Generic SuperSpeed USB Hub",
+          "VidPid": "05E3:0626"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\\B\u00262B17861B\u00260\u00263",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Composite Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_00\\C\u00263367F387\u00260\u00260000",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_01\\C\u00263367F387\u00260\u00260001",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        }
+      ],
+      "reappeared": [
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_00\\C\u00261C9E2D81\u00260\u00260000",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "Logitech USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\\B\u00262B17861B\u00260\u00262",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Composite Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_01\\C\u00261C9E2D81\u00260\u00260001",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_02\\C\u00261C9E2D81\u00260\u00260002",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0610\\A\u0026AB935FC\u00260\u00268",
+          "Vid": "05E3",
+          "Pid": "0610",
+          "Name": "Generic USB Hub",
+          "VidPid": "05E3:0610"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0626\\A\u0026AB935FC\u00260\u00262",
+          "Vid": "05E3",
+          "Pid": "0626",
+          "Name": "Generic SuperSpeed USB Hub",
+          "VidPid": "05E3:0626"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\\B\u00262B17861B\u00260\u00263",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Composite Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_00\\C\u00263367F387\u00260\u00260000",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_01\\C\u00263367F387\u00260\u00260001",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        }
+      ],
+      "appearedWhileAway": []
+    },
+    {
+      "round": 3,
+      "disappeared": [
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_00\\C\u00261C9E2D81\u00260\u00260000",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "Logitech USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\\B\u00262B17861B\u00260\u00262",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Composite Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_01\\C\u00261C9E2D81\u00260\u00260001",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_02\\C\u00261C9E2D81\u00260\u00260002",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0610\\A\u0026AB935FC\u00260\u00268",
+          "Vid": "05E3",
+          "Pid": "0610",
+          "Name": "Generic USB Hub",
+          "VidPid": "05E3:0610"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0626\\A\u0026AB935FC\u00260\u00262",
+          "Vid": "05E3",
+          "Pid": "0626",
+          "Name": "Generic SuperSpeed USB Hub",
+          "VidPid": "05E3:0626"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\\B\u00262B17861B\u00260\u00263",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Composite Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_00\\C\u00263367F387\u00260\u00260000",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_01\\C\u00263367F387\u00260\u00260001",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        }
+      ],
+      "reappeared": [
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_00\\C\u00261C9E2D81\u00260\u00260000",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "Logitech USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\\B\u00262B17861B\u00260\u00262",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Composite Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_01\\C\u00261C9E2D81\u00260\u00260001",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_046D\u0026PID_C52B\u0026MI_02\\C\u00261C9E2D81\u00260\u00260002",
+          "Vid": "046D",
+          "Pid": "C52B",
+          "Name": "USB Input Device",
+          "VidPid": "046D:C52B"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0610\\A\u0026AB935FC\u00260\u00268",
+          "Vid": "05E3",
+          "Pid": "0610",
+          "Name": "Generic USB Hub",
+          "VidPid": "05E3:0610"
+        },
+        {
+          "DeviceId": "USB\\VID_05E3\u0026PID_0626\\A\u0026AB935FC\u00260\u00262",
+          "Vid": "05E3",
+          "Pid": "0626",
+          "Name": "Generic SuperSpeed USB Hub",
+          "VidPid": "05E3:0626"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\\B\u00262B17861B\u00260\u00263",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Composite Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_00\\C\u00263367F387\u00260\u00260000",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        },
+        {
+          "DeviceId": "USB\\VID_1A2C\u0026PID_4324\u0026MI_01\\C\u00263367F387\u00260\u00260001",
+          "Vid": "1A2C",
+          "Pid": "4324",
+          "Name": "USB Input Device",
+          "VidPid": "1A2C:4324"
+        }
+      ],
+      "appearedWhileAway": []
+    }
+  ]
+}

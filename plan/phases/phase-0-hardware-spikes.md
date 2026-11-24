@@ -275,15 +275,15 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
   It logs to the console and to `watch-<machine>.log`.
 
 **Steps** (on **Home**, then on **Work**)
-- [ ] `powercfg /a`: record whether **"Standby (S0 Low Power Idle)"** (Modern Standby) or S3 is available.
-- [ ] `UsbDiscover discover`: record the devices that move. Look for the **keyboard**, the **mouse**, and the **KVM's hub chip**.
-- [ ] Repeat `discover` three times. Check that the same devices move every time, and that nothing *stays* on both PCs (which would mean emulation).
-- [ ] `UsbDiscover watch`, then:
-  - [ ] Switch the KVM away and back. Record the event latency and how many events arrive (this sets the debounce).
-  - [ ] Let the display time out (set the display timeout to 1 minute temporarily). Does `GUID_CONSOLE_DISPLAY_STATE = off` arrive?
-  - [ ] Sleep the PC (Start → Sleep), then wake it. Which events arrive? With Modern Standby, does `Suspend` arrive at all?
-  - [ ] Lock the PC (Win+L), and note whether the display-state events differ.
-- [ ] **Choose the matchers:** keyboard and mouse VID/PIDs, the hub VID/PID, or both. Prefer the hub if it moves reliably.
+- [ ] `powercfg /a`: record whether **"Standby (S0 Low Power Idle)"** (Modern Standby) or S3 is available. **Home ✓** (2026-11-24)
+- [ ] `UsbDiscover discover`: record the devices that move. Look for the **keyboard**, the **mouse**, and the **KVM's hub chip**. **Home ✓** (2026-11-24)
+- [ ] Repeat `discover` three times. Check that the same devices move every time, and that nothing *stays* on both PCs (which would mean emulation). **Home ✓** (2026-11-24)
+- [ ] `UsbDiscover watch`, then: **Home ✓** (2026-11-24)
+  - [ ] Switch the KVM away and back. Record the event latency and how many events arrive (this sets the debounce). **Home ✓** (2026-11-24)
+  - [ ] Let the display time out (set the display timeout to 1 minute temporarily). Does `GUID_CONSOLE_DISPLAY_STATE = off` arrive? **Home ✓** (2026-11-24)
+  - [ ] Sleep the PC (Start → Sleep), then wake it. Which events arrive? With Modern Standby, does `Suspend` arrive at all? **Home ✓** (2026-11-24)
+  - [ ] Lock the PC (Win+L), and note whether the display-state events differ. **Home ✓** (2026-11-24)
+- [ ] **Choose the matchers:** keyboard and mouse VID/PIDs, the hub VID/PID, or both. Prefer the hub if it moves reliably. **Home ✓** (2026-11-24)
 
 **Record:** [Results § USB and power discovery](#usb-and-power-discovery), and commit `discover-*.json` to `hardware/kvm/`.
 
@@ -385,15 +385,15 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 
 | Item | Home | Work |
 |---|---|---|
-| Modern Standby (S0) or S3? | | |
-| Devices that move with the KVM (VID:PID, name) | | |
-| KVM hub VID:PID (if visible) | | |
-| Anything that stays on both PCs? | | |
-| Events per switch / time to settle | | |
-| Display-off event arrives? | | |
-| Suspend event arrives? | | |
-| Lock changes display state? | | |
-| **Chosen matchers** | | |
+| Modern Standby (S0) or S3? | **S3** (+ hibernate); S0 Low Power Idle not supported (HOME-DESKTOP-PC) | |
+| Devices that move with the KVM (VID:PID, name) | **046D:C52B** Logitech Unifying receiver; **1A2C:4324** keyboard; the KVM hub (next row). The same 9 USB entries moved in 3/3 rounds ([discover-HOME-DESKTOP-PC.json](../../hardware/kvm/discover-HOME-DESKTOP-PC.json)). | |
+| KVM hub VID:PID (if visible) | **05E3:0610** (Genesys USB 2 hub) + **05E3:0626** (USB 3 hub). The only Genesys hubs on this PC. Visible to WMI, but they don't raise `GUID_DEVINTERFACE_USB_DEVICE` notifications. | |
+| Anything that stays on both PCs? | **No.** Nothing appeared only while away, and everything that left came back. No emulation. | |
+| Events per switch / time to settle | 2 USB-device notifications per switch (receiver + keyboard), 9–400 ms apart. Removal about 2.7 s after the press, arrival about 1.9–2.3 s after (mostly the KVM's own switch time). **Debounce about 1 s.** | |
+| Display-off event arrives? | **Yes**: `CONSOLE_DISPLAY_STATE off` at the 1-minute timeout, `on` when woken | |
+| Suspend event arrives? | **Yes**: `PowerModeChanged Suspend` + `WM_POWERBROADCAST suspend` (preceded by `SessionLock`), and `Resume` on wake. On resume, a non-KVM gamepad (2DC8:301C/310A) re-enumerates, so the agent must filter to the matchers. The KVM devices didn't churn. | |
+| Lock changes display state? | **No**: Win+L only gives `SessionLock`/`SessionUnlock`; the display stays on | |
+| **Chosen matchers** | Present if **any** of `05E3:0610`, `046D:C52B`, `1A2C:4324` is present. Use device notifications on the receiver and keyboard as the trigger, debounce 1 s, then confirm with a WMI snapshot that includes the hub. "Asleep" = `Suspend`, or display `off`. | |
 
 ## Decisions made
 
@@ -401,14 +401,14 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 
 | Decision | Value | Reason |
 |---|---|---|
-| Rotation value and strategy | | |
-| DRM card | | |
-| Touch calibration matrix (if strategy B) | | |
-| Screen-off method (A DPMS, B relay, C fallback) | | |
-| KVM pulse length | | |
-| KVM status input (GPIO27) used? | | |
-| USB matchers per PC | | |
-| "Asleep" signal per PC | | |
+| Rotation value and strategy | **270, strategy A (backend)**, touch board at factory | Avalonia's 90 is the opposite of the console's `rotate=90`; Avalonia rotates touch itself (0.5) |
+| DRM card | `/dev/dri/card1` | HDMI-A-1 is on card1 (0.4) |
+| Touch calibration matrix (if strategy B) | None (identity) | Strategy A (0.5) |
+| Screen-off method (A DPMS, B relay, C fallback) | **A: DPMS from inside the app**, tap to wake | Backlight goes dark, touch keeps working; a relay wouldn't work (back-powered via touch USB) (0.6) |
+| KVM pulse length | **200 ms**, presses ≥ 3 s apart | 100 ms is the shortest reliable; 2.3 s spacing was unreliable (0.7) |
+| KVM status input (GPIO27) used? | **No** | The white wire floats; no status line (0.7) |
+| USB matchers per PC | Home: `05E3:0610`, `046D:C52B`, `1A2C:4324`. Work: TBD | 0.8 discover on each PC |
+| "Asleep" signal per PC | Home: `Suspend` (S3), plus display `off`. Work: TBD | 0.8 watch |
 
 ## Notes and surprises
 
