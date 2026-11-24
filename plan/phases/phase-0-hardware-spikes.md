@@ -98,7 +98,7 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 - [ ] Install the packages from [02 §2](../02-raspberry-pi-setup.md#2-base-system), plus `gpiod` and `stress-ng`.
 - [x] Record the OS release (`cat /etc/os-release`), the kernel (`uname -a`), and the libgpiod version (`gpioset --version`).
 - [x] **Wi-Fi power save off** with `nmcli`, then confirm with `iw dev wlan0 get power_save`.
-- [ ] **DHCP reservation** for the Pi on your router. Record the IP.
+- [x] **DHCP reservation** for the Pi on your router. Record the IP.
 - [ ] **Throttling check:** run `stress-ng --cpu 4 --timeout 300s` and then `vcgencmd get_throttled`. It must return `throttled=0x0`. Also run `vcgencmd measure_temp`.
 - [x] Ping latency from your PC over Wi-Fi: `ping -n 50 <pi-ip>`. Record the average and maximum.
 
@@ -311,8 +311,8 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | LRS-35-12 output, unloaded | |
 | Buck 1, unloaded / at the Pi GPIO under `stress-ng` | |
 | Buck 2, unloaded / with display at full brightness | |
-| `vcgencmd get_throttled` after 5 min of stress | **`0xe0008`** (2026-11-24, `stress-ng --cpu 4` for 300 s, bare board): **no under-voltage** (bits 0/16 clear, so the power rail is fine), but the **soft temperature limit** was active (bit 3) and frequency capping/throttling occurred (bits 17–19). **Thermal, not power.** Needs a heatsink or fan before the throttle criterion passes (risk R27). |
-| Peak SoC temperature under stress | **84.2 °C** (82.3 °C at the end; 56 °C idle) |
+| `vcgencmd get_throttled` after 5 min of stress | **`0xe0008`** (2026-11-24, `stress-ng --cpu 4` for 300 s, bare board): **no under-voltage** (bits 0/16 clear, so the power rail is fine), but the **soft temperature limit** was active (bit 3) and frequency capping/throttling occurred (bits 17–19). **Thermal, not power.** Needs a heatsink or fan before the throttle criterion passes (risk R27). **With stick-on heatsinks** (fresh boot, same test): **`0x80008`**, peak **83.2 °C**. The soft limit was still reached, but no frequency capping or throttling occurred (bits 17–18 clear). Heatsinks alone aren't enough for 5 min of 4-core stress in still air. |
+| Peak SoC temperature under stress | **84.2 °C** bare (82.3 °C at the end; 56 °C idle). **83.2 °C with heatsinks** (51.6 °C idle) |
 | Buck temperatures after 10 min (warm / hot?) | |
 
 ### OS and network
@@ -321,7 +321,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 |---|---|
 | OS release / kernel | Raspberry Pi OS Lite 64-bit, **Debian 13 (trixie)**; kernel **6.18.60+rpt-rpi-v8** (2026-11-03); firmware 2026-09-14 |
 | libgpiod version | **v2.2.1** (`gpioset -t 200ms,0 -c gpiochip0 17=1` syntax) |
-| Pi IP (DHCP reservation) | 192.168.1.132 (DHCP reservation not confirmed yet) |
+| Pi IP (DHCP reservation) | **192.168.1.132** (a placeholder; the real address is reserved on the router), 2026-11-24 |
 | Wi-Fi power save off? | **Yes**: `802-11-wireless.powersave = disable` on `netplan-wlan0-Example WiFi`; `/sbin/iw dev wlan0 get power_save` → off. (`iw` isn't on the user's PATH; use `/sbin/iw`.) |
 | Ping from PC: average / maximum ms | **11 / 46 ms**, 1 of 50 lost (Home PC to the Pi over Wi-Fi, after the stress test) |
 
