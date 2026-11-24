@@ -58,7 +58,7 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 - [x] `git init` in `c:\Git\DeskDashboard`. Add a `.gitignore` for .NET (`bin/`, `obj/`, `artifacts/`, `*.user`, `.vs/`). (2026-11-24)
 - [x] Create `spikes/` at the repo root. (2026-11-24) Spikes are throwaway: they never ship and never get referenced by `src/`.
 - [x] Create `hardware/` for photos, measurements, and wiring notes. (2026-10-29, `hardware/display/`)
-- [ ] First commit: the plan docs.
+- [x] First commit: the plan docs. (2026-11-24, pushed to the private repo `mykemaas/DeskDashboard` on GitHub)
 
 **Done when:** the repo exists with `plan/`, `spikes/`, and `hardware/`.
 
