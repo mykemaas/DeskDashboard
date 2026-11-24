@@ -6,8 +6,8 @@ Detailed, working plans for each roadmap phase. The roadmap ([../07-roadmap.md](
 
 | Phase | Doc | Status | Started | Finished |
 |---|---|---|---|---|
-| 0: Hardware and feasibility spikes | [phase-0-hardware-spikes.md](phase-0-hardware-spikes.md) | 🚧 In progress | 2026-10-29 | |
-| 1: Skeleton, Clock, boot-to-dashboard | [phase-1-skeleton-clock.md](phase-1-skeleton-clock.md) | 🚧 In progress (software done; on-panel checks wait for 0.4/0.5) | 2026-11-24 | |
+| 0: Hardware and feasibility spikes | [phase-0-hardware-spikes.md](phase-0-hardware-spikes.md) | ✅ Done | 2026-10-29 | 2026-11-24 |
+| 1: Skeleton, Clock, boot-to-dashboard | [phase-1-skeleton-clock.md](phase-1-skeleton-clock.md) | 🚧 In progress (software done; on-panel checks now unblocked) | 2026-11-24 | |
 | 2: Weather, touch framework, admin site basics | | ⏳ | | |
 | 3: KVM detection, agent, control | | ⏳ | | |
 | 4: PC Controls | | ⏳ | | |

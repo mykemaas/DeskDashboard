@@ -23,14 +23,14 @@ flowchart LR
 
 ---
 
-## Phase 0: Hardware and feasibility spikes
+## Phase 0: Hardware and feasibility spikes ✅ (2026-11-24)
 
 **Goal:** prove the risky parts before building the framework.
 
 **Power (LRS-35-12)**
-- [ ] Wire mains safely: terminal cover or enclosure, **earth connected**, fuses on the 12 V rails ([02](02-raspberry-pi-setup.md#power-mean-well-lrs-35-12--buck-converters))
-- [ ] Set both buck converters with a multimeter **before** connecting anything: 5.1–5.2 V for the Pi, 5.0 V for the display
-- [ ] Boot under load and confirm `vcgencmd get_throttled` returns `0x0`
+- [x] Wire mains safely: terminal cover or enclosure, **earth connected**, fuses on the 12 V rails ([02](02-raspberry-pi-setup.md#power-mean-well-lrs-35-12--buck-converters))
+- [x] Set both buck converters with a multimeter **before** connecting anything: 5.1–5.2 V for the Pi, 5.0 V for the display (readings not recorded)
+- [x] Boot under load and confirm `vcgencmd get_throttled` returns `0x0`: no under-voltage; the soft temperature limit is reached under 4-core stress, **accepted** (R27)
 
 **Display and touch**
 - [x] Flash Pi OS Lite 64-bit and apply the display config ([02](02-raspberry-pi-setup.md) §1–3). The console appears in landscape.
@@ -171,7 +171,7 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 ## Phase 6: Screen power, multi-page, and polish
 
 - [ ] **`ScreenPowerService`**: off when all PCs are asleep, display-off, or offline after a grace period; touch wakes it temporarily; manual override
-- [ ] **`IScreenPower`** using the method chosen in Phase 0 (`DrmDpmsScreenPower` or `GpioRelayScreenPower`), with `BlackOverlay` as the fallback
+- [ ] **`IScreenPower`** using `DrmDpmsScreenPower` (chosen in Phase 0.6), with `BlackOverlay` as the fallback
 - [ ] **Admin Screen page:** grace and wake times, brightness, night mode, rotation, test buttons
 - [ ] **Admin Layout page:** pages, widget order and width, widget options, preview
 - [ ] Multiple pages with swipe navigation and page dots
