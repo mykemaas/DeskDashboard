@@ -1,0 +1,14 @@
+17:53:39.800 (+   0.020s) watch started on WORK-LAPTOP; logging to watch-WORK-LAPTOP.log. Ctrl+C to stop.
+17:53:39.863 (+   0.064s) registered for USB device and display-state notifications (hwnd 0x12A0D42)
+17:53:39.873 (+   0.074s) CONSOLE_DISPLAY_STATE on
+17:55:00.689 (+  80.890s) CONSOLE_DISPLAY_STATE off
+17:55:00.776 (+  80.977s) SessionSwitch SessionLock
+17:55:07.914 (+  88.115s) CONSOLE_DISPLAY_STATE on
+17:55:17.110 (+  97.311s) SessionSwitch SessionUnlock
+17:55:25.016 (+ 105.217s) SessionSwitch SessionLock
+17:55:39.363 (+ 119.564s) SessionSwitch SessionUnlock
+17:55:48.076 (+ 128.277s) CONSOLE_DISPLAY_STATE off
+17:55:48.200 (+ 128.401s) SessionSwitch SessionLock
+17:56:23.991 (+ 164.192s) CONSOLE_DISPLAY_STATE on
+17:56:29.342 (+ 169.544s) SessionSwitch SessionUnlock
+17:56:50.085 (+ 190.286s) watch stopped
