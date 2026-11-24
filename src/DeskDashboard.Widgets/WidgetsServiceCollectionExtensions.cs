@@ -1,0 +1,17 @@
+using DeskDashboard.Core.Widgets;
+using DeskDashboard.Widgets.Clock;
+using DeskDashboard.Widgets.Placeholder;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DeskDashboard.Widgets;
+
+public static class WidgetsServiceCollectionExtensions
+{
+    /// <summary>Registers the built-in widget types.</summary>
+    public static IServiceCollection AddBuiltInWidgets(this IServiceCollection services)
+    {
+        services.AddWidget<ClockWidgetViewModel, ClockWidgetOptions>("clock", "Clock", minWidth: 280, preferredWidth: 400);
+        services.AddWidget<PlaceholderWidgetViewModel, PlaceholderWidgetOptions>("placeholder", "Placeholder", minWidth: 120);
+        return services;
+    }
+}

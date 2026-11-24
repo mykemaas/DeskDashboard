@@ -1,0 +1,31 @@
+# DeskDashboard: boots straight into the dashboard on the panel (plan/02-raspberry-pi-setup.md § 7).
+# Installed to /etc/systemd/system/ by setup.sh.
+[Unit]
+Description=DeskDashboard
+After=systemd-user-sessions.service
+# Take over tty1 so nothing else draws on the screen
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+# Deliberately no network-online.target: the UI comes up at once and network widgets fill in later.
+
+[Service]
+Type=notify
+User=deskdashboard
+Group=deskdashboard
+SupplementaryGroups=video render input gpio
+WorkingDirectory=/opt/deskdashboard
+EnvironmentFile=-/etc/deskdashboard/secrets.env
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=DESKDASH_CONFIG_DIR=/etc/deskdashboard
+ExecStart=/opt/deskdashboard/DeskDashboard.App --drm
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+# Allow binding port 80 for the API and admin site without running as root
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+TTYPath=/dev/tty1
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

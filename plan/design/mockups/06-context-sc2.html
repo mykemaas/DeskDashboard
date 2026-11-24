@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>06 Game Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const base = () => DD.home({ kvm: { selected: 'home' }, dots: false });
+  const TABS = ['Combat', 'Economy', 'Tech', 'Game', 'Story'];
+  // [icon, label, style, toggle]
+  const G = {
+    Combat:  [['shield', 'God mode', '', 1], ['eye', 'No fog', '', 1], ['bolt', 'No cooldowns', '', 1], ['heart', 'Fast heal', '', 1]],
+    Economy: [['gem', '+5000 minerals'], ['fuel', '+5000 gas'], ['coins', '+5000 both'], ['tag', 'Free units', '', 1], ['house', 'No supply', '', 1]],
+    Game:    [['trophy', 'Win now', 'danger'], ['flag', 'Lose now', 'danger'], ['infinity', 'Keep playing'], ['life', 'Never lose'], ['music', 'Terran Up the Night']]
+  };
+  const sc2 = (tab, states = {}) => DD.ctxPanel({ pc: 'home', name: 'StarCraft II Cheats', tabs: TABS, tab: TABS.indexOf(tab),
+    note: 'Cheats disable achievements', buttons: G[tab], states });
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>06 · Context panel: grouped profile (StarCraft II Cheats)</h1>
+  <p class="lede">A profile with <code>Groups</code> gets a tab strip in its header. There are 4 or 5 buttons per tab, so each button is about 190 px wide, a target you can hit without looking away from the game. The panel remembers the last tab used for each profile.</p>
+
+  <h2>A. Combat tab (all toggles)</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + sc2('Combat'))));</script>
+  <ul class="notes">
+    <li><b>Tabs</b> are 40 px tall and at least 56 px wide. They are a little shorter than the minimum target, but they're full-width hit strips at the top edge of the panel, which is easy to reach.</li>
+    <li>The <b>TOGGLE</b> badge marks codes that are switched off by entering them again. The panel can't read the game's state, so it never shows "on" or "off".</li>
+    <li>The header note comes from the profile's <code>HeaderNote</code>. It is amber because it is a warning, and it is always visible.</li>
+  </ul>
+
+  <h2>B. Economy tab, after "+5000 minerals"</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + sc2('Economy', { 0: 'ok' }))));</script>
+  <ul class="notes"><li>A <code>Chat</code> action takes about 300 ms (Enter, typing, Enter). The tile shows a pressed state for that time and then the ✓ badge.</li></ul>
+
+  <h2>C. Game tab, "Win now" armed</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + sc2('Game', { 0: 'confirm' }))));</script>
+  <ul class="notes"><li>Mission-ending codes use <code>Confirm</code>. They come first in their tab, but they are red, and they still need a second tap within 2 s.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

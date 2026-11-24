@@ -1,0 +1,90 @@
+/* DeskDashboard design tokens.
+   Source of truth for colours, type, spacing, radius and motion.
+   tools/gen-theme.cs generates the app's Resources/Theme.axaml from this file (see ../../01-design-system.md).
+   Keep the format: one `--name: value;` per declaration, inside :root or .night. .night may only change colours. */
+
+:root {
+  /* ---------- Day palette (default, dark) ---------- */
+  --bg:            #0A0D12;  /* panel background, behind cards */
+  --surface:       #131820;  /* cards */
+  --surface-2:     #1B222C;  /* raised: buttons, chips, overlay cards */
+  --surface-3:     #252E3A;  /* pressed / hover */
+  --border:        #263040;  /* 1px card hairline */
+  --scrim:         rgba(5, 7, 10, 0.72); /* behind overlays */
+
+  --text:          #E9EEF5;  /* primary: numerals, labels */
+  --text-2:        #A3AFBF;  /* secondary: captions, units */
+  --text-3:        #667386;  /* tertiary: disabled, hints */
+
+  --home:          #4FC3F7;  /* Home PC accent (configurable per machine) */
+  --home-ink:      #04202C;  /* text on filled Home */
+  --work:          #FFB74D;  /* Work PC accent (configurable per machine) */
+  --work-ink:      #2B1800;
+
+  --ok:            #66BB6A;
+  --warn:          #FFCA28;
+  --danger:        #EF5350;
+  --info:          #90A4FF;
+
+  --sun:           #FFD54F;  /* weather icon tints */
+  --rain:          #64B5F6;
+  --cloud:         #B0BEC5;
+
+  /* ---------- Type ---------- */
+  --font: "Inter", "Segoe UI", system-ui, sans-serif;
+  --fs-display: 120px;   /* clock */
+  --fs-hero:    72px;    /* current temp, volume % */
+  --fs-title:   28px;    /* KVM machine names, panel titles */
+  --fs-body:    20px;    /* default label */
+  --fs-label:   17px;    /* button labels */
+  --fs-caption: 15px;    /* captions, meta */
+  --fs-micro:   13px;    /* badges, units */
+
+  /* ---------- Spacing (4 px base) ---------- */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --gutter: 12px;        /* outer padding and gap between cards */
+
+  /* ---------- Shape ---------- */
+  --r-card: 20px;
+  --r-btn:  16px;
+  --r-chip: 999px;
+
+  /* ---------- Touch ---------- */
+  --touch-min: 56px;     /* smallest hit target */
+  --touch-panel: 120px;  /* context panel buttons */
+
+  /* ---------- Motion ---------- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-press: 90ms;
+  --t-fade: 160ms;
+  --t-slide: 250ms;
+}
+
+/* ---------- Night palette ----------
+   Applied by Night mode (schedule or sunset→sunrise). The only "dimming" we have,
+   since the PWM backlight mod is shelved. Pure black bg so the LCD's light leak is the floor;
+   warm, low-luminance text; accents desaturated and darkened. */
+.night {
+  --bg:        #000000;
+  --surface:   #07080A;
+  --surface-2: #0E1013;
+  --surface-3: #16191D;
+  --border:    #121519;
+
+  --text:      #B9876A;
+  --text-2:    #7A5A47;
+  --text-3:    #5E4636;
+
+  --home:      #2D6F8C;
+  --home-ink:  #000000;
+  --work:      #8F6630;
+  --work-ink:  #000000;
+
+  --ok:        #3E6E40;
+  --warn:      #8C7020;
+  --danger:    #A33B37;
+  --info:      #4F5A8C;
+  --sun:      #8F7A35;
+  --rain:      #3B6890;
+  --cloud:     #5E666B;
+}

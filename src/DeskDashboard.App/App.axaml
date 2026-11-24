@@ -1,0 +1,28 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.DataTemplates>
+    <ui:ViewLocator />
+  </Application.DataTemplates>
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <!-- Generated from tokens.css by tools/gen-theme.cs. Don't edit it by hand. -->
+        <ResourceInclude Source="avares://DeskDashboard.App/Resources/Theme.axaml" />
+        <ResourceInclude Source="avares://DeskDashboard.Core/Styles/Icons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://DeskDashboard.Core/Styles/WidgetHost.axaml" />
+    <!-- Tabular numerals everywhere, so digits don't shift as values change. -->
+    <Style Selector="TextBlock">
+      <Setter Property="FontFeatures" Value="+tnum" />
+    </Style>
+  </Application.Styles>
+</Application>

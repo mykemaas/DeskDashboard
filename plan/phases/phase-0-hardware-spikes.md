@@ -1,0 +1,495 @@
+# Phase 0: Hardware and Feasibility Spikes
+
+**Status:** 🚧 In progress (started 2026-10-29) · **Roadmap:** [07-roadmap.md § Phase 0](../07-roadmap.md#phase-0-hardware-and-feasibility-spikes)
+
+## Goal
+
+Prove every risky hardware and platform assumption **before** building the real app. Phase 0 produces measurements, verified settings, and two throwaway spike programs. It produces no product code.
+
+Every 🔬 *verify* marker in the plan gets answered here:
+
+| Question | Answered in |
+|---|---|
+| Do the bucks hold 5.1 V under load without the Pi throttling? | 0.2 |
+| Do the Waveshare timings work under KMS? | 0.4 |
+| Can Avalonia render through DRM, rotated, with correctly mapped touch, as a non-root user? | 0.5 |
+| Can the Pi turn the screen fully dark without fine soldering (DPMS, or a relay on the display 5 V)? Does touch still work while it is dark? | 0.6 |
+| Does an optocoupler on GPIO17 toggle the KVM reliably? Is there a status line? | 0.7 |
+| Which USB devices move when the KVM switches? | 0.8 |
+| Do the PCs use Modern Standby, and do display-off events arrive? | 0.8 |
+
+## Prerequisites
+
+**Hardware:** Pi 4, microSD card, Waveshare 11.9" display, LRS-35-12, two buck converters (5 A and 3 A), fuse holders and fuses (2 A and 1.5 A), USB-C pigtail, micro-HDMI cable, USB cable for touch, 3.5 mm TRS cable, optocoupler(s), 330 Ω resistor, breadboard and jumpers.
+
+**Tools:** multimeter, wire strippers, small screwdriver, a phone camera. *(Optional for 0.6 B: a 1-channel 5 V relay module with a 3.3 V-compatible input.)*
+
+**On your Windows PC:**
+- .NET 10 SDK
+- Raspberry Pi Imager
+- An SSH key (`ssh-keygen -t ed25519` if you don't have one)
+- Git
+
+## Task order
+
+```mermaid
+flowchart TD
+    T1["0.1 Repo + spikes folder"] --> T5
+    T2["0.2 Bench power"] --> T3["0.3 OS + base setup"]
+    T3 --> T4["0.4 Display + touch bring-up"]
+    T4 --> T5["0.5 Avalonia DRM spike"]
+    T4 --> T6["0.6 Screen-off method"]
+    T3 --> T7["0.7 KVM control interface"]
+    T1 --> T8["0.8 USB + power discovery on PCs"]
+    T5 & T6 & T7 & T8 --> T9["0.9 Record results, update docs"]
+```
+
+Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, for example while waiting on parts.
+
+---
+
+## Tasks
+
+### 0.1 Repository and spikes folder
+
+**Why:** the spike code and plan docs should be under version control from the start.
+
+**Steps**
+- [x] `git init` in `c:\Git\DeskDashboard`. Add a `.gitignore` for .NET (`bin/`, `obj/`, `artifacts/`, `*.user`, `.vs/`). (2026-11-24)
+- [x] Create `spikes/` at the repo root. (2026-11-24) Spikes are throwaway: they never ship and never get referenced by `src/`.
+- [x] Create `hardware/` for photos, measurements, and wiring notes. (2026-10-29, `hardware/display/`)
+- [ ] First commit: the plan docs.
+
+**Done when:** the repo exists with `plan/`, `spikes/`, and `hardware/`.
+
+---
+
+### 0.2 Bench power
+
+**Why:** a bad power rail corrupts SD cards and causes ghost bugs. Prove it before anything else gets connected.
+
+⚠ **Mains safety:** the LRS-35-12 has exposed screw terminals.
+- Do the mains wiring **unplugged**.
+- Fit the terminal cover, or put the supply in an enclosure.
+- **Connect earth (⏚)**, and give the cord strain relief.
+- Never touch the board while it's powered.
+
+**Steps**
+- [ ] Wire mains to L, N and ⏚. Check the LRS-35-12's output with nothing attached (expect about 12.0 V).
+- [ ] Wire 12 V → 2 A fuse → **Buck 1 (5 A)**, and 12 V → 1.5 A fuse → **Buck 2 (3 A)**.
+- [ ] With **no load attached**, adjust Buck 1 to **5.15 V** and Buck 2 to **5.00 V**.
+- [ ] Check the USB-C pigtail polarity with the meter (VBUS +, GND −) before plugging it into the Pi.
+- [ ] Connect the Pi (no display yet), boot any OS image, and measure 5 V at GPIO pins 2/4 against pin 6 **under load**.
+- [ ] Connect the display to Buck 2 and check that it powers up (expect the backlight on and "no signal").
+
+**Record** (in [Results § Power](#power)): voltages unloaded and under load, the measurement point, and any buck heating after 10 minutes.
+
+**Done when:** the Pi measures ≥ 5.05 V at the GPIO header under load, and nothing gets hot. The final throttling check happens in 0.3, once the OS is installed.
+
+---
+
+### 0.3 OS and base setup
+
+**Why:** a clean, reproducible base. These steps become `deploy/pi/setup.sh` in Phase 1.
+
+**Steps**: follow [02 §1–2](../02-raspberry-pi-setup.md#1-flash-the-os):
+- [ ] Flash **Raspberry Pi OS Lite (64-bit)** with Imager: hostname `deskdash`, user, SSH key, Wi-Fi, locale, time zone.
+- [ ] Boot, SSH in, `sudo apt update && sudo apt full-upgrade -y`
+- [ ] Install the packages from [02 §2](../02-raspberry-pi-setup.md#2-base-system), plus `gpiod` and `stress-ng`.
+- [ ] Record the OS release (`cat /etc/os-release`), the kernel (`uname -a`), and the libgpiod version (`gpioset --version`).
+- [ ] **Wi-Fi power save off** with `nmcli`, then confirm with `iw dev wlan0 get power_save`.
+- [ ] **DHCP reservation** for the Pi on your router. Record the IP.
+- [ ] **Throttling check:** run `stress-ng --cpu 4 --timeout 300s` and then `vcgencmd get_throttled`. It must return `throttled=0x0`. Also run `vcgencmd measure_temp`.
+- [ ] Ping latency from your PC over Wi-Fi: `ping -n 50 <pi-ip>`. Record the average and maximum.
+
+**Done when:** you can SSH in by IP, the throttle check shows `0x0`, and Wi-Fi power save is off.
+
+---
+
+### 0.4 Display and touch bring-up
+
+**Why:** the panel's unusual 320×1480 mode must come up under KMS before any app work.
+
+**Steps**: follow [02 §3–4](../02-raspberry-pi-setup.md#3-display-configuration--verify):
+- [ ] Connect the HDMI to **HDMI0**, and the touch USB to the Pi.
+- [ ] Append the Waveshare block to `/boot/firmware/config.txt`, and add `video=HDMI-A-1:320x1480M@60,rotate=90` to `cmdline.txt`.
+- [ ] Reboot. The console should appear **landscape and readable**.
+  - If it's upside down, use `rotate=270`.
+  - Decide which way the panel will be mounted, and record the final value.
+- [ ] `ls -l /dev/dri/`, and use `cat /sys/class/drm/card*-HDMI-A-1/status` to find **which card has HDMI-A-1**. Expect `card1`.
+- [ ] `sudo libinput list-devices`: record the touch device's name, vendor and product IDs, and capabilities.
+- [ ] `sudo libinput debug-events --device /dev/input/eventN`: tap each of the four corners, as the panel is mounted. Record the raw coordinates.
+- [ ] **Rotate Touch button** (on the back of the board): hold it, then repeat the corner taps. Each hold should turn the touch direction one step. Power-cycle the display and check **whether the setting persists**. If it does, the board can match touch to `rotate=90` itself, and strategy B wouldn't need a udev calibration matrix.
+- [ ] **ON/OFF button:** note what a short press does (backlight off?) and what a long press does (the wiki says brightness). Also note whether the state survives a power cycle.
+
+**Record:** [Results § Display and touch](#display-and-touch).
+
+**Done when:** you have a stable landscape console, a known DRM card, and a known touch device with raw coordinates for each corner.
+
+---
+
+### 0.5 Avalonia DRM spike (`spikes/AvaloniaDrmHello`)
+
+**Why:** the whole UI depends on Avalonia rendering through DRM with rotation and correct touch ([R1](../08-risks-and-open-questions.md)).
+
+**What to build** (one small Avalonia app, about 200 lines):
+- **Command-line options:**
+  - `--drm`
+  - `--card /dev/dri/cardN`
+  - `--rotation 0|90|180|270`
+  - `--strategy backend|root`
+- **Startup:** `--drm` uses `StartLinuxDrm(args, card, scaling: 1.0, …)`. Without it, the app starts as a 1480×320 desktop window, for testing on Windows.
+- **Strategy `backend`:** pass the rotation through Avalonia's DRM/framebuffer output options.
+  - First, find the property in the Avalonia version you're using. Look at `DrmOutputOptions` or `LinuxFramebufferPlatformOptions` for an orientation or rotation member.
+  - Record the exact API. If none exists, note that, and use strategy B.
+- **Strategy `root`:** a root `LayoutTransformControl` with a `RotateTransform`, hosting a 1480×320 surface.
+- **Test screen:**
+  - **Four corner buttons** (TL, TR, BL, BR, 120×120 each) that flash when tapped.
+  - A **crosshair and a coordinate label** at the last touch point, plus a short **drag trail**.
+  - An **info line**: resolution, rotation, strategy, time to first frame, and a frame counter.
+  - A **Quit** button, because there's no keyboard.
+- **Startup timing:** log the elapsed time from `Main` to the first rendered frame (`TopLevel.RequestAnimationFrame`) to the console.
+
+**Steps**
+- [x] Pin the Avalonia packages to the latest stable version (11.x, or 12 if it has been released and its DRM backend is confirmed). Record the version. **12.1.6** (2026-11-24; 12.2.0 was a day old, so not used yet). Pinned for the whole repo in `Directory.Packages.props`.
+- [x] Run it on Windows (desktop mode) to sanity-check the layout. (2026-11-24: renders 1480×320, first frame 478 ms on the dev PC.) The spike is in [spikes/AvaloniaDrmHello](../../spikes/AvaloniaDrmHello/README.md), and `dotnet publish` for `linux-arm64` succeeds.
+- [ ] Publish:
+
+  ```
+  dotnet publish spikes/AvaloniaDrmHello -c Release -r linux-arm64 --self-contained -p:PublishReadyToRun=true -o artifacts/spike-drm
+  ```
+
+- [ ] Copy it over: `scp -r artifacts/spike-drm pi@<ip>:~/spike-drm`
+- [ ] **Run as the pi user first:** `~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy backend`
+- [ ] **Strategy A (backend):** does it render landscape? Do all four corner taps hit the right buttons? Does the drag trail follow your finger, without mirroring or swapped axes?
+- [ ] **Strategy B (root),** if A fails or isn't available. Add the udev calibration-matrix rule from [02 §4](../02-raspberry-pi-setup.md#4-touch-verification-and-rotation--verify), reboot, and repeat the tests.
+- [ ] **Run as a non-root service-style user.** Create the `deskdashboard` user from [02 §5](../02-raspberry-pi-setup.md#5-service-account-and-directories), then run `sudo -u deskdashboard ~/spike-drm/...` (copy the spike somewhere that user can read). Confirm there are no permission errors on `/dev/dri` or `/dev/input`.
+- [ ] **Performance:**
+  - Idle CPU: `top -p $(pgrep AvaloniaDrm)` for 60 s with nothing moving.
+  - Memory: `ps -o rss= -p <pid>`.
+  - Startup: the time to first frame.
+  - Smoothness while dragging, by eye.
+- [ ] **Exit and restart cleanly** five times in a row. Check that the console comes back and that DRM releases properly.
+
+**Record:** [Results § Avalonia DRM](#avalonia-drm).
+
+**Done when:** one strategy gives correct rendering and touch as a non-root user. Targets: idle CPU < 5%, RSS < 150 MB, first frame < 5 s.
+
+**If both strategies fail:** try the fallback from R1: `cage` (a Wayland kiosk) with Avalonia on X11 or Xwayland, and `wlr-randr --transform 90`. Record the outcome, and stop to rethink before Phase 1.
+
+---
+
+### 0.6 Screen-off method (no fine soldering)
+
+**Why:** the screen has to go dark when both PCs are asleep ([09 § Screen backlight](../09-kvm-control-hardware.md#screen-backlight-screen-power)).
+
+**Change (2026-10-29):** the PWM backlight mod is **shelved**. The parts are too small to solder comfortably by hand (0603 resistors and SOT23-6 legs). The board investigation is kept under [Notes § PWM mod (shelved)](#pwm-mod-shelved), in case it's ever done with help or better tools. Below are no-solder methods, tested in order. **Stop at the first one that works.**
+
+**Do 0.4 first.**
+
+#### A. Stop the HDMI signal (DPMS): no hardware at all
+
+Many HDMI panels turn their backlight off when the signal goes away. The status LED flashes green for "no signal".
+
+- [ ] **Quick test:** with the console showing, **unplug the HDMI cable**. Does the backlight go fully dark? If so, after how long? Plug it back in. How long until the picture returns, and is it correct?
+- [ ] **Software test:** `sudo sh -c 'echo 4 > /sys/class/graphics/fb0/blank'` (powerdown) blanks the screen; `echo 0` restores it. Does the backlight go dark the same way as when unplugged, or does it only show black?
+- [ ] While it's dark, run `sudo libinput debug-events` and tap: **does touch still report?** Tap-to-wake needs this.
+- [ ] If A works: add a **"DPMS off 10 s"** button to the 0.5 spike that sets the DRM connector's `DPMS` property from inside the Avalonia process (P/Invoke `drmModeConnectorSetProperty`), and confirm that Avalonia keeps rendering correctly afterwards.
+
+#### B. Switch the display's 5 V with a relay module: screw terminals only
+
+The display's power comes from buck #2, so cut that feed with a relay.
+
+- **Part:** a 1-channel 5 V relay module with an optocoupled input and a **high/low trigger jumper** (one that works with a 3.3 V input). It has screw terminals, so there's nothing to solder.
+- **Wiring:**
+  - buck #2 **+5 V → COM**, and **NC → display +5 V**
+  - module VCC → Pi 5 V (pin 2), GND → Pi GND, IN → **GPIO22 (pin 15)**
+  - Using NC means the display is **on whenever the relay is idle** (during boot, or if the app has crashed). This is fail-safe. The app energises the relay to turn the screen off.
+- [ ] `gpioset` GPIO22 on, then off. Does the display cut out and come back? **Time to picture** after power returns, with HDMI already active?
+- [ ] **Back-powering check:** with the relay off, is anything still lit (the status LED, a faint backlight)? The board may partly power itself through the HDMI 5 V pin or the touch USB. Measure the voltage on the display's 5 V input while it's switched off.
+- [ ] **Touch while off:** does `libinput debug-events` still see taps? (The touch chip may be powered by the touch USB from the Pi.) If touch dies, tap-to-wake has to come from elsewhere: the KVM widget wakes it when a PC wakes up, and a tap does nothing.
+- [ ] Ten off/on cycles: the picture comes back correct every time, and the Pi logs no USB or HDMI errors (`dmesg`).
+
+#### C. Last resorts
+
+- **Optocoupler across the ON/OFF button:** this still means soldering two wires to the button's legs. They're bigger than the resistors, but still small. It's a toggle with no state feedback, so it's not recommended.
+- **Black overlay:** the app draws black and the backlight stays on. This always works, but it isn't a real screen-off. It's the development and fallback mode.
+
+**Dimming without the mod:** set a comfortable brightness once with a long press on ON/OFF. Night mode becomes a darker palette in software (Phase 6).
+
+**Record:** [Results § Screen off](#screen-off).
+
+**Done when:** one method turns the screen fully dark and back on from the Pi, reliably, and you know whether touch still works while it's dark.
+
+---
+
+### 0.7 KVM control interface
+
+**Why:** the Pi must be able to "press" the KVM's external button ([09](../09-kvm-control-hardware.md)).
+
+**Steps**: identify the conductors
+- [ ] **Map the cable:** with the TRS plug *not* inserted, use continuity mode to match each wire colour to **T**, **R** and **S**.
+- [ ] **Map the original button:** probe the supplied external-controller plug while pressing and releasing the button. Which pair does it short?
+- [ ] **Measure with the KVM powered,** your TRS cable plugged into the Control port, and nothing else connected. Measure the DC voltage across T–S, R–S and T–R.
+- [ ] **Look for a status line:** switch PCs with the front button and measure again. Does any conductor's voltage change with the selected PC?
+- [ ] **Measure the short-circuit current:** with the meter on mA, briefly bridge the button pair through the meter. The switch should toggle, and you'll know the current the optocoupler must sink.
+
+Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Interface circuit](../09-kvm-control-hardware.md#interface-circuit-parts-purchased-35-mm-trs-cable--optocoupler): GPIO17 → 330 Ω → LED anode, cathode → GND, collector → the higher-voltage contact, emitter → the lower one.
+
+- [ ] Check the KVM's **front button still works**, with the opto idle.
+- [ ] Pulse it by hand. Use `gpioset --version` to see which syntax applies:
+
+  ```bash
+  # libgpiod v2:
+  gpioset -t 200ms,0 -c gpiochip0 17=1
+  # libgpiod v1:
+  gpioset --mode=time --usec=200000 gpiochip0 17=1
+  ```
+
+- [ ] **Reliability:** 20 pulses, 2 s apart. Each must toggle exactly once. Then try pulse lengths of 50, 100, 200 and 500 ms, and find the shortest reliable one. Keep about 2× that as the default.
+- [ ] **If there's a status line:** wire opto #2 to GPIO27 ([09](../09-kvm-control-hardware.md)), then `gpioget -c gpiochip0 27` while on each port.
+- [ ] If the opto won't toggle the switch: re-check the polarity, then measure the voltage across the opto output while it's on (it should be under 0.4 V). Fall back to a photoMOS relay or a relay module.
+
+**Record:** [Results § KVM control](#kvm-control). Also save a photo of the wiring to `hardware/kvm/`.
+
+**Done when:** 20 out of 20 pulses toggle correctly, and the status line's existence is known (yes or no).
+
+---
+
+### 0.8 USB and power discovery on the PCs (`spikes/UsbDiscover`)
+
+**Why:** confirm the KVM's USB devices really disappear and reappear ([R3](../08-risks-and-open-questions.md)), and that display-off events arrive on these PCs ([R6](../08-risks-and-open-questions.md)). This spike becomes the agent's `list`, `discover` and detection code in Phase 3.
+
+**What to build** (`net10.0-windows`, with `UseWindowsForms` for a hidden message window):
+- **`UsbDiscover list`:** print every present USB device from WMI `Win32_PnPEntity` (`DeviceID LIKE 'USB\\VID_%'`): VID, PID, name, and DeviceID.
+- **`UsbDiscover discover`:**
+  1. Take a snapshot, then prompt "Switch the KVM to the *other* PC, then press Enter".
+  2. Snapshot again and print the devices that **disappeared**.
+  3. Prompt "Switch back, press Enter", and print the devices that **reappeared**.
+  4. Write the result to `discover-<machine>.json`.
+- **`UsbDiscover watch`:** a hidden window that logs, with timestamps:
+  - `WM_DEVICECHANGE` arrivals and removals (`RegisterDeviceNotification`, USB device interface)
+  - `PowerModeChanged` (Suspend, Resume)
+  - `PBT_POWERSETTINGCHANGE` for `GUID_CONSOLE_DISPLAY_STATE` (off, on, dimmed)
+
+  It logs to the console and to `watch-<machine>.log`.
+
+**Steps** (on **Home**, then on **Work**)
+- [ ] `powercfg /a`: record whether **"Standby (S0 Low Power Idle)"** (Modern Standby) or S3 is available.
+- [ ] `UsbDiscover discover`: record the devices that move. Look for the **keyboard**, the **mouse**, and the **KVM's hub chip**.
+- [ ] Repeat `discover` three times. Check that the same devices move every time, and that nothing *stays* on both PCs (which would mean emulation).
+- [ ] `UsbDiscover watch`, then:
+  - [ ] Switch the KVM away and back. Record the event latency and how many events arrive (this sets the debounce).
+  - [ ] Let the display time out (set the display timeout to 1 minute temporarily). Does `GUID_CONSOLE_DISPLAY_STATE = off` arrive?
+  - [ ] Sleep the PC (Start → Sleep), then wake it. Which events arrive? With Modern Standby, does `Suspend` arrive at all?
+  - [ ] Lock the PC (Win+L), and note whether the display-state events differ.
+- [ ] **Choose the matchers:** keyboard and mouse VID/PIDs, the hub VID/PID, or both. Prefer the hub if it moves reliably.
+
+**Record:** [Results § USB and power discovery](#usb-and-power-discovery), and commit `discover-*.json` to `hardware/kvm/`.
+
+**Done when:** a stable set of VID/PIDs moves with the KVM on both PCs, and you know which event reliably signals "asleep" on each PC.
+
+---
+
+### 0.9 Wrap-up
+
+- [ ] Fill in every Results table below.
+- [ ] Record the decisions in [Decisions made](#decisions-made), and copy them into the decisions log in [08](../08-risks-and-open-questions.md#decisions-log).
+- [ ] Update the docs listed in [Docs to update when done](#docs-to-update-when-done).
+- [ ] Mark Phase 0 ✅ in [README.md](README.md) and tick it in the roadmap.
+- [ ] Write `phase-1-skeleton-clock-boot.md`.
+- [ ] Commit.
+
+---
+
+## Results
+
+### Power
+
+| Measurement | Value |
+|---|---|
+| LRS-35-12 output, unloaded | |
+| Buck 1, unloaded / at the Pi GPIO under `stress-ng` | |
+| Buck 2, unloaded / with display at full brightness | |
+| `vcgencmd get_throttled` after 5 min of stress | |
+| Peak SoC temperature under stress | |
+| Buck temperatures after 10 min (warm / hot?) | |
+
+### OS and network
+
+| Item | Value |
+|---|---|
+| OS release / kernel | |
+| libgpiod version | |
+| Pi IP (DHCP reservation) | |
+| Wi-Fi power save off? | |
+| Ping from PC: average / maximum ms | |
+
+### Display and touch
+
+| Item | Value |
+|---|---|
+| Waveshare config worked as-is? (changes, if any) | |
+| Final `rotate=` value (mounting direction) | |
+| DRM card with HDMI-A-1 | |
+| Touch device name / VID:PID | |
+| Raw touch at TL / TR / BL / BR (as mounted) | |
+| Rotate Touch button: works? persists across power cycle? setting used | |
+| ON/OFF button: short press / long press behaviour | |
+
+### Avalonia DRM
+
+| Item | Value |
+|---|---|
+| Avalonia version | **12.1.6** |
+| Rotation API name (if any) | `DrmOutputOptions.Orientation` (`Avalonia.Platform.SurfaceOrientation`: `Rotation0/90/180/270`), passed through `StartLinuxDrm(args, card, connectorsForceProbe, options)`. Whether libinput touch follows the orientation is what the panel test decides. |
+| Strategy A (backend): render OK? touch OK? | |
+| Strategy B (root + udev): render OK? touch OK? | |
+| **Chosen strategy** | |
+| Runs as `deskdashboard` user? | |
+| Idle CPU % / RSS MB / first frame s | |
+| Clean exit and restart ×5? | |
+
+### Screen off
+
+| Item | Value |
+|---|---|
+| A: HDMI unplugged, backlight dark? Delay? | |
+| A: `fb0/blank` = 4, backlight dark or only black? | |
+| A: touch works while dark? | |
+| A: time to picture after the signal returns | |
+| A: DRM DPMS from the Avalonia spike OK? | |
+| B: relay module part / trigger level | |
+| B: back-powering while off (LED lit? voltage on the 5 V input) | |
+| B: touch works while off? | |
+| B: time to picture after power returns; 10/10 cycles OK? | |
+| **Chosen method** | |
+| Brightness set with long press on ON/OFF (level) | |
+
+### KVM control
+
+| Item | Value |
+|---|---|
+| Wire colours → T / R / S | |
+| Button shorts which pair | |
+| Voltages T–S / R–S / T–R (port 1 selected) | |
+| Voltages T–S / R–S / T–R (port 2 selected) | |
+| Status line present? Which conductor? | |
+| Button short-circuit current | |
+| Optocoupler part / module? | |
+| Opto output voltage when on | |
+| 20/20 pulses OK? | |
+| Shortest reliable pulse / chosen default | |
+
+### USB and power discovery
+
+| Item | Home | Work |
+|---|---|---|
+| Modern Standby (S0) or S3? | | |
+| Devices that move with the KVM (VID:PID, name) | | |
+| KVM hub VID:PID (if visible) | | |
+| Anything that stays on both PCs? | | |
+| Events per switch / time to settle | | |
+| Display-off event arrives? | | |
+| Suspend event arrives? | | |
+| Lock changes display state? | | |
+| **Chosen matchers** | | |
+
+## Decisions made
+
+*(Filled in during the phase.)*
+
+| Decision | Value | Reason |
+|---|---|---|
+| Rotation value and strategy | | |
+| DRM card | | |
+| Touch calibration matrix (if strategy B) | | |
+| Screen-off method (A DPMS, B relay, C fallback) | | |
+| KVM pulse length | | |
+| KVM status input (GPIO27) used? | | |
+| USB matchers per PC | | |
+| "Asleep" signal per PC | | |
+
+## Notes and surprises
+
+*(Anything unexpected, plus workarounds.)*
+
+**2026-11-24: Avalonia 12 notes (from building the spike and the Phase 1 app)**
+
+- Avalonia 12 is out; the plan's 11.x sketches still apply, with small API changes. `IsHoldingEnabled` and `IsHoldWithMouseEnabled` are now attached properties (`InputElement.SetIsHoldingEnabled(...)`), and `HoldingRoutedEventArgs` no longer carries a position. `Avalonia.Diagnostics` isn't published for 12.
+- .NET needs **libicu** on the Pi for globalization (IANA time zones, culture data). The spike sets `InvariantGlobalization` so it runs on a bare Pi OS Lite; the app doesn't, and `deploy/pi/setup.sh` installs whichever `libicuNN` the release ships.
+
+**2026-10-29: driver board observations** ([photo](../../hardware/display/driver-board-back.png))
+
+| Item | What's on it | Relevance |
+|---|---|---|
+| Main chip | **Toshiba TC358779XBG**: HDMI to MIPI DSI/LVDS bridge | Supports the custom `hdmi_timings`, which this chip consumes |
+| Touch controller | 48-pin QFP MCU next to the **Touch** micro-USB | The touch USB device, the source of the VID:PID in 0.4 |
+| EEPROM | FT24C02A (2 Kbit) | Probably holds the EDID. It explains why the display may need `hdmi_force_hotplug`/custom timings anyway |
+| Power micro-USB | Bottom left, with a 3-pad footprint labelled **Power** above it | The 3 A buck feeds this port. The 3 pads may allow a soldered connection instead of a micro-USB plug. **Continuity-test them against the USB 5 V and GND before using them.** |
+| Unpopulated headers | 4-pin and 6-pin rows along the top edge | Purpose unknown (probably programming or debug). Not used, and nothing gets connected to them. |
+| Buttons | **Rotate Touch**, **ON/OFF** | Tested in 0.4 |
+| HP jack | 3.5 mm HDMI-audio out | Not used (option for future alert sounds) |
+| Backlight driver | Left edge ([close-up](../../hardware/display/driver-board-closeup-backlight.png)): a 6-pin chip marked **`LPS`** (LowPower Semi, probably an LED boost driver), a **10 µH coil `100`**, a Schottky diode `SL`, a **`2R00` (2 Ω) current-sense resistor**, and small resistors `472` (4.7 kΩ), `20E` (EIA-96: 1.58 MΩ), `10E` (1.24 MΩ), `823` (82 kΩ) and `103` (10 kΩ). Chip marking `LPS`/`FtFs1` | The PWM-mod resistor is the one feeding the chip's EN/PWM pin. Find it by tracing (0.6). **Working hypothesis:** `472` is the series resistor from the MCU's dimming signal (remove it, and wire GPIO18 to its EN-side pad); `20E` is EN's pull-down (keep it, so the backlight stays off while GPIO18 is undriven). A `1AM` transistor (probably MMBT3904) lower right may be part of the MCU's dimming path |
+| Silkscreen | Part outlines only, **no reference designators** (no `R12` style labels) | Identify the mod resistor by its position relative to the coil and chips |
+
+### PWM mod (shelved)
+
+Shelved on 2026-10-29: the parts are too small to hand-solder comfortably. The investigation is kept here in case the mod is done later, with help or better tools. It would add real dimming. Wire to **GPIO18 (pin 12)** and use `dtoverlay=pwm,pin=18,func=2`.
+
+- [ ] *(shelved)* **Photograph** both sides of the display driver board, and save the photos to `hardware/display/`.
+  - [x] Component side, whole board: [driver-board-back.png](../../hardware/display/driver-board-back.png) (2026-10-29)
+  - [x] Close-up of the centre: [driver-board-closeup-center.png](../../hardware/display/driver-board-closeup-center.png) (2026-10-29). Sharp around the Toshiba chip; the left edge is soft.
+  - [x] Close-up of the backlight driver: [driver-board-closeup-backlight.png](../../hardware/display/driver-board-closeup-backlight.png) (2026-10-29). Sharp enough. **The board has no `R…` reference labels**, so the resistor is identified by tracing the circuit (next step) rather than by label.
+- [ ] *(shelved)* **Find the driver's EN/PWM pin and the resistor that feeds it** (no soldering yet):
+  1. ~~Read the chip marking.~~ Done 2026-10-29 ([macro photo](../../hardware/display/backlight-driver-macro.png)): **`LPS` / `FtFs1`**. "Ft" is the device code; "Fs1" is year, week and batch. The exact part isn't confirmed, but it's a LowPower WLED boost driver in the same family as the LP3320, LP3323 and LP3302. **Provisional pinout** (LP3320-family SOT23-6): 1 LX, 2 GND, 3 FB, 4 **EN**, 5 NC/OVP, 6 VIN.
+     - The text is upside down in the photo, so pin 1 is **top right**, next to the coil. Pins 1-2-3 run right to left along the top; 4-5-6 run left to right along the bottom.
+     - So **EN is probably the bottom-left pin**, next to the `20E` and `472` resistors.
+     - **Check the orientation:** with power off, pin 1 (LX) should beep to the coil, and pin 2 should beep to ground (the HDMI shell).
+     - A 250 mV FB reference across `2R00` gives about 125 mA of LED current, which fits this family.
+  2. With the display running, measure the DC voltage on that pin while you **long-press ON/OFF** to change the brightness. If the voltage moves with brightness, that's the dimming input: the touch MCU drives it with PWM, so a meter reads the average.
+  3. With power off, use continuity mode from the EN pin to the pads of nearby resistors (`472`, `103`, `823`, `20E`). The resistor between the EN pin and the MCU or transistor side is the one the mod removes. Its **EN-side pad** is where GPIO18 goes.
+  4. **Never touch `2R00`**: it's the LED current-sense resistor (2 Ω).
+  - [ ] Other side, if the board can be taken off without stressing the panel's flex cables
+- [ ] *(shelved)* Compare your board with the Waveshare wiki's "PWM dimming" photos. Identify **your board revision**, the **resistor to remove**, and the **pad**. The wiki marks these in its photos: a red box around the resistor, and a green pad (old revision) or yellow pad (new revision). These are annotation colours, not the component colours. **Caution:** the wiki's photos are labelled *7.9inch HDMI LCD*, so match by silkscreen reference and layout, not by position alone. If it's still unclear, ask Waveshare support (send them the photo) **before** desoldering anything.
+- [ ] *(shelved)* Remove the resistor. Solder a thin wire from the pad to a Dupont lead, then connect it to **GPIO18, physical pin 12**.
+- [ ] *(shelved)* Power up *before* configuring PWM. Note whether the backlight is **on, off, or flickering** while GPIO18 is undriven. This decides what you see during boot before the app starts.
+- [ ] *(shelved)* Add `dtoverlay=pwm,pin=18,func=2` to `config.txt`, and reboot.
+- [ ] *(shelved)* Sweep the duty cycle from the shell. On a Pi 4 with this overlay, the channel is `pwmchip0/pwm0`; check with `ls /sys/class/pwm/`.
+
+  ```bash
+  cd /sys/class/pwm/pwmchip0
+  echo 0 | sudo tee export
+  echo 1000000 | sudo tee pwm0/period          # 1 kHz
+  for d in 0 100000 250000 500000 750000 1000000; do
+    echo $d | sudo tee pwm0/duty_cycle; echo 1 | sudo tee pwm0/enable; sleep 3
+  done
+  ```
+
+- [ ] *(shelved)* Note the **polarity**: does duty 0 mean dark, or full brightness?
+- [ ] *(shelved)* Find the **lowest usable** duty (still readable at night).
+- [ ] *(shelved)* Listen for **coil whine** and look for flicker, including through your phone camera. If you find either, retry at 20 kHz (`period=50000`) and at 25 kHz.
+- [ ] *(shelved)* Measure the display rail current at 0%, 50% and 100%, if your meter can (useful for the power budget).
+
+
+## Exit criteria
+
+- [ ] A rotated, touch-correct Avalonia window on the panel, running as a non-root user
+- [ ] GPIO17 toggles the KVM 20/20 times
+- [ ] A known set of USB IDs tracks the KVM selection on both PCs
+- [ ] The Pi can turn the screen fully dark and back on (method from 0.6), and tap-to-wake works or a workaround is chosen
+- [ ] An "asleep" signal is identified for each PC
+- [ ] Throttle check `0x0` under load
+
+## Docs to update when done
+
+| Doc | What changes |
+|---|---|
+| [02-raspberry-pi-setup.md](../02-raspberry-pi-setup.md) | Verified config.txt/cmdline.txt, rotation, DRM card, the touch rule (or its removal), the screen-off wiring (relay on GPIO22, if used), buck voltages; remove 🔬 markers |
+| [03-dashboard-app.md](../03-dashboard-app.md) | The chosen rotation strategy and exact Avalonia API, and the measured performance |
+| [05-kvm-agent.md](../05-kvm-agent.md) | Real VID/PIDs in the config example, debounce value, which power and display events to rely on |
+| [09-kvm-control-hardware.md](../09-kvm-control-hardware.md) | Real T/R/S mapping, polarity, pulse length, status line yes or no, the chosen screen-off method, a wiring photo link |
+| [04-widgets.md](../04-widgets.md) | Screen-power defaults, if the measurements suggest changes |
+| [08-risks-and-open-questions.md](../08-risks-and-open-questions.md) | Close or adjust R1–R3, R6, R7, R10 and R12; add new risks; log the decisions |
+| [07-roadmap.md](../07-roadmap.md) | Tick the Phase 0 items |
+| [README.md](../README.md) | Add `spikes/` and `hardware/` to the repo layout |

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>02 Weather Detail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script><script src="assets/overlays.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>02 · Weather detail overlay</h1>
+  <p class="lede">Opens when you tap the weather tile. It fills the whole screen (12 px inset) over a scrim. Close it with ✕, by tapping the scrim, or after 30 s of inactivity. The temperature line uses the Work orange only because it is the warm accent; it carries no PC meaning here.</p>
+
+  <h2>A. Weather detail</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home() + DD.weatherDetail())));</script>
+  <ol class="notes">
+    <li><b>Now column (250 px):</b> current conditions, sunrise and sunset (also used for Night mode), and when the data was last updated.</li>
+    <li><b>Next 24 hours:</b> the temperature line has a label every 3 hours. Rain chance is drawn as bars along the bottom, with a percentage when it is 30% or more. There is no y-axis; the labelled values do that job.</li>
+    <li><b>7 days:</b> each column's bar spans that day's low to high on a shared scale, so warm and cold days read at a glance. Today is outlined.</li>
+    <li>The ✕ is 56 px, the minimum touch target. It sits in the top-right corner, where the 7-day grid leaves room for it.</li>
+    <li>Rendering budget: draw the chart once per data refresh (a cached Avalonia <code>Geometry</code>), never per frame.</li>
+  </ol>
+
+  <h2>B. Same overlay, night palette</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home() + DD.weatherDetail(), { night: true })));</script>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

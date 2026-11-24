@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:DeskDashboard.Widgets.Placeholder"
+             x:Class="DeskDashboard.Widgets.Placeholder.PlaceholderWidgetView"
+             x:DataType="p:PlaceholderWidgetViewModel">
+  <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6">
+    <TextBlock Text="{Binding Title}"
+               FontSize="{DynamicResource FontSizeTitle}"
+               FontWeight="SemiBold"
+               Foreground="{DynamicResource Text3Brush}"
+               HorizontalAlignment="Center" />
+    <TextBlock Text="{Binding Caption}"
+               FontSize="{DynamicResource FontSizeCaption}"
+               Foreground="{DynamicResource Text3Brush}"
+               HorizontalAlignment="Center" />
+  </StackPanel>
+</UserControl>

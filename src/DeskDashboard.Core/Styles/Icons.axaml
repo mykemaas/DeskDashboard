@@ -1,0 +1,6 @@
+<!-- Line icons on a 24 px grid, drawn with LineIcon (2 px stroke, round caps and joins).
+     Same paths as plan/design/mockups/assets/icons.js (Lucide-style, ISC licence). Add icons as they're needed. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StreamGeometry x:Key="IconAlert">M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z M12 9v4 M12 17h.01</StreamGeometry>
+</ResourceDictionary>

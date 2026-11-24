@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>01 Home Page</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>01 · Home page</h1>
+  <p class="lede">The default page, shown at 1:1 (1480×320). Clock on the left, weather in the middle, KVM on the right. Press <b>m</b> to show measurement outlines and <b>n</b> to switch to the night palette.</p>
+
+  <h2>A. Default: Home selected, Work asleep</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home() + `
+    <span class="dim-label" style="left:12px;top:2px">12 gutter</span>
+    <span class="dim-label" style="left:170px;top:296px">Clock · 400</span>
+    <span class="dim-label" style="left:700px;top:296px">Weather · * (672)</span>
+    <span class="dim-label" style="left:1240px;top:296px">KVM · 360</span>
+    <span class="callout" style="left:36px;top:30px">1</span>
+    <span class="callout" style="left:436px;top:30px">2</span>
+    <span class="callout" style="left:436px;top:212px">3</span>
+    <span class="callout" style="left:1100px;top:30px">4</span>
+    <span class="callout" style="left:1100px;top:170px">5</span>`)));</script>
+  <ol class="notes">
+    <li><b>Clock:</b> 120 px Inter Light, tabular numerals, so the width never jumps as digits change. The AM/PM and date are secondary text. Ticks once per minute (seconds are off). Long-press opens the info sheet (<a href="07-info-sheet.html">07</a>).</li>
+    <li><b>Current weather:</b> a 96 px condition icon tinted by condition, a 72 px temperature, condition text, and high/low. Tap opens the detail overlay (<a href="02-weather-detail.html">02</a>).</li>
+    <li><b>3-day strip:</b> rain chance appears only when it is 30% or more, so the strip stays quiet on dry days.</li>
+    <li><b>Selected PC:</b> filled with the machine's accent colour. The keyboard and mouse glyphs confirm that the agent reports the devices present. Tapping it does nothing.</li>
+    <li><b>Other PC:</b> outlined, with its power state shown by a coloured dot and a word, never colour alone. Tap to switch (<a href="03-kvm.html">03</a>).</li>
+    <li>Page dots at the bottom centre show there is a second page (PC Controls, <a href="04-pc-controls.html">04</a>). Swipe left to reach it.</li>
+  </ol>
+
+  <h2>B. Work selected, Home awake</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { selected: 'work', work: { power: 'awake' }, home: { power: 'awake' } }, clock: { time: '2:15', ampm: 'PM' },
+    weather: { temp: 64, icon: 'cloud-sun', tint: 'var(--cloud)', cond: 'Partly cloudy', hi: 66, lo: 52, feels: 62, wind: '12 mph W', pop: 20 } }))));</script>
+
+  <h2>C. Degraded: no network after a reboot</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ clock: { unsynced: true }, weather: { state: 'stale', updated: '3 h ago' },
+    kvm: { home: { power: 'offline', sub: 'No report for 2 min' }, work: { power: 'offline' }, selected: 'home' } }))));</script>
+  <ul class="notes">
+    <li>The clock still runs, with a <b>NOT SYNCED</b> warning until NTP syncs. Weather shows the cached data in muted colours with "Updated 3 h ago". Nothing goes blank.</li>
+    <li>The KVM keeps the last known selection but replaces the power state with the reason it is unsure.</li>
+  </ul>
+
+  <h2>D. First run: no weather location yet</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ weather: { state: 'error' }, kvm: { home: { power: 'unknown', sub: 'Waiting for agent' }, work: { power: 'unknown', sub: 'Waiting for agent' }, selected: 'none' } }))));</script>
+  <ul class="notes">
+    <li>An error card keeps its widget's slot and says what to do next. The admin URL is on the info sheet (long-press the clock).</li>
+    <li>When the selection is unknown, both KVM buttons are outlined and neither is filled.</li>
+  </ul>
+
+  <h2>E. Alternative layout: world clock plus a 24-hour clock</h2>
+  <script>DD.put(DD.frame(DD.panel(`<div class="page">${DD.clock({ time: '10:42', ampm: '', width: 340 })}${DD.clock({ time: '15:42', ampm: '', label: 'London', width: 300, date: 'Tue 24 Nov' }).replace('class="display"', 'class="display" style="font-size:96px"')}${DD.weather({ days: [] })}${DD.kvm({ width: 300 })}</div>${DD.dots(3, 0)}`)));</script>
+  <ul class="notes"><li>This shows that the layout is driven by config: a second <code>clock</code> instance with <code>TimeZone</code> and <code>Label</code> set, and a narrower KVM (300 px). When the weather tile gets narrower than about 600 px, the 3-day strip is hidden.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

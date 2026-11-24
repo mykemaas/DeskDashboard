@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Pi's single process: Avalonia UI + Generic Host + Kestrel (API now, admin site in Phase 2). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DeskDashboard.App</AssemblyName>
+    <RootNamespace>DeskDashboard.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.LinuxFramebuffer" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The implicit usings Microsoft.NET.Sdk.Web would add. -->
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <Using Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DeskDashboard.Core\DeskDashboard.Core.csproj" />
+    <ProjectReference Include="..\DeskDashboard.Widgets\DeskDashboard.Widgets.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+    <Content Update="appsettings*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="appsettings*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="DeskDashboard.App.Tests" />
+  </ItemGroup>
+
+  <!--
+    Resources/Theme.axaml and ThemeVariants.g.cs are generated from plan/design/mockups/assets/tokens.css.
+    Fail the build if they've drifted (fix: dotnet run tools/gen-theme.cs). Skip with -p:SkipThemeCheck=true.
+    Incremental: only re-runs when the tokens, the generator or the generated files change.
+  -->
+  <Target Name="CheckGeneratedTheme"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(SkipThemeCheck)' != 'true'"
+          Inputs="$(RepoRoot)plan/design/mockups/assets/tokens.css;$(RepoRoot)tools/gen-theme.cs;$(MSBuildThisFileDirectory)Resources/Theme.axaml;$(MSBuildThisFileDirectory)Resources/ThemeVariants.g.cs"
+          Outputs="$(IntermediateOutputPath)theme-check.stamp">
+    <Exec Command="dotnet run --file &quot;$(RepoRoot)tools/gen-theme.cs&quot; -- --check" WorkingDirectory="$(RepoRoot)" />
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Touch Files="$(IntermediateOutputPath)theme-check.stamp" AlwaysCreate="true" />
+  </Target>
+</Project>

@@ -1,0 +1,97 @@
+# 08: Risks and Open Questions
+
+## Risks
+
+| # | Risk | Likelihood | Impact | Mitigation |
+|---|------|-----------|--------|-----------|
+| R1 | Avalonia's DRM backend can't rotate output and input cleanly on this panel | Medium | High | Phase 0 spike. Fallback B (root `RotateTransform` plus libinput calibration matrix). Last resort: run Avalonia under the `cage` Wayland kiosk compositor with Xwayland/X11 and rotate using `wlr-randr --transform 90`. |
+| R2 | The odd 320×1480 HDMI timing doesn't come up under KMS | Low–Med | High | Waveshare's `hdmi_timings` plus a `video=` mode in cmdline. Fallback: a custom EDID file (`drm.edid_firmware=`). |
+| R3 | The KVM keeps some USB devices enumerated on both PCs (emulation) | Low (the SW223 switches a USB 3 hub) | High | `discover` mode proves this in Phase 0. Fallbacks: read the **KVM's LED lines** from the control port (see [09](09-kvm-control-hardware.md)), or use input activity (`GetLastInputInfo`). |
+| R4 | The external-controller port isn't a simple contact closure (for example, it uses an analog or digital protocol) | Low–Med | High for KVM control | Phase 0 investigation ([09](09-kvm-control-hardware.md)). A photoMOS relay handles either polarity. If it's a data protocol, capture it with a cheap logic analyser and emulate it with GPIO. |
+| R5 | Toggle-only switching gets out of sync | Medium | Medium | Closed-loop confirmation through the agents (or the LED lines), a maximum of 2 pulses, and a lockout. |
+| R6 | **Modern Standby** PCs keep heartbeating while "asleep" | High on laptops | Medium (screen won't turn off) | Treat **display off** as asleep (`GUID_CONSOLE_DISPLAY_STATE`). The agent runs in the user session for this reason ([05](05-kvm-agent.md)). |
+| R7 | The no-solder screen-off methods fall short: DPMS leaves the backlight on, the relay back-powers the board, or touch dies while the screen is off | Medium | Medium | Test A then B in Phase 0 task 0.6. If touch dies, wake on PC activity instead. The black overlay is the last fallback. The PWM mod stays possible with help ([09](09-kvm-control-hardware.md#screen-backlight-screen-power)). |
+| R8 | **Wi-Fi**: power-save latency and drops on the Pi | Medium | Medium (late KVM updates, missed control requests) | Disable Wi-Fi power save ([02](02-raspberry-pi-setup.md) §2), DHCP reservation, agent retry with backoff. Status badge on the dashboard when Wi-Fi is down. |
+| R9 | SD card wear or corruption from power loss | Medium (long-term) | Medium | Minimal writes, limited journald, optional overlay FS, USB SSD option. |
+| R10 | Buck converter set wrong or sagging under load (Pi undervoltage, SD corruption) | Medium | High | Set the voltage with a meter before connecting; 5.1–5.2 V at the Pi; at least 3 A continuous; thick, short wires; fuse each rail; check `vcgencmd get_throttled` under load. The LRS-35-12's 36 W covers the Pi and display (about 28 W worst case); the KVM stays on its own adapter. |
+| R14 | **Remote launch and key injection are code-execution paths** onto the PCs | Medium | High | Launchers and panels are **configured only on each PC**; the Pi sends only **ids**; the agent rejects unknown ids; agent token required; LAN-only. |
+| R17 | Keystrokes land in the wrong window (focus changed just before the tap) | Medium | Medium | The agent re-checks the active profile and foreground window before `SendInput`, and refuses if they don't match; "Confirm" for destructive buttons (Leave meeting). |
+| R18 | SC2 ignores injected chat typing (raw input, elevation), or some 2010-era cheat codes changed | Low–Med | Medium (SC2 panel) | Scan-code typing with a tuned delay; run SC2 non-elevated; Phase 5 spike verifies each code; codes are editable in `panels.json`. Single-player only, so there are no ToS concerns. |
+| R19 | Zoom shortcuts only work when Zoom is focused | High | Low–Med | Enable Zoom's "global shortcut" options; `WindowExists` matching; v2 UI Automation for state. |
+| R21 | **Teams shortcuts only work when Teams is focused**, and Windows may block the agent from bringing it to the front | High | Medium (Teams panel) | `Win+Alt+K` for mute (no focus needed); `"Focus": "Profile"` with restore for the rest; refuse with `NotForeground` rather than type into the wrong window; Phase 5 spike ([11](11-context-panels.md#microsoft-teams-caveats)) |
+| R22 | `MicInUse` (microphone privacy records) misses a Teams call, or Windows changes the format | Low–Med | Medium | Fallback: a window-title regex, or UI Automation looking for the meeting controls |
+| R20 | Panel flickers in and out on Alt-Tab | Medium | Low | ~1.5 s debounce; priority rules; `WindowExists` mode for meeting apps. |
+| R23 | The Windows notification listener needs package identity and user consent, and Slack's toast format may not give a clean sender and conversation | Medium | Medium (Slack feed) | Phase 5B spike; source B (Slack API) as the fallback; show what can be parsed, never crash on it |
+| R24 | Work Slack content reaching the Pi (privacy, employer policy) | Medium | Medium | Previews off by default on Work; the Pi keeps notifications in memory only; per-PC opt-out; nothing leaves Work without being turned on there |
+| R25 | Claude Code limits come only from the **status line JSON**: no reading without a running session, Team and Enterprise may lack `rate_limits`, and managed settings may block the relay | Medium | Medium (Claude widget) | Show the reading's age; treat a passed `resets_at` as a reset; fall back to cost-only via OpenTelemetry; say clearly when limits are unavailable |
+| R26 | Editing the user's `~/.claude/settings.json` (status line, telemetry env) breaks their setup | Low–Med | Medium | Opt-in Connect; wrap, don't replace, the existing status line; back up to `settings.json.ddbak`; Disconnect restores; never touch managed settings or an existing telemetry destination |
+| R15 | All three devices on Wi-Fi: dropouts delay commands and reports | Medium | Medium | SignalR auto-reconnect; immediate "offline" feedback on the panel; Pi power-save off; set Windows networks to Private. |
+| R16 | Mains wiring on the open-frame PSU | Low | High (safety) | Terminal cover or enclosure, earth connected, fused inlet, strain relief. |
+| R12 | The optocoupler's output can't pull the button line low enough (polarity or voltage) | Low–Med | Medium | Measure first. Fallback: AQY212 photoMOS or a relay module ([09](09-kvm-control-hardware.md)). |
+| R13 | Admin site misconfiguration (bad settings break the dashboard) | Medium | Medium | Validate on save, keep `settings.json.bak`, provide an **Import/Restore** page. If `settings.json` is invalid at startup, fall back to the backup or defaults and show a banner. |
+| R11 | Avalonia version changes break the DRM or touch behaviour | Low | Medium | Pin package versions; test upgrades on the Pi first. |
+
+## Answered (2026-10-28)
+
+| Question | Answer | Effect on the plan |
+|---|---|---|
+| PC operating systems | **Windows 11** (all) | Agent is Windows-only. No Linux or macOS detectors are planned. |
+| Mounting | **Landscape** | 1480×320 layout as planned. 90° vs 270° depends on which edge the connectors face; set it during install, as a config value only. |
+| Units | **°F, 12-hour** | Defaults |
+| Weather location | **Latitude/longitude in config** | `Weather:Locations:desk` |
+| Pi network | **Wi-Fi** | Power-save off, DHCP reservation, agent uses the IP |
+| KVM names | **Home / Work** | Machine IDs `home` / `work` |
+| Control | **Yes; KVM for sure** | New [09-kvm-control-hardware.md](09-kvm-control-hardware.md) (GPIO-driven button press), tap-to-switch widget, agent hotkey, a general "actions" pattern for future controls |
+| Screen power | **Off when both PCs are asleep** | New Screen Power service, the agent reports display and sleep state, a backlight-control spike |
+| KVM interface parts | **Phono cable + optocoupler purchased** | The optocoupler on GPIO17 is the main interface; photoMOS is the fallback |
+| Power | **Mean Well PSU + buck converters**, separate rails for the Pi and display | Power section in [02](02-raspberry-pi-setup.md#power-mean-well--buck-converters) |
+| Configuration | **Web page on the LAN** for location, time zone, and more | New [10-web-admin.md](10-web-admin.md) (Blazor admin site on port 80) |
+
+## Answered (2026-10-29)
+
+| Question | Answer | Effect on the plan |
+|---|---|---|
+| Backlight solder mod | ~~OK~~ **Withdrawn 2026-10-29**: the parts are too small to hand-solder | Screen-off through DPMS or a display power relay instead; no hardware dimming |
+| Power supply | **Mean Well LRS-35-12** (12 V, 3 A, 36 W) | Power budget and mains-safety notes in [02](02-raspberry-pi-setup.md#power-mean-well-lrs-35-12--buck-converters); KVM stays on its own adapter |
+| KVM cable | **3.5 mm TRS male plug, bare-wire end** | T/R/S mapping and status-line check in [09](09-kvm-control-hardware.md) |
+| PC networking | **Both on Wi-Fi** | No Wake-on-LAN; SignalR reconnect handling |
+| More controls | **Volume, mute, and program launchers, customisable for each PC** | Agent command channel, PC Controls widget, admin PC Controls page, Phase 4 |
+
+## Answered (2026-10-29, later)
+
+| Question | Answer | Effect on the plan |
+|---|---|---|
+| KVM ports | **Port 1 = Home, Port 2 = Work** | Config defaults |
+| Buck converters | **5 A for the Pi, 3 A for the display** | Both have good headroom |
+| Launcher configuration | **Configured on each PC** | The admin site's editing and approval flow is dropped; the admin view is read-only |
+| New feature | **Context-aware slide-in panels** (StarCraft, Zoom controls) | New [11-context-panels.md](11-context-panels.md), Phase 5 |
+| StarCraft II panel | **Cheat codes**; casual single-player, not ranked | Grouped cheats template, `Chat` action, `Toggle` and `Confirm` buttons |
+
+## Still open
+
+1. **Zoom buttons:** is the list in [11](11-context-panels.md) right? Do you also want reactions (they need extra shortcuts or UI Automation)?
+2. **Teams buttons:** is mute, camera, share, raise hand, blur and leave the right set? Do you want the incoming-call (Accept / Decline) panel?
+3. **Slack:** which workspaces are on which PC? Is the Windows-notifications source acceptable, or do you want the Slack API (it may need your Slack admin's approval on Work)? Should previews be on for Home?
+4. **Claude Code:** how is each PC signed in (subscription, API key, gateway, cloud)? Do Home and Work use the same Claude account? For API mode, what monthly budget should Work show?
+5. **GitHub widget scope (future):** a personal account, an organisation, or specific repos? Which matters most: PRs to review, CI status, or contribution activity?
+
+## Decisions log
+
+| Date | Decision | Notes |
+|------|----------|-------|
+| 2026-10-27 | Avalonia + DRM on Pi OS Lite, single-process host with embedded Kestrel | Initial plan |
+| 2026-10-27 | KVM selection via USB presence agents that push to the Pi | Validate in Phase 0 |
+| 2026-10-28 | Agent is a **per-user tray app** started at logon (not a Windows Service) | Needed for display-state detection (Modern Standby), the global hotkey, and future media controls |
+| 2026-10-28 | KVM control by **simulating the external controller button** with GPIO17 and a photoMOS relay, with closed-loop confirmation | The switch has no hotkeys or serial control |
+| 2026-10-28 | Screen turns off when all PCs are Asleep, DisplayOff, or Offline; touch wakes it temporarily | Backlight mechanism decided in Phase 0 |
+| 2026-10-28 | **Blazor Server admin site** in the same process on port 80; settings in `/var/lib/deskdashboard/settings.json` with live reload | Time zone and reboot through D-Bus + polkit; Wi-Fi settings deliberately excluded |
+| 2026-10-28 | Separate 5 V rails from a Mean Well PSU through buck converters | Optocoupler keeps the KVM signal isolated |
+| 2026-10-29 | ~~Screen-off and dimming through Waveshare's PWM backlight mod on GPIO18~~ | Superseded the same day (below) |
+| 2026-10-29 | **No fine soldering: PWM mod shelved.** Screen-off by A: DRM DPMS, else B: a relay on the display 5 V (GPIO22), chosen in Phase 0. Brightness set once on the panel; night mode is a software palette | The backlight driver's 0603/SOT23-6 parts are too small to hand-solder |
+| 2026-10-29 | **SignalR agent hub** for two-way Pi ↔ PC messaging (agent connects outbound) | HTTP report endpoint kept as a fallback |
+| 2026-10-29 | **Launchers and context panels are configured only on each PC** (`launchers.json`, `panels.json`, tray editor); the Pi sends only ids | Security boundary; replaces the earlier admin-proposal idea |
+| 2026-10-29 | **Context panels:** matched on the PC by process and title, with Foreground or WindowExists modes and priority; slide-in layer on the Pi | Shares the action model with launchers |
+| 2026-11-24 | **Design system and mockups** in [design/](design/README.md). Home layout is Clock 400 · Weather * · KVM 360. "Fill means confirmed" for the KVM. Night mode is a warm, low-luminance palette on pure black | Draft; validate legibility, contrast and motion on the real panel in Phase 1 |
+| 2026-11-24 | **Microsoft Teams context panel** (new Teams only): `MicInUse` matching, `Win+Alt+K` for mute, and focus-then-restore for the other shortcuts; optional incoming-call panel; button `Style` (Positive/Danger) | Teams has no global shortcuts and its window titles are unreliable |
+| 2026-11-24 | **Slack notifications** through the agent: Windows notification listener by default, Slack API optional; previews off by default; in memory only on the Pi. **Claude Code usage** from the status line relay (limits) plus optional OpenTelemetry (cost), with the mode from `claude auth status`; new Phase 5B and a third "Work" page | The status line is the only documented source of the 5-hour and weekly limits; Slack admin approval isn't needed for the default source |
+| 2026-11-24 | **`Theme.axaml` is generated** from the mockups' `tokens.css` by `tools/gen-theme.cs` (a .NET 10 single-file app), with a `--check` mode for the build. The Night variant is a C# `ThemeVariant` referenced with `x:Static` | One source for the mockups and the app, so they can't drift. Avalonia rejects custom variant names as string keys |

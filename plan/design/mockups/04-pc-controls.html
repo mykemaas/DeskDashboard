@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04 PC Controls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  // Page 2 = compact KVM (300 px) + PC Controls (*)
+  const page2 = (k, p) => `<div class="page">${DD.kvm(Object.assign({ width: 300 }, k))}${DD.pcControls(p)}</div>${DD.dots(3, 1)}`;
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>04 · PC Controls (page 2)</h1>
+  <p class="lede">Swipe left from the home page. The KVM stays visible in a compact form, because these controls always act on the selected PC: switch the KVM, and the volume and launchers switch with it. Launchers are configured on each PC, so Home and Work show different apps.</p>
+
+  <h2>A. Work selected</h2>
+  <script>DD.put(DD.frame(DD.panel(page2({ selected: 'work', work: { power: 'awake' }, home: { power: 'awake' } }, { pc: 'work', vol: 42, okIndex: 0 }) + `
+    <span class="callout" style="left:340px;top:22px">1</span>
+    <span class="callout" style="left:340px;top:82px">2</span>
+    <span class="callout" style="left:1400px;top:82px">3</span>
+    <span class="callout" style="left:340px;top:150px">4</span>
+    <span class="callout" style="left:1300px;top:150px">5</span>`)));</script>
+  <ol class="notes">
+    <li><b>Target header:</b> the PC name in its accent colour, so it's always clear which PC the controls act on.</li>
+    <li><b>Mute</b> (72 px) and <b>− / +</b> (5% steps) frame the slider. The slider thumb is 36 px, but its hit area is the full 56 px height of the row.</li>
+    <li>The volume readout follows changes made on the PC in real time (Core Audio notifications pushed through the agent).</li>
+    <li><b>Launchers:</b> 120 px tiles, using the app's own icon (sent once by the agent and cached by hash). The mockups use letter monograms instead. After a tap, the tile shows ✓ for 1.5 s.</li>
+    <li><b>More</b> opens an overlay with the rest of that PC's launchers (C).</li>
+  </ol>
+
+  <h2>B. Home selected and muted</h2>
+  <script>DD.put(DD.frame(DD.panel(page2({}, { pc: 'home', vol: 65, muted: true }))));</script>
+  <ul class="notes"><li>When muted, the mute button turns solid red and the slider greys out, but you can still drag it. The level is kept.</li></ul>
+
+  <h2>C. "More" overlay</h2>
+  <script>DD.put(DD.frame(DD.panel(page2({ selected: 'work', work: { power: 'awake' } }, { pc: 'work' }) + `<div class="scrim"></div>
+    <div class="overlay" style="flex-direction:column;gap:12px;--acc:var(--work)">
+      <div style="display:flex;align-items:center;gap:10px;height:32px">${DD.ico('monitor', 's20" style="color:var(--work)')}<span class="title" style="font-size:22px;color:var(--work)">WORK</span><span class="caption">All launchers · 14</span></div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-content:flex-start;padding-right:70px">
+        ${DD.LAUNCHERS.work.concat([['Notepad','#546E7A','N'],['Calculator','#455A64','='],['Explorer','#F9A825','E'],['Slack','#4A154B','#'],['Figma','#A259FF','F'],['Jira','#0052CC','J'],['Remote','#00838F','R']])
+          .map(l => `<div class="tile" style="height:104px;width:118px"><div class="app-icon" style="background:${l[1]};width:40px;height:40px;font-size:16px">${l[2]}</div>${l[0]}</div>`).join('')}
+      </div><div class="close">${DD.ico('x')}</div></div>`)));</script>
+  <ul class="notes"><li>Two rows of 104 px tiles fit in the overlay. More than 18 launchers scroll sideways, with snap points.</li></ul>
+
+  <h2>D. Selected PC asleep</h2>
+  <script>DD.put(DD.frame(DD.panel(page2({ selected: 'work', work: { power: 'asleep', sub: 'Selected · Asleep' } }, { pc: 'work', asleep: true }))));</script>
+  <ul class="notes"><li>The controls dim to 35% and say why. They are not hidden, so the layout doesn't jump when the PC wakes up.</li></ul>
+
+  <h2>E. Long-press the name: target the other PC without switching</h2>
+  <script>DD.put(DD.frame(DD.panel(page2({ selected: 'work', work: { power: 'awake' }, home: { power: 'awake', style: 'outline:3px solid var(--home);outline-offset:-3px' } }, { pc: 'home', vol: 30, targetOther: true }))));</script>
+  <ul class="notes"><li>The header and the slider switch to Home's accent colour, and the Home KVM tile gets a ring, but the KVM itself doesn't switch. The panel returns to the selected PC after a tap on the name, or after 30 s of inactivity.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

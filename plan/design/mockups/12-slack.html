@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>12 Slack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const badgeKvm = (o = {}) => Object.assign({ selected: 'home', home: { power: 'awake' }, work: { power: 'awake', badges: [{ icon: 'hash', text: '2' }] } }, o);
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>12 · Slack: notifications and huddles</h1>
+  <p class="lede">Each PC's agent collects that PC's Slack notifications, by default from the toasts Slack posts to Windows. Each PC decides whether message text leaves it; previews are off by default on Work. On the panel, notifications show up in four places: a <b>badge</b> on the PC's KVM button, a short <b>banner</b>, the <b>Slack widget</b> on the Work page, and a <b>feed overlay</b> (<a href="../../12-slack.md">12-slack.md</a>).</p>
+
+  <h2>A. A DM arrives on Work while you're on Home</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: badgeKvm() }) + DD.banner({ pc: 'work', kind: 'dm', sender: 'Alex K.', conv: 'Direct message', preview: null }) + `
+    <span class="callout" style="left:436px;top:4px">1</span>
+    <span class="callout" style="left:1392px;top:192px">2</span>`)));</script>
+  <ol class="notes">
+    <li><b>Banner</b> (64 px) slides down over the weather and KVM tiles for 6 s. It never covers the clock. It shows the kind icon, the PC chip in its accent colour, the sender and the conversation. There's no preview, because previews are off on Work. Tap it to open the feed (C).</li>
+    <li><b>Badge</b> on Work's KVM button: the unseen count, in Work's accent colour for DMs and mentions. It clears when you bring Slack to the front on Work, or open the feed here.</li>
+  </ol>
+
+  <h2>B. Badges on both PCs, and a burst with a preview</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { selected: 'work', work: { power: 'awake', badges: [{ icon: 'hash', text: '5' }] }, home: { power: 'awake', badges: [{ icon: 'hash', text: '1', cls: 'quiet' }] } } }) +
+    DD.banner({ pc: 'home', kind: 'dm', sender: 'Sam', conv: 'Direct message', preview: 'Dinner at 7 still good?' }, 3))));</script>
+  <ul class="notes">
+    <li>On the <b>selected</b> (filled) button, the badge flips to ink on accent so it stays readable.</li>
+    <li>A <b>grey</b> badge means only lower-priority kinds (threads, keywords) are unseen. A coloured badge means at least one DM or mention.</li>
+    <li>When several arrive at once, the banner shows the newest plus "+3 more". It never stacks.</li>
+    <li>Home has previews turned on, so its banner shows the first line of the message.</li>
+  </ul>
+
+  <h2>C. Feed overlay</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: badgeKvm() }) + `<div class="scrim"></div><div class="overlay" style="flex-direction:column;gap:8px;padding:14px 18px">
+    <div class="w-head" style="margin:0;padding-right:70px">${DD.ico('hash', 's20')}<span>Slack</span><span class="c-asof" style="margin-left:12px">DMs and mentions from both PCs · newest first</span>
+      <span class="btn" style="margin-left:auto;min-height:40px;font-size:15px">${DD.ico('check', 's20')}Mark all seen</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1">
+      ${DD.SLACK_ITEMS.concat([{ pc: 'home', kind: 'mention', sender: 'Riley', conv: '#climbing', preview: 'Who is in for Saturday?', time: '2 h' }, { pc: 'work', kind: 'keyword', sender: 'PagerBot', conv: '#alerts', preview: null, time: '3 h' }])
+        .map(n => DD.slackItem(n).replace('<div class="s-meta">', '<span class="btn ghost" style="min-height:40px;padding:0 12px;font-size:14px">Open on ' + (n.pc === 'work' ? 'Work' : 'Home') + '</span><div class="s-meta">')).join('')}
+    </div>
+    <div class="close">${DD.ico('x')}</div></div>`)));</script>
+  <ul class="notes">
+    <li><b>Open on Work</b> brings Slack to the front on that PC. With the Slack API source, it opens that exact conversation. It doesn't switch the KVM; tap the PC's KVM button for that.</li>
+    <li>Opening the feed counts as "seen" for both PCs.</li>
+  </ul>
+
+  <h2>D. Slack widget on the Work page</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.workPage())));</script>
+  <ul class="notes"><li>The 4 newest items, with the unseen counts per PC in the header. Unseen items are full strength; seen ones are dimmed. Tap for the feed overlay.</li></ul>
+
+  <h2>E. Huddle context panel (Slack huddle on Work)</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { selected: 'work', work: { power: 'awake' } }, dots: false }) +
+    DD.ctxPanel({ name: 'Slack huddle', buttons: [['mic-off', 'Mute'], ['video', 'Camera'], ['phone-off', 'Leave', 'danger']], states: { 0: 'ok' } }))));</script>
+  <ul class="notes">
+    <li>Shown only while Slack is using the microphone (<code>MicInUse</code>), so not whenever Slack is open. With 3 buttons, each is about 330 px wide.</li>
+    <li>Banners are suppressed while any call panel is showing; badges still count.</li>
+  </ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03 KVM States</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+<style>
+  .grid { display: flex; flex-wrap: wrap; gap: 28px 20px; }
+  .grid figure { margin: 0; width: 430px; }
+  .grid figcaption { color: #C2C9D3; font-size: 14px; line-height: 1.5; margin-top: 10px; }
+  .grid figcaption b { color: #fff; }
+  .kd { flex: 1; background: var(--surface-2); border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; --acc: var(--home); }
+  .kd.work { --acc: var(--work); }
+  .kd h3 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 22px; color: var(--acc); }
+  .kd .kv { display: grid; grid-template-columns: 130px 1fr; row-gap: 5px; font-size: 15px; }
+  .kd .kv span:nth-child(odd) { color: var(--text-3); }
+  .flag { display: inline-flex; align-items: center; gap: 6px; }
+  .flag .ico { width: 16px; height: 16px; }
+</style>
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  // KVM tile crop: 384 px wide (the 360 px tile plus gutters)
+  const crop = (o, extra = '') => DD.frame(DD.panel(`<div class="page">${DD.kvm(o)}</div>${extra}`, { width: 384 }));
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>03 · KVM widget states</h1>
+  <p class="lede">Each state is cropped to the KVM tile (360 px plus gutters). The rule: <b>fill means confirmed</b>. A PC is drawn filled only when the agents' reports confirm it is selected. Anything pending or uncertain is an outline, with words that explain why.</p>
+
+  <div class="grid">
+    <figure><script>DD.put(crop({}))</script>
+      <figcaption><b>1 · Idle.</b> Home is selected and confirmed. Work shows its power state (Asleep). Tapping Work switches.</figcaption></figure>
+    <figure><script>DD.put(crop({ home: { sub: 'Selected · Awake' }, work: { switching: true, power: 'asleep' } }))</script>
+      <figcaption><b>2 · Switching (0–1.5 s).</b> As soon as you tap, the target gets a dashed accent outline and a progress bar, and says "Switching…". Home stays filled until the agents confirm the switch.</figcaption></figure>
+    <figure><script>DD.put(crop({ selected: 'work', work: { power: 'awake' }, home: { power: 'awake' } }, DD.toast('check', 'Switched to Work', 'var(--ok)')))</script>
+      <figcaption><b>3 · Confirmed.</b> Work fills with its accent colour. A toast confirms the switch for 2 s. The PC Controls and any context panel now follow Work.</figcaption></figure>
+    <figure><script>DD.put(crop({ home: { selected: false, power: 'awake' }, work: { warn: true, power: 'asleep', sub: "Didn't confirm · tap to retry" }, selected: 'none' }))</script>
+      <figcaption><b>4 · Not confirmed.</b> No agent confirmed the switch within 4 s (for example, Work is asleep and can't report). The selection becomes unknown. Tap to retry, or long-press for details.</figcaption></figure>
+    <figure><script>DD.put(crop({ selected: 'work', work: { power: 'offline', sub: 'Selected? · Asleep or off' }, home: { power: 'awake' } }))</script>
+      <figcaption><b>5 · Inferred.</b> Home reports the keyboard absent and Work is offline, so Work is assumed selected (Rule "0 candidates" in 04-widgets). It fills, but at reduced opacity and with a question mark.</figcaption></figure>
+    <figure><script>DD.put(crop({ selected: 'home', home: { warn: true, sub: 'Both PCs see a keyboard' }, work: { power: 'awake', warn: true, sub: 'Ambiguous · long-press' } }))</script>
+      <figcaption><b>6 · Ambiguous.</b> Both PCs report a keyboard present (for example, a second keyboard is plugged straight into one). The most recent change wins and stays filled, but both tiles get a warning outline.</figcaption></figure>
+  </div>
+  <script>
+    // Inferred state: dim the filled Work tile
+    document.querySelectorAll('.grid figure')[4].querySelector('.kvm-btn.work').style.opacity = .7;
+  </script>
+
+  <h2>7 · Long-press: KVM details overlay</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home() + `<div class="scrim"></div><div class="overlay" style="gap:14px;padding:16px">
+    <div class="kd"><h3>${DD.ico('monitor')}HOME <span class="caption" style="margin-left:auto;color:var(--text)">Selected</span></h3>
+      <div class="kv"><span>Power</span><span><span class="kvm-btn" style="display:contents"><span class="dot awake"></span></span> Awake</span>
+        <span>Last report</span><span>3 s ago (Heartbeat)</span>
+        <span>Devices</span><span><span class="flag">${DD.ico('keyboard')}Keyboard ✓</span> &nbsp; <span class="flag">${DD.ico('mouse')}Mouse ✓</span></span>
+        <span>Agent</span><span>v1.2.0 · 192.168.1.21</span>
+        <span>Context panel</span><span>none</span></div></div>
+    <div class="kd work"><h3>${DD.ico('monitor')}WORK</h3>
+      <div class="kv"><span>Power</span><span><span class="kvm-btn" style="display:contents"><span class="dot asleep"></span></span> Asleep</span>
+        <span>Last report</span><span>41 min ago (Suspend)</span>
+        <span>Devices</span><span class="faint">Keyboard — &nbsp; Mouse —</span>
+        <span>Agent</span><span>v1.2.0 · 192.168.1.37</span>
+        <span>Context panel</span><span>none</span></div></div>
+    <div style="width:300px;display:flex;flex-direction:column;gap:10px;justify-content:center;padding-right:64px">
+      <div class="caption">Selection: <b style="color:var(--text)">Home</b>, exactly one PC reports the keyboard.</div>
+      <div class="btn" style="justify-content:flex-start">${DD.ico('zap')}Pulse button once</div>
+      <div class="caption" style="font-size:13px">Use this to resync if the panel and the switch disagree. It sends one 200 ms press with no confirmation check.</div>
+    </div>
+    <div class="close">${DD.ico('x')}</div></div>`)));</script>
+  <ul class="notes">
+    <li>This is the diagnosis screen for the agents: everything <code>KvmStateService</code> knows, side by side.</li>
+    <li><b>Pulse button once</b> is the only "open loop" control on the panel. It is placed here, out of the way, on purpose.</li>
+  </ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

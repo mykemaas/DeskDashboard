@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>08 Screen and Night</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const nightHome = (extra = '', k) => DD.home({ clock: { time: '11:58', ampm: 'PM' },
+    weather: { temp: 48, icon: 'moon', tint: 'var(--cloud)', cond: 'Clear', hi: 78, lo: 46, feels: 45, wind: '3 mph N', pop: 0 },
+    kvm: k || { home: { power: 'awake' }, work: { power: 'asleep' } } }) + extra;
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>08 · Screen power and night mode</h1>
+  <p class="lede">The backlight can't be dimmed in hardware, because the PWM mod is shelved. So <b>night mode is a palette</b>: a pure black background and warm, low-luminance text. The screen goes fully off when both PCs are idle.</p>
+
+  <h2>A. Night palette</h2>
+  <script>DD.put(DD.frame(DD.panel(nightHome(), { night: true })));</script>
+  <ul class="notes">
+    <li>Night mode switches on at sunset and off at sunrise (from the weather service), or on a fixed schedule. The palette cross-fades over 2 s.</li>
+    <li>Text luminance is about a third of the day palette. The warm hue avoids blue light. The PC accents keep their hue but drop in brightness, so Home and Work are still distinguishable.</li>
+    <li>Card borders all but disappear. Hierarchy comes from text brightness alone.</li>
+  </ul>
+
+  <h2>B. Screen off (both PCs asleep for 60 s)</h2>
+  <script>DD.put(DD.frame(DD.panel(`<div style="position:absolute;inset:0;background:#000"></div>`, { style: 'background:#000' })));</script>
+  <ul class="notes"><li>The HDMI signal stops (DPMS) or the display relay opens. Nothing is rendered. The UI is still running, so waking is instant.</li></ul>
+
+  <h2>C. Touch-wake (tap while the screen is off)</h2>
+  <script>DD.put(DD.frame(DD.panel(nightHome(`<div class="toast" style="top:18px;bottom:auto">${DD.ico('moon', 's20')}Both PCs are asleep · screen off in 30 s</div>`,
+    { home: { power: 'asleep' }, work: { power: 'asleep' } }), { night: true })));</script>
+  <ul class="notes">
+    <li>The waking tap is swallowed, so it can't switch the KVM by accident. The toast says why the screen will turn off again.</li>
+    <li>Any further tap restarts the 30 s timer.</li>
+  </ul>
+
+  <h2>D. Grace period: going idle</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { home: { power: 'displayoff', sub: 'Selected · Display off' }, work: { power: 'asleep' } } }) +
+    `<div class="toast" style="top:18px;bottom:auto">${DD.ico('power', 's20')}Screen off in 45 s · tap to keep on</div>`)));</script>
+  <ul class="notes"><li>During the 60 s grace period, the toast counts down for the last 45 s. A tap restarts the grace period. Any PC waking up cancels it.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

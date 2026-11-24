@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskDashboard Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+<style>
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 20px; }
+  .cardlink { display: block; background: #1F232A; border: 1px solid #353B45; border-radius: 14px; padding: 14px; color: inherit; text-decoration: none; transition: border-color .15s; }
+  .cardlink:hover { border-color: #8FB8FF; }
+  .thumb { height: 100px; border-radius: 8px; overflow: hidden; background: #0E0F12; position: relative; }
+  .thumb > div { position: absolute; left: 0; top: 0; transform-origin: top left; }
+  .cardlink h3 { margin: 12px 0 4px; font-size: 16px; }
+  .cardlink p { margin: 0; color: #AEB6C2; font-size: 13.5px; line-height: 1.45; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .swatches div { width: 130px; font-size: 12px; color: #AEB6C2; }
+  .swatches i { display: block; height: 44px; border-radius: 8px; margin-bottom: 6px; border: 1px solid #353B45; }
+</style>
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script><script src="assets/overlays.js"></script>
+<div class="doc">
+  <h1>DeskDashboard · Mockups</h1>
+  <p class="lede">Pixel-accurate HTML mockups of the 1480×320 touch panel, the web admin site and the PC agent. Open any page in a browser; they work straight from disk. On a panel page, press <b>m</b> to show measurement outlines and <b>n</b> to switch to the night palette. The design rationale is in <a href="../README.md">plan/design/README.md</a>.</p>
+  <div class="cards" id="cards"></div>
+
+  <h2>Palette (day · night)</h2>
+  <div class="swatches" id="sw"></div>
+</div>
+<script>
+  const thumb = (inner, k = 0.3) => `<div style="transform:scale(${k})">${DD.panel(inner)}</div>`;
+  const ITEMS = [
+    ['00-prototype.html', 'Clickable prototype', 'Switch the KVM, open the forecast, swipe through three pages, and simulate Zoom, Teams, StarCraft II, Slack messages, Claude Code usage, sleeping PCs and night mode.', thumb(DD.home())],
+    ['01-home.html', '01 · Home page', 'Clock, weather and KVM. Includes the degraded, first-run and alternative layouts, with measurements.', thumb(DD.home({ clock: { unsynced: true }, weather: { state: 'stale' } }))],
+    ['02-weather-detail.html', '02 · Weather detail', 'The overlay opened by a tap: the next 24 hours, 7 days, sunrise and sunset.', thumb(DD.home() + DD.weatherDetail())],
+    ['03-kvm.html', '03 · KVM states', 'Idle, switching, confirmed, not confirmed, inferred, ambiguous, and the long-press details overlay.', thumb(DD.home({ kvm: { home: { sub: 'Selected · Awake' }, work: { switching: true } } }))],
+    ['04-pc-controls.html', '04 · PC Controls', 'Page 2: volume, mute and each PC\'s launchers. Includes the asleep, muted, "More" and other-PC states.', thumb(`<div class="page">${DD.kvm({ width: 300, selected: 'work', work: { power: 'awake' } })}${DD.pcControls({})}</div>`)],
+    ['05-context-zoom.html', '05 · Zoom context panel', 'Slide-in, ✓ and ⚠ feedback, two-tap Leave, the minimised edge tab, motion, and Half width.', thumb(DD.home() + DD.ctxPanel())],
+    ['05b-context-teams.html', '05b · Teams context panel', 'Meeting controls (mute via Win+Alt+K, the rest focus Teams), the incoming-call panel, and a call ringing on the other PC.', thumb(DD.home() + DD.ctxPanel({ name: 'Teams', buttons: DD.TEAMS }))],
+    ['06-context-sc2.html', '06 · Grouped game panel', 'Tabbed groups, toggle badges and confirm-to-win for the StarCraft II cheats profile.', thumb(DD.home() + DD.ctxPanel({ pc: 'home', name: 'StarCraft II Cheats', tabs: ['Combat', 'Economy', 'Tech', 'Game', 'Story'], buttons: [['shield', 'God mode'], ['eye', 'No fog'], ['bolt', 'No cooldowns'], ['heart', 'Fast heal']] }))],
+    ['07-info-sheet.html', '07 · Info sheet', 'Long-press the clock: admin URL and QR code, Pi health, night mode and screen-off toggles.', thumb(DD.home() + DD.infoSheet())],
+    ['08-screen-and-night.html', '08 · Screen power and night', 'The night palette, screen off, touch-wake, and the grace countdown.', thumb(DD.home(), 0.3).replace('class="panel "', 'class="panel night"')],
+    ['11-claude-code.html', '11 · Claude Code usage', 'Per PC: session and weekly limits on a subscription, or spent of limit or budget on API, gateway and cloud billing. States, badge and detail overlay.', thumb(DD.workPage())],
+    ['12-slack.html', '12 · Slack', 'Notification badges on the KVM buttons, the arrival banner, the feed overlay, the Work-page widget and the huddle panel.', thumb(DD.home({ kvm: { work: { power: 'awake', badges: [{ icon: 'hash', text: '2' }] } } }) + DD.banner({ pc: 'work', kind: 'dm', sender: 'Alex K.', conv: 'Direct message' }))],
+    ['09-admin-site.html', '09 · Web admin site', 'Status, Location & Time, KVM and Layout pages, using the same tokens at web density.', '<div style="padding:16px;color:#AEB6C2;font-size:13px">Blazor Server + MudBlazor · 1280 px</div>'],
+    ['10-agent-editor.html', '10 · PC agent', 'The Windows 11 tray menu and the Launchers &amp; Panels editor.', '<div style="padding:16px;color:#AEB6C2;font-size:13px">WinForms tray app · Windows 11 Fluent look</div>']
+  ];
+  document.getElementById('cards').innerHTML = ITEMS.map(i => `<a class="cardlink" href="${i[0]}"><div class="thumb">${i[3]}</div><h3>${i[1]}</h3><p>${i[2]}</p></a>`).join('');
+  const SW = ['bg', 'surface', 'surface-2', 'text', 'text-2', 'home', 'work', 'ok', 'warn', 'danger'];
+  const day = getComputedStyle(document.documentElement);
+  const n = document.createElement('div'); n.className = 'night'; document.body.appendChild(n); const night = getComputedStyle(n);
+  document.getElementById('sw').innerHTML = SW.map(k => `<div><i style="background:linear-gradient(90deg, ${day.getPropertyValue('--' + k)} 50%, ${night.getPropertyValue('--' + k)} 50%)"></i>--${k}<br>${day.getPropertyValue('--' + k).trim()} · ${night.getPropertyValue('--' + k).trim()}</div>`).join('');
+</script>
+</body>
+</html>

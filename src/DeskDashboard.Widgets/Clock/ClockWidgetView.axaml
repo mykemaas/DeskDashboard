@@ -1,0 +1,71 @@
+<!-- Clock (plan/design/02-components.md § Clock; mockup: plan/design/mockups/01-home.html). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:clock="using:DeskDashboard.Widgets.Clock"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Clock.ClockWidgetView"
+             x:DataType="clock:ClockWidgetViewModel">
+  <Panel>
+    <!-- Label for extra instances ("LONDON"), top left -->
+    <TextBlock Text="{Binding Label}"
+               IsVisible="{Binding HasLabel}"
+               FontSize="{DynamicResource FontSizeMicro}"
+               FontWeight="SemiBold"
+               LetterSpacing="1"
+               Foreground="{DynamicResource Text2Brush}"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top"
+               Margin="4,-6,0,0" />
+
+    <!-- Not synced, top right -->
+    <StackPanel Orientation="Horizontal"
+                Spacing="6"
+                IsVisible="{Binding IsNotSynced}"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="0,-8,-6,0">
+      <ui:LineIcon Data="{DynamicResource IconAlert}" Width="16" Height="16" Foreground="{DynamicResource WarnBrush}" />
+      <TextBlock Text="NOT SYNCED"
+                 FontSize="{DynamicResource FontSizeMicro}"
+                 FontWeight="SemiBold"
+                 LetterSpacing="1"
+                 Foreground="{DynamicResource WarnBrush}"
+                 VerticalAlignment="Center" />
+    </StackPanel>
+
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+      <!-- Shrinks (never grows) if a narrow instance can't fit the 120 px digits. -->
+      <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="{Binding Time}"
+                     FontSize="{DynamicResource FontSizeDisplay}"
+                     FontWeight="Light"
+                     LetterSpacing="-4.8"
+                     Foreground="{DynamicResource TextBrush}"
+                     VerticalAlignment="Top" />
+          <TextBlock Text="{Binding Seconds}"
+                     IsVisible="{Binding ShowSeconds}"
+                     FontSize="22"
+                     FontWeight="Medium"
+                     Foreground="{DynamicResource Text3Brush}"
+                     VerticalAlignment="Top"
+                     Margin="0,62,0,0" />
+          <TextBlock Text="{Binding AmPm}"
+                     IsVisible="{Binding ShowAmPm}"
+                     FontSize="22"
+                     FontWeight="Medium"
+                     LetterSpacing="0.44"
+                     Foreground="{DynamicResource Text2Brush}"
+                     VerticalAlignment="Top"
+                     Margin="0,14,0,0" />
+        </StackPanel>
+      </Viewbox>
+      <TextBlock Text="{Binding Date}"
+                 IsVisible="{Binding ShowDate}"
+                 FontSize="22"
+                 Foreground="{DynamicResource Text2Brush}"
+                 TextTrimming="CharacterEllipsis"
+                 Margin="0,18,0,0" />
+    </StackPanel>
+  </Panel>
+</UserControl>

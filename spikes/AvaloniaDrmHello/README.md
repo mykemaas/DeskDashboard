@@ -1,0 +1,47 @@
+# AvaloniaDrmHello (Phase 0.5 spike)
+
+Throwaway test app for [phase 0.5](../../plan/phases/phase-0-hardware-spikes.md#05-avalonia-drm-spike-spikesavaloniadrmhello).
+It answers one question: does Avalonia render through DRM/KMS, rotated to 1480×320 landscape, with touch landing in the right place?
+
+## Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--drm` | off | Render through DRM/KMS (on the Pi). Without it, the app opens a 1480×320 desktop window. |
+| `--card /dev/dri/cardN` | `/dev/dri/card1` | DRM card with HDMI-A-1. On a Pi 4 it's usually `card1` (`card0` is V3D). |
+| `--rotation 0\|90\|180\|270` | `90` | How far to rotate the 1480×320 UI onto the 320×1480 panel |
+| `--strategy backend\|root` | `backend` | `backend` = `DrmOutputOptions.Orientation` (strategy A). `root` = `LayoutTransformControl` (strategy B, which needs the udev touch matrix). |
+| `--fps` | off | Count frames continuously. Leave it off when measuring idle CPU. |
+
+Avalonia version: **12.1.6**. The rotation API for strategy A is `DrmOutputOptions.Orientation`, of type `Avalonia.Platform.SurfaceOrientation` (`Rotation0`, `Rotation90`, `Rotation180`, `Rotation270`).
+
+## Build and run
+
+```powershell
+# Windows sanity check
+dotnet run --project spikes/AvaloniaDrmHello
+
+# Publish for the Pi
+dotnet publish spikes/AvaloniaDrmHello -c Release -r linux-arm64 --self-contained -p:PublishReadyToRun=true -o artifacts/spike-drm
+scp -r artifacts/spike-drm pi@<ip>:~/spike-drm
+```
+
+The Pi needs the packages from [02 §2](../../plan/02-raspberry-pi-setup.md#2-base-system) first (`libgbm1 libegl1 libgles2 libdrm2 libinput10 libfontconfig1 fonts-dejavu-core`). The spike uses invariant globalization, so it doesn't need `libicu`.
+
+```bash
+# On the Pi, over SSH. The app appears on the panel.
+chmod +x ~/spike-drm/AvaloniaDrmHello
+~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy backend
+~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy root
+```
+
+## What to check
+
+- The four corner buttons say TL, TR, BL and BR, and sit in those corners of the panel **as mounted**. Tapping one flashes **that** button.
+- The crosshair and the drag trail follow your finger, with no mirroring or swapped axes.
+- The info line shows a `1480×320` surface. The console logs `first frame after N ms` and each pointer event, with its coordinates.
+- **Quit** returns to the console. Run it five times in a row.
+
+Record the results in the phase 0 doc's **Results § Avalonia DRM** table.
+
+If the screen stays black or the app exits with a DRM error, try `--card /dev/dri/card0`. Check `ls -l /dev/dri`, and check that your user is in the `video` and `render` groups.

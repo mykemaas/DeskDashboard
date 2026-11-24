@@ -1,0 +1,17 @@
+<!-- The 1480×320 root. Layers (plan/03 § Concepts): pages now; context panel and overlays come in later phases. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:layout="using:DeskDashboard.Core.Layout"
+             xmlns:views="using:DeskDashboard.App.Views"
+             x:Class="DeskDashboard.App.Views.MainView"
+             x:DataType="layout:DashboardViewModel"
+             Background="{DynamicResource BgBrush}"
+             FontFamily="{DynamicResource UiFont}"
+             Foreground="{DynamicResource TextBrush}"
+             FontSize="{DynamicResource FontSizeBody}"
+             ClipToBounds="True">
+  <Panel Margin="{DynamicResource Gutter}">
+    <!-- Layer 1: the current page -->
+    <views:PageView Page="{Binding CurrentPage}" />
+  </Panel>
+</UserControl>

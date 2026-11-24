@@ -1,0 +1,62 @@
+<!-- WidgetHost card chrome (plan/design/02-components.md § WidgetHost).
+     Resources come from the app's generated Theme.axaml, so everything here is a DynamicResource. -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:DeskDashboard.Core.UI">
+
+  <Style Selector="ui|WidgetHost">
+    <Setter Property="Padding" Value="24" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Card"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource CardRadius}"
+                Padding="{TemplateBinding Padding}"
+                ClipToBounds="True">
+          <Panel>
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <StackPanel Name="PART_Error"
+                        IsVisible="False"
+                        Spacing="8"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+              <ui:LineIcon Data="{DynamicResource IconAlert}"
+                           Width="36"
+                           Height="36"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource DangerBrush}" />
+              <TextBlock Text="{TemplateBinding ErrorMessage}"
+                         FontSize="{DynamicResource FontSizeCaption}"
+                         Foreground="{DynamicResource Text2Brush}"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center"
+                         MaxWidth="320" />
+            </StackPanel>
+          </Panel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ui|WidgetHost:error /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ui|WidgetHost:error /template/ StackPanel#PART_Error">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- Transparent variant: the widget draws its own surfaces. -->
+  <Style Selector="ui|WidgetHost:bare /template/ Border#PART_Card">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+</Styles>

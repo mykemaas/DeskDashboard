@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built-in widgets (Clock now; Weather, Kvm, … later). -->
+  <ItemGroup>
+    <ProjectReference Include="..\DeskDashboard.Core\DeskDashboard.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeskDashboard.Widgets.Tests" />
+  </ItemGroup>
+</Project>

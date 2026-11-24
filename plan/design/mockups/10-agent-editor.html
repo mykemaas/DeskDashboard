@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10 Agent Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+<style>
+  /* Windows 11 look (dark). The agent is a WinForms tray app; the editor follows system theme. */
+  .win { font-family: "Segoe UI Variable", "Segoe UI", var(--font); font-size: 14px; color: #F3F3F3; }
+  .desk { position: relative; width: 1280px; height: 560px; border-radius: 12px; overflow: hidden;
+          background: radial-gradient(ellipse at 30% 20%, #2D4A6B 0%, #1A2333 50%, #121722 100%); }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: rgba(32,32,32,.92); display: flex; align-items: center; justify-content: flex-end; padding: 0 12px; gap: 14px; color: #ddd; font-size: 12px; }
+  .tray-ico { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; background: rgba(255,255,255,.08); }
+  .tray-ico .ico { width: 18px; height: 18px; }
+  .menu { position: absolute; right: 120px; bottom: 56px; width: 300px; background: #2C2C2C; border: 1px solid #3d3d3d; border-radius: 8px; padding: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .menu .hd { padding: 10px 12px 8px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid #3d3d3d; margin-bottom: 4px; }
+  .menu .it { height: 34px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-radius: 4px; }
+  .menu .it .ico { width: 16px; height: 16px; color: #bbb; }
+  .menu .it.hl { background: #383838; }
+  .menu .it .k { margin-left: auto; color: #999; font-size: 12px; }
+  .menu .sep { height: 1px; background: #3d3d3d; margin: 4px 0; }
+  .wnd { width: 1280px; height: 700px; background: #202020; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .tb { height: 36px; display: flex; align-items: center; padding: 0 0 0 14px; gap: 10px; font-size: 12px; color: #ccc; }
+  .tb .ctl { margin-left: auto; display: flex; } .tb .ctl span { width: 46px; height: 36px; display: grid; place-items: center; color: #bbb; }
+  .wbody { flex: 1; display: grid; grid-template-columns: 240px 1fr 360px; border-top: 1px solid #2e2e2e; min-height: 0; }
+  .side { background: #1B1B1B; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; border-right: 1px solid #2e2e2e; }
+  .side .g { font-size: 11px; color: #8a8a8a; padding: 12px 10px 6px; text-transform: uppercase; letter-spacing: .06em; }
+  .side .p { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 6px; }
+  .side .p.on { background: #2D2D2D; box-shadow: inset 3px 0 0 #60CDFF; }
+  .side .p small { margin-left: auto; color: #8a8a8a; }
+  .center { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
+  .props { background: #1B1B1B; border-left: 1px solid #2e2e2e; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .lab { font-size: 12px; color: #a8a8a8; margin-bottom: 5px; }
+  .tx { height: 32px; border-radius: 4px; background: #2B2B2B; border: 1px solid #3a3a3a; border-bottom: 1px solid #8a8a8a; display: flex; align-items: center; padding: 0 10px; gap: 8px; }
+  .tx.rec { border-bottom: 2px solid #60CDFF; }
+  .wb { height: 32px; padding: 0 14px; border-radius: 4px; background: #2D2D2D; border: 1px solid #3a3a3a; display: inline-flex; align-items: center; gap: 8px; }
+  .wb.acc { background: #60CDFF; color: #000; border-color: #60CDFF; font-weight: 600; }
+  .wb .ico { width: 14px; height: 14px; }
+  .h { font-size: 20px; font-weight: 600; }
+  .match { background: #262626; border: 1px solid #333; border-radius: 6px; padding: 12px 14px; display: grid; grid-template-columns: 120px 1fr 120px 1fr; gap: 10px 12px; align-items: center; }
+  .gtabs { display: flex; gap: 6px; } .gtabs span { padding: 6px 12px; border-radius: 4px; background: #2B2B2B; } .gtabs span.on { background: #3a3a3a; box-shadow: inset 0 -2px 0 #60CDFF; }
+  .gridp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .eb { height: 96px; border-radius: 8px; background: #2B2B2B; border: 1px solid #3a3a3a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; position: relative; }
+  .eb.on { border: 2px solid #60CDFF; }
+  .eb .ico { width: 28px; height: 28px; }
+  .eb small { position: absolute; bottom: 6px; font-size: 10px; color: #8a8a8a; font-family: Consolas, monospace; }
+  .eb.add { border-style: dashed; color: #8a8a8a; }
+  .cb { display: flex; align-items: center; gap: 8px; } .cb i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid #8a8a8a; display: inline-grid; place-items: center; }
+  .cb i.on { background: #60CDFF; border-color: #60CDFF; color: #000; } .cb i .ico { width: 12px; height: 12px; stroke-width: 3.5; }
+</style>
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>const I = DD.ico;</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>10 · PC agent: tray menu and the Launchers &amp; Panels editor</h1>
+  <p class="lede">The agent is a Windows 11 tray app. It follows Windows conventions (Segoe UI, system theme, Fluent controls), not the panel's look, so it feels native on the PC. The only shared cue is the PC accent colour on the tray icon.</p>
+
+  <h2>A. Tray icon and menu</h2>
+  <div class="scaler"><div class="desk win">
+    <div class="menu">
+      <div class="hd"><span class="sw8" style="width:12px;height:12px;border-radius:6px;background:var(--work);display:inline-block"></span><div><b>Work</b> · selected on the KVM<div style="font-size:12px;color:#999">Connected to deskdash (192.168.1.40)</div></div></div>
+      <div class="it hl"><svg class="ico"><use href="#i-arrows"/></svg>Switch KVM<span class="k">Ctrl+Alt+Win+K</span></div>
+      <div class="it"><svg class="ico"><use href="#i-layout"/></svg>Launchers &amp; Panels…</div>
+      <div class="it"><svg class="ico"><use href="#i-pause"/></svg>Pause context panels</div>
+      <div class="sep"></div>
+      <div class="it"><svg class="ico"><use href="#i-send"/></svg>Send test report</div>
+      <div class="it"><svg class="ico"><use href="#i-folder"/></svg>Open config folder</div>
+      <div class="it"><svg class="ico"><use href="#i-log"/></svg>View log</div>
+      <div class="sep"></div>
+      <div class="it"><svg class="ico"><use href="#i-x"/></svg>Exit</div>
+    </div>
+    <div class="taskbar"><span class="tray-ico" style="color:var(--work);box-shadow:inset 0 -2px 0 var(--work)"><svg class="ico"><use href="#i-monitor"/></svg></span><span class="tray-ico"><svg class="ico"><use href="#i-wifi"/></svg></span><span class="tray-ico"><svg class="ico"><use href="#i-volume"/></svg></span><span style="text-align:right;line-height:1.3">10:42 AM<br>11/24/2026</span></div>
+  </div></div>
+  <ul class="notes">
+    <li><b>Tray icon states:</b> a filled monitor in the PC's accent colour with an underline means this PC is selected. An outline means it isn't. A grey icon with a ⚠ overlay means the Pi can't be reached.</li>
+    <li>The menu header answers the two questions you'd ask the icon: "Am I the selected PC?" and "Am I connected?"</li>
+  </ul>
+
+  <h2>B. Launchers &amp; Panels editor: editing a cheat button</h2>
+  <div class="scaler"><div class="wnd win">
+    <div class="tb"><svg class="ico s16" style="color:var(--work)"><use href="#i-monitor"/></svg>DeskDashboard Agent — Launchers &amp; Panels (Work)<div class="ctl"><span>—</span><span>☐</span><span>✕</span></div></div>
+    <div class="wbody">
+      <div class="side">
+        <div class="g">Launchers</div><div class="p"><svg class="ico s16"><use href="#i-layout"/></svg>Launchers<small>7</small></div>
+        <div class="g">Context panels</div>
+        <div class="p"><svg class="ico s16"><use href="#i-video"/></svg>Zoom<small>8</small></div>
+        <div class="p"><svg class="ico s16"><use href="#i-users"/></svg>Teams<small>6</small></div>
+        <div class="p"><svg class="ico s16"><use href="#i-phone"/></svg>Teams incoming call<small>3</small></div>
+        <div class="p on"><svg class="ico s16"><use href="#i-trophy"/></svg>StarCraft II Cheats<small>22</small></div>
+        <div class="p"><svg class="ico s16"><use href="#i-code"/></svg>VS Code<small>6</small></div>
+        <div style="margin-top:8px;padding:0 6px;display:flex;flex-direction:column;gap:6px"><span class="wb"><svg class="ico"><use href="#i-plus"/></svg>New from running app…</span><span class="wb"><svg class="ico"><use href="#i-download"/></svg>Import template…</span></div>
+        <div style="margin-top:auto;font-size:12px;color:#8a8a8a;padding:10px">Saved to panels.json · pushed to the Pi 2 s ago</div>
+      </div>
+      <div class="center">
+        <div style="display:flex;align-items:center;gap:12px"><span class="h">StarCraft II Cheats</span><span style="color:#8a8a8a">Priority 50 · Game profile (scan codes)</span><span class="wb" style="margin-left:auto">Preview on panel</span></div>
+        <div class="match"><span class="lab" style="margin:0">Process</span><div class="tx">SC2_x64.exe</div><span class="lab" style="margin:0">Mode</span><div class="tx">Foreground ▾</div>
+          <span class="lab" style="margin:0">Window title</span><div class="tx" style="color:#777">(any)</div><span class="lab" style="margin:0">Header note</span><div class="tx">Cheats disable achievements</div></div>
+        <div class="gtabs"><span class="on">Combat</span><span>Economy</span><span>Tech</span><span>Game</span><span>Story</span><span style="background:none;color:#8a8a8a">+ Group</span></div>
+        <div class="gridp">
+          <div class="eb on"><svg class="ico"><use href="#i-shield"/></svg>God mode<small>Chat</small></div>
+          <div class="eb"><svg class="ico"><use href="#i-eye"/></svg>No fog<small>Chat</small></div>
+          <div class="eb"><svg class="ico"><use href="#i-bolt"/></svg>No cooldowns<small>Chat</small></div>
+          <div class="eb"><svg class="ico"><use href="#i-heart"/></svg>Fast heal<small>Chat</small></div>
+          <div class="eb add"><svg class="ico"><use href="#i-plus"/></svg>Add button</div>
+        </div>
+        <div style="color:#8a8a8a;font-size:12px">Drag to reorder. The panel shows these in the same order, split equally across its width.</div>
+      </div>
+      <div class="props">
+        <div class="h" style="font-size:16px">Button</div>
+        <div><div class="lab">Label</div><div class="tx">God mode</div></div>
+        <div><div class="lab">Icon</div><div style="display:flex;gap:8px"><div class="tx" style="flex:1"><svg class="ico s16"><use href="#i-shield"/></svg>shield</div><span class="wb">Choose…</span></div></div>
+        <div><div class="lab">Action</div><div class="tx">Chat (Enter → text → Enter) ▾</div></div>
+        <div><div class="lab">Text</div><div class="tx" style="font-family:Consolas,monospace">TerribleTerribleDamage</div></div>
+        <div style="display:flex;gap:18px"><span class="cb"><i class="on"><svg class="ico"><use href="#i-check"/></svg></i>Toggle</span><span class="cb"><i></i>Confirm (2 taps)</span></div>
+        <div><div class="lab">Keys action example (other buttons)</div><div class="tx rec">Press keys…  <span style="margin-left:auto;color:#60CDFF;font-size:12px">● Recording</span></div></div>
+        <div style="margin-top:auto;display:flex;gap:8px"><span class="wb">Test now (3 s delay)</span><span class="wb acc" style="margin-left:auto">Save</span></div>
+      </div>
+    </div>
+  </div></div>
+  <ul class="notes">
+    <li><b>New from running app</b> lists the visible windows and fills in <code>Process</code> (and, optionally, a title regex) from the one you pick.</li>
+    <li><b>Test now</b> waits 3 s so you can Alt-Tab into the game, then runs the action exactly as a panel tap would, including the foreground check.</li>
+    <li>Recording a <code>Keys</code> action captures the next key combination, including combos Windows would normally swallow (such as Alt+Tab, which it shows as a warning).</li>
+  </ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

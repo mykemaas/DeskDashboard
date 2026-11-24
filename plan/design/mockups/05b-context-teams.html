@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>05b Teams Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const base = (sel = 'work') => DD.home({ kvm: { selected: sel, work: { power: 'awake' }, home: { power: 'awake' } }, dots: false });
+  const teams = (o = {}) => DD.ctxPanel(Object.assign({ name: 'Teams', buttons: DD.TEAMS }, o))
+    .replace('<span class="pc">', '<span class="sub" style="order:9;margin-left:auto">' + DD.ico('zap', 's16') + 'Camera, hand and blur briefly focus Teams</span><span class="pc">');
+  const call = (o = {}) => DD.ctxPanel(Object.assign({ name: 'Incoming Teams call', buttons: DD.TEAMS_CALL }, o));
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>05b · Context panel: Microsoft Teams</h1>
+  <p class="lede">This works like the Zoom panel (<a href="05-context-zoom.html">05</a>), with two differences you can see. Teams has no global shortcuts, so most buttons briefly bring the Teams meeting window to the front, and the header says so. An incoming call gets its own panel with large Accept and Decline buttons. The profile is active while Teams is using the microphone (<code>MicInUse</code>), so it appears for meetings and 1:1 calls alike.</p>
+
+  <h2>A. In a meeting on Work</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + teams() + `
+    <span class="callout" style="left:430px;top:80px">1</span>
+    <span class="callout" style="left:604px;top:80px">2</span>
+    <span class="callout" style="left:1176px;top:18px">3</span>
+    <span class="callout" style="left:1290px;top:80px">4</span>`)));</script>
+  <ol class="notes">
+    <li><b>Mute</b> sends <code>Win+Alt+K</code>, Windows 11's system-wide mute for Teams. It needs no focus change, so it's instant and never interrupts what you're typing.</li>
+    <li><b>Camera, Raise hand, Blur</b> focus the Teams window, send the shortcut, and return focus to where you were (about 300 ms). <b>Share</b> leaves Teams in front, because its share picker opens there.</li>
+    <li>The <b>header hint</b> explains the brief window switch you'll see on the PC. It's the only panel that steals focus, so it says so.</li>
+    <li><b>Leave</b> (<code>Ctrl+Shift+H</code>) is red and needs two taps, like Zoom's.</li>
+    <li>Six buttons, so each is about 160 px wide: bigger targets than Zoom's eight.</li>
+  </ol>
+
+  <h2>B. Feedback: ✓ after Camera, Leave armed</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + teams({ states: { 1: 'ok', 5: 'confirm' } }))));</script>
+  <ul class="notes"><li>The ✓ comes back once the keys are sent <i>and</i> focus is restored. The tile keeps its pressed state for those 300 ms, so a quick second tap isn't lost.</li></ul>
+
+  <h2>C. Refused: Windows wouldn't bring Teams to the front</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + teams({ states: { 3: 'fail' } }) + DD.toast('alert', 'Nothing sent · Teams couldn\'t be brought to the front', 'var(--warn)'))));</script>
+  <ul class="notes"><li>If focusing fails, the agent refuses with <code>NotForeground</code> rather than typing into whatever window has focus. Tapping again usually works. If it keeps failing, the Phase 5 spike decides the fallback.</li></ul>
+
+  <h2>D. Incoming call on the selected PC</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + call())));</script>
+  <ul class="notes">
+    <li>The incoming-call profile has a higher priority (150) than the meeting profile (100), so it replaces the meeting panel when a second call rings during a meeting. When the call is answered or stops ringing, the meeting panel returns.</li>
+    <li>There are only three buttons, so each is about 330 px wide: easy to hit while reaching for a headset. Accept buttons use a green icon and border (the new <code>Positive</code> style). Decline is red but needs only <b>one</b> tap; waiting for a second tap could let the call ring out.</li>
+    <li>An incoming call wakes the screen, like any arriving panel.</li>
+  </ul>
+
+  <h2>E. Incoming call on the PC that isn't selected</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { selected: 'home', home: { power: 'awake' },
+    work: { power: 'awake', sub: 'Teams call ringing · tap to switch', style: 'border-color:var(--work);box-shadow:inset 0 0 0 2px var(--work)' } } }) +
+    DD.toast('phone', 'Teams call on Work', 'var(--work)'))));</script>
+  <ul class="notes">
+    <li>Panels normally follow the selected PC only, but missing a call is worse than a little noise. A profile with <code>"NotifyWhenNotSelected": true</code> (only the incoming-call profile, by default) marks the other PC's KVM button with a ring in its accent colour and the words "Teams call ringing".</li>
+    <li>Tapping it switches the KVM as usual. Once Work is selected, panel D appears, so you answer with your keyboard and headset already on the right PC.</li>
+  </ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+# 05: KVM Agent (`KvmAgent`)
+
+## Purpose
+
+A small background app on **each Windows 11 PC** (**Home** and **Work**) connected to the VP-SW223 KVM switch. It:
+
+1. **Reports selection:** whether the KVM's keyboard and mouse are attached to this PC right now.
+2. **Reports power state:** awake, display off, going to sleep, resumed, shutting down. The Pi turns its screen off when both PCs are asleep.
+3. **Sends control requests:** a global hotkey on the PC asks the Pi to switch the KVM.
+4. **Carries out commands from the Pi:** **volume and mute**, and **program launchers** (separate for each PC). See [Command channel](#command-channel-pi--pc).
+5. **Watches the foreground app** and activates matching **context panels** (Zoom, StarCraft, …), then runs their button actions. See [11-context-panels.md](11-context-panels.md).
+
+The Pi does the actual switching through GPIO (see [09-kvm-control-hardware.md](09-kvm-control-hardware.md)). The agent never touches the switch.
+
+## Why a per-user tray app, not a Windows Service
+
+The first draft planned a Windows Service. Your answers change that:
+
+| Need | Windows Service | **User-session app** |
+|---|---|---|
+| Detect USB devices | ✅ | ✅ |
+| Suspend/resume events | ✅ | ✅ (`SystemEvents.PowerModeChanged`) |
+| **Display on/off state** (needed for screen-off with Modern Standby, see below) | ⚠ Needs a custom service control handler via P/Invoke; .NET's `ServiceBase` drops the data | ✅ `RegisterPowerSettingNotification(GUID_CONSOLE_DISPLAY_STATE)` on a hidden window |
+| **Global hotkey** to switch the KVM | ❌ Services can't see the user's desktop (session 0) | ✅ `RegisterHotKey` |
+| Future: media now-playing and control, lock, notifications | ❌ | ✅ |
+| Runs before logon | ✅ | ❌, but before logon the PC counts as "Offline", which is the right answer for screen-off |
+
+**Decision:** a `net10.0-windows` WinForms app with no main window, just an optional tray icon. It starts at logon through a Task Scheduler task. It is single-instance, using a named mutex.
+
+## About the switch
+
+The VPFET SW223 is a 2-PC HDMI KVM with a **USB 3.0 hub that is switched between PCs**. When you switch, the USB devices physically disconnect from one PC and enumerate on the other, so presence detection should work. Phase 0 confirms this with the agent's `discover` mode.
+
+Detection targets (choose either, or both):
+
+- **The keyboard and mouse themselves** (VID/PID of your specific devices). Matches your request literally.
+- **The KVM's internal USB hub** (VID/PID of the hub chip). Likely more robust, because it doesn't depend on which keyboard is plugged in.
+
+## Behaviour
+
+```mermaid
+flowchart LR
+    subgraph Events["Events on the PC"]
+        Logon["Logon"]
+        Usb["USB device change"]
+        Poll["Poll every 5 s"]
+        Beat["Every 15 s"]
+        Disp["Display off / on<br/>GUID_CONSOLE_DISPLAY_STATE"]
+        Susp["Suspend"]
+        Res["Resume"]
+        Key["Hotkey<br/>Ctrl+Alt+Win+K"]
+        Bye["Logoff / shutdown"]
+    end
+
+    Usb --> Deb["Debounce 750 ms"] --> Det["Detect USB presence"]
+    Poll --> Det
+    Logon --> Det
+    Res --> Det
+    Det --> Chg{"Changed?"}
+    Chg -->|"yes"| RChange["Report: Change"]
+    Chg -->|"no"| Skip["Nothing to send"]
+
+    Logon --> RStart["Report: Startup"]
+    Res --> RRes["Report: Resume"]
+    Beat --> RBeat["Report: Heartbeat"]
+    Disp --> RDisp["Report: DisplayOff / DisplayOn"]
+    Susp --> RSusp["Report: Suspend<br/>(best-effort, short timeout)"]
+    Bye --> RBye["Report: Shutdown<br/>(best-effort)"]
+    Key --> Toggle["Ask Pi to toggle KVM"]
+
+    RChange & RStart & RRes & RBeat & RDisp & RSusp & RBye & Toggle --> Pi(["Pi: /hubs/agent<br/>(HTTP fallback)"])
+```
+
+- **Debounce:** switching causes a burst of device add and remove events, so the agent waits for things to settle.
+- **Retry:** if the Pi is unreachable (for example, Wi-Fi drops), the latest state is retried with backoff. Only the newest report matters, so there is no queue.
+- **Heartbeats** let the Pi tell "PC off or asleep" apart from "PC on but not selected".
+
+### Modern Standby caveat
+
+Many Windows 11 PCs, especially laptops, use **Modern Standby (S0ix)** instead of classic S3 sleep. In Modern Standby there may be **no Suspend event**, and the network can stay up, so heartbeats keep arriving. The reliable signal is **the console display turning off**. That's why `DisplayOff` counts as "asleep" for the screen-off rule ([04-widgets.md § Screen power](04-widgets.md#screen-power-not-a-widget-but-driven-by-kvm-state)). On PCs with S3 sleep, the `Suspend` report or the missing heartbeat covers it.
+
+The hotkey works as a toggle: only the selected PC receives keystrokes, so pressing it on Home switches to Work, and pressing it on Work switches back.
+
+## Detection implementation
+
+```csharp
+public interface IUsbPresenceDetector
+{
+    Task<PresenceResult> DetectAsync(CancellationToken ct);
+    event EventHandler? DevicesChanged;   // OS device-change notification
+}
+```
+
+- **Enumeration:** WMI `SELECT DeviceID, Name FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\VID_%'`. WMI only returns present devices. Match `VID_xxxx&PID_yyyy`. If WMI proves slow, switch to the `SetupDiGetClassDevs(DIGCF_PRESENT)` P/Invoke.
+- **Change notifications:** `WM_DEVICECHANGE` on the hidden window (`RegisterDeviceNotification` for `GUID_DEVINTERFACE_USB_DEVICE`), which arrives instantly. WMI events are a fallback.
+- **Power and display:** `SystemEvents.PowerModeChanged`, `SystemEvents.SessionEnding`, and `WM_POWERBROADCAST`/`PBT_POWERSETTINGCHANGE` for `GUID_CONSOLE_DISPLAY_STATE`.
+- **Hotkey:** `RegisterHotKey` on the hidden window. The combination is configurable.
+- **Foreground app:** `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` plus `EVENT_OBJECT_NAMECHANGE` (for title changes), then `GetWindowThreadProcessId` → process name. `WindowExists` profiles use `EnumWindows` every 2 s. Matching happens locally; see [11](11-context-panels.md).
+- **Key injection:** `SendInput`, with optional scan codes, used for panel buttons.
+
+## Contract changes
+
+`KvmReport` in `DeskDashboard.Contracts` (see [01-architecture.md](01-architecture.md)) gains:
+
+```csharp
+bool DisplayOn,
+ReportReason Reason   // Startup | Change | Heartbeat | DisplayOff | DisplayOn | Suspend | Resume | Shutdown
+```
+
+## Configuration
+
+The agent reads `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json`:
+
+```json
+{
+  "Agent": {
+    "MachineId": "home",
+    "DisplayName": "Home",
+    "DashboardUrl": "http://192.168.1.50",
+    "Token": "<shared secret>",
+    "HeartbeatSeconds": 15,
+    "PollSeconds": 5,
+    "DebounceMilliseconds": 750,
+    "ToggleHotkey": "Ctrl+Alt+Win+K",
+    "ShowTrayIcon": true,
+    "Devices": [
+      { "Role": "Keyboard", "Vid": "046D", "Pid": "C52B" },
+      { "Role": "Mouse",    "Vid": "046D", "Pid": "C539" },
+      { "Role": "Hub",      "Vid": "05E3", "Pid": "0626" }
+    ]
+  }
+}
+```
+
+The VID/PID values above are placeholders. Find the real ones with `discover`.
+
+- The Work PC uses `"MachineId": "work", "DisplayName": "Work"`.
+- The easiest way to get this file is to download it from the admin site's **KVM** page, which fills in the URL and token. Then run `discover` to add the device IDs.
+- Everything is on **Wi-Fi** (the Pi and both PCs). Give the Pi a **DHCP reservation** and use its IP in `DashboardUrl`; mDNS (`deskdash.local`) from Windows is unreliable. In Windows, set the Wi-Fi network to **Private**. (Wake-on-LAN is off the table over Wi-Fi.)
+
+## Tray icon (optional)
+
+The icon's colour shows the state: selected, not selected, or the Pi is unreachable. Its menu has:
+
+- Switch KVM
+- Launchers & Panels… (opens the editor)
+- Pause context panels (for example, while presenting)
+- Send test report
+- Open config folder
+- View log
+- Exit
+
+Logs go to `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`, as rolling files capped at a few MB.
+
+## CLI modes (same executable)
+
+| Command | Purpose |
+|---|---|
+| `KvmAgent.exe` | Run normally in the background |
+| `KvmAgent.exe list` | Print all present USB devices: VID, PID, name, and DeviceID |
+| `KvmAgent.exe discover` | **Guided discovery:** snapshot devices, ask you to switch the KVM away and press Enter, snapshot again, print what disappeared, then offer to write it into the config |
+| `KvmAgent.exe test` | Detect once, send one report, and print the HTTP result |
+| `KvmAgent.exe toggle` | Ask the Pi to switch the KVM. You can bind this to a Stream Deck or a shortcut. |
+
+## Install and update
+
+- Publish: `dotnet publish src/KvmAgent -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`
+- `deploy/scripts/install-agent.ps1 -MachineId home -DisplayName Home -DashboardUrl http://… -Token …`:
+  1. Copies the exe to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`. Admin isn't needed.
+  2. Writes the config.
+  3. Registers a **Task Scheduler** task: "At logon of current user", "Run only when user is logged on", restart on failure every 1 min. This is more robust than an HKCU `Run` key, because it can restart after a crash.
+  4. Starts the agent.
+- `-Update` stops the agent, replaces the exe, and restarts it. `-Uninstall` removes everything.
+
+## Command channel (Pi → PC)
+
+You want to control **volume, mute and program launchers** from the panel, so the agent needs a two-way link.
+
+- **Transport:** the agent keeps an outbound **SignalR** connection to the Pi's hub, `/hubs/agent`, authenticated with the bearer token. It reconnects automatically with backoff.
+  - The agent stays the client, so **no inbound firewall rules are needed on the PCs**. That suits Wi-Fi PCs.
+  - Reports (presence, power) also flow over this connection. The HTTP `POST /api/v1/kvm/report` stays as a fallback and for the CLI `test` command.
+  - Connect and disconnect give the Pi an immediate online or offline signal, on top of the heartbeat.
+- **Targeting:** panel controls act on the **currently selected PC** by default. You can also choose a PC explicitly. Commands to an offline PC fail fast with a visible message; they are never queued for later.
+
+### Volume and mute
+
+- Uses the Windows Core Audio API (`IAudioEndpointVolume` on the default render device). Implemented through **NAudio's `CoreAudioApi`**, or a thin COM interop if we want no dependency.
+- Commands: `SetVolume(0–100)`, `StepVolume(±n)`, `ToggleMute`, `SetMute(bool)`
+- The agent **pushes volume and mute changes back** to the Pi through the endpoint's volume-change callback. The panel's slider then follows changes made on the PC itself (keyboard volume keys, the Windows flyout).
+- It follows default-device changes, for example when you switch from speakers to a headset.
+- *Later:* per-app volume (Zoom vs. Spotify) through audio sessions, and microphone mute, which is very handy for Zoom.
+
+### Program launchers (separate for each PC)
+
+**Each PC has its own launcher list.** Home might have Steam and Spotify while Work has Zoom, VS Code and Outlook. The agent on that PC owns the list. The Pi only displays it and sends "launch `<id>`".
+
+Each PC stores its list in `%ProgramData%\DeskDashboard\KvmAgent\launchers.json`:
+
+```json
+{
+  "Launchers": [
+    { "Id": "zoom",    "Name": "Zoom",    "Target": "%APPDATA%\\Zoom\\bin\\Zoom.exe" },
+    { "Id": "vscode",  "Name": "VS Code", "Target": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "Arguments": "C:\\Git\\DeskDashboard" },
+    { "Id": "teams",   "Name": "Teams",   "Target": "shell:AppsFolder\\MSTeams_8wekyb3d8bbwe!MSTeams" },
+    { "Id": "standup", "Name": "Standup", "Target": "zoommtg://zoom.us/join?confno=1234567890" },
+    { "Id": "outlook", "Name": "Outlook", "Target": "C:\\Users\\me\\Desktop\\Outlook.lnk",
+      "IfRunning": "Activate" }
+  ]
+}
+```
+
+- **Supported targets:** `.exe` paths, `.lnk` shortcuts, URLs and URI schemes (`https://`, `zoommtg://`, `vscode://`), Store apps (`shell:AppsFolder\<AUMID>`), and folders. All are launched with `ShellExecute` in your user session.
+- **`IfRunning`:** `Launch` (start another instance), `Activate` (bring the existing window to the front), or `Ignore`.
+- **Icons:** the agent extracts each target's icon, at 64 px or larger, as a PNG and sends it to the Pi with the list. You can override it with `"Icon": "path.png"`.
+- **Advertising:** on connect, and whenever the file changes, the agent sends its full list to the Pi: ids, names and icons, but **not** targets or arguments.
+- **Execution:** the Pi sends `Launch("zoom")`. The agent looks up the id in its own list and runs it. **An id not in the list is rejected.** The Pi never sends paths or command lines.
+
+**Launchers are configured on each PC, and only there:**
+
+1. **Tray menu → "Launchers & Panels…"** opens a small editor window on that PC. You can:
+   - add an entry by browsing for an exe or `.lnk`, picking from the Start menu's app list, or typing a URL
+   - reorder entries; **the order here is the order on the panel**
+   - mark entries as "show on panel" or "only in the ⋯ overflow"
+   - test-launch an entry
+2. Or edit `launchers.json` by hand. The agent watches the file and reloads it.
+
+The admin site shows each PC's launchers **read-only**, for reference. The Pi can't add or change them, which is the security boundary: even a compromised Pi could only trigger launchers you set up on that PC.
+
+Launchers use the same **action model** as context panels ([11](11-context-panels.md#action-types-shared-with-launchers)). A launcher is effectively an always-available panel button.
+
+## Slack and Claude Code collectors (Phase 5B)
+
+The agent also gathers two kinds of status for the Pi. Both are configured, and can be turned off, on each PC:
+
+- **Slack notifications** from Windows' notification listener (default) or the Slack API. Previews are off by default, and the unseen count resets when Slack is in the foreground. See [12-slack.md](12-slack.md).
+- **Claude Code usage** from a status line relay (`ddstatus.exe`, which keeps your own status line working), optional OpenTelemetry on a localhost-only receiver, and `claude auth status` for the mode. Only numbers leave the PC. The agent never reads Claude's credential file. See [13-claude-code-usage.md](13-claude-code-usage.md).
+
+The editor gains **Slack** and **Claude Code** tabs for these settings, including Claude Code's **Connect / Disconnect**.
+
+## Future extensions
+
+- **System stats** in the heartbeat (CPU, RAM, GPU, temperatures)
+- **Now playing** (GSMTC): track info plus play/pause/next for the selected PC
+- **More PC actions:** lock workstation, sleep, show a notification from the Pi

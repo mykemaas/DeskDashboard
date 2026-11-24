@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>11 Claude Code Usage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+<style>
+  .sess { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .sess th { text-align: left; font-size: 12px; color: var(--text-3); font-weight: 600; padding: 4px 8px; }
+  .sess td { padding: 6px 8px; border-top: 1px solid var(--border); white-space: nowrap; }
+  .sess .bar { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: var(--surface-3); vertical-align: middle; margin-right: 6px; position: relative; overflow: hidden; }
+  .sess .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text-2); }
+</style>
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const slackDefault = () => DD.slack();
+  const page = (claudeOpts) => DD.workPage({ claude: claudeOpts });
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>11 · Claude Code usage widget</h1>
+  <p class="lede">Lives on the <b>Work page</b> (page 3, swipe left twice). There is one row per PC, and each row takes the form that matches how Claude Code is signed in on that PC: <b>session and weekly limits</b> for a subscription, or <b>spent of limit or budget</b> for API, gateway and cloud billing. The data comes from each PC's agent (<a href="../../13-claude-code-usage.md">13-claude-code-usage.md</a>).</p>
+
+  <h2>A. Home on a subscription, Work on an API key</h2>
+  <script>DD.put(DD.frame(DD.panel(page({}) + `
+    <span class="callout" style="left:52px;top:60px">1</span>
+    <span class="callout" style="left:96px;top:96px">2</span>
+    <span class="callout" style="left:52px;top:190px">3</span>
+    <span class="callout" style="left:610px;top:30px">4</span>`)));</script>
+  <ol class="notes">
+    <li><b>Row header:</b> the PC in its accent colour, the detected mode ("Max plan", "API key"), and how many sessions are active (used in the last 10 minutes).</li>
+    <li><b>Subscription:</b> two meters, <b>Session · 5 h</b> and <b>Week</b>, with the reset time from the status line's <code>resets_at</code>. Model-specific weekly limits aren't in the status line JSON, so they aren't shown.</li>
+    <li><b>API key:</b> one meter, this month's spend on this PC <b>(est.)</b> against the <b>budget</b> you set in the agent. It says "budget", not "limit", because the real Console limits can't be read without an admin key.</li>
+    <li>Tap anywhere on the widget for the detail overlay (D).</li>
+  </ol>
+
+  <h2>B. Other modes and states</h2>
+  <script>DD.put(DD.frame(DD.panel(page({ rows: [
+    { pc: 'home', mode: 'Subscription', active: 3, session: { pct: 92, sub: 'resets 3:40 PM · in 48 min' }, week: { pct: 78, sub: 'resets Mon 9:00 AM' } },
+    { pc: 'work', mode: 'GatewaySpend', active: 1, spend: { label: 'Monthly spend limit', pct: 42, value: '$42.10 <small>of $100</small>', sub: 'exact, from the gateway · resets Dec 1' } } ] }))));</script>
+  <ul class="notes">
+    <li><b>Near the limit:</b> a meter turns amber at 75% and red at 90%. The row also says how long until the reset.</li>
+    <li><b>Gateway spend limit:</b> when Claude Code runs behind a Claude apps gateway with a spend limit, the status line reports used and limit dollars exactly, so there's no "est.".</li>
+  </ul>
+  <script>DD.put(DD.frame(DD.panel(page({ rows: [
+    { pc: 'home', mode: 'Subscription', asOf: 'as of 2 h ago', session: { pct: 0, muted: true, value: '0<small>%</small>', sub: 'reset at 3:40 PM · no reading since' }, week: { pct: 64, sub: 'resets Mon 9:00 AM' } },
+    { pc: 'work', mode: 'ApiSpend', modeLabel: 'API key · cost only', active: 1, spend: { label: 'November · est.', pct: 0, value: '$31.75', sub: 'no budget set · limits blocked by managed settings, so cost comes from telemetry' } } ] }))));</script>
+  <ul class="notes">
+    <li><b>Stale and reset:</b> once <code>resets_at</code> passes, the session meter shows 0% (muted), "reset at 3:40 PM", until Claude Code runs again. The reading's age appears top right once it's older than 5 minutes, because Claude on the web or the other PC can use the same limits unseen.</li>
+    <li><b>Cost only:</b> if the work PC's managed settings block the status line relay, the agent falls back to OpenTelemetry. That gives spend, but no limits, and the row says so.</li>
+  </ul>
+  <script>DD.put(DD.frame(DD.panel(page({ shared: true, rows: [
+    { pc: 'home', mode: 'Subscription', modeLabel: 'Max plan · shared with Work', active: 1, session: { pct: 54, sub: 'resets 3:40 PM' }, week: { pct: 70, sub: 'resets Mon 9:00 AM' } },
+    { pc: 'work', mode: 'NotConnected', modeLabel: 'Same account as Home', active: 2, note: 'Limits shown above · 2 sessions active on Work (Opus, 41% and 12% context)' } ] }))));</script>
+  <ul class="notes"><li><b>Same account on both PCs</b> (an admin site setting): the Pi merges both PCs' readings and shows the newest once. The other PC's row lists only its active sessions.</li></ul>
+  <script>DD.put(DD.frame(DD.panel(page({ rows: [
+    { pc: 'home', mode: 'NotConnected', note: 'Connect Claude Code in the agent on Home (Claude Code → Connect)' },
+    { pc: 'work', mode: 'NotSignedIn', note: 'Claude Code isn\'t signed in on Work' } ] }))));</script>
+
+  <h2>C. Home page: a badge when a session window is nearly used up</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { home: { badges: [{ icon: 'gauge', text: '92%', cls: 'danger' }] }, work: { power: 'awake' } } }))));</script>
+  <ul class="notes"><li>At 90% or more of the session window, the PC's KVM button gets a red badge with the percentage, so you see it without swiping to the Work page. Below 90% there's no badge.</li></ul>
+
+  <h2>D. Detail overlay (tap the widget)</h2>
+  <script>DD.put(DD.frame(DD.panel(page({}) + `<div class="scrim"></div><div class="overlay" style="flex-direction:column;gap:8px;padding:16px 20px">
+    <div class="w-head" style="margin:0">${DD.ico('terminal', 's20')}<span>Claude Code · active sessions</span><span class="c-asof" style="margin-left:16px">Sources: Home status line · Work status line + telemetry</span></div>
+    <table class="sess"><tr><th>PC</th><th>Session</th><th>Model</th><th>Context</th><th>Cost (est.)</th><th>Last activity</th></tr>
+      <tr><td><b style="color:var(--home)">HOME</b></td><td>desk-dashboard plan</td><td>Opus 5.5</td><td><span class="bar"><i style="width:63%"></i></span>63%</td><td>$4.12</td><td>now</td></tr>
+      <tr><td><b style="color:var(--work)">WORK</b></td><td>api-gateway refactor</td><td>Opus 5.5</td><td><span class="bar"><i style="width:41%"></i></span>41%</td><td>$6.80</td><td>2 min ago</td></tr>
+      <tr><td><b style="color:var(--work)">WORK</b></td><td>flaky test triage</td><td>Sonnet 5.5</td><td><span class="bar"><i style="width:12%"></i></span>12%</td><td>$0.95</td><td>7 min ago</td></tr></table>
+    <div class="caption" style="font-size:13px;margin-top:auto">Costs are Claude Code's own estimates at list price. Subscription usage isn't billed per session; cost is shown for reference.</div>
+    <div class="close">${DD.ico('x')}</div></div>`)));</script>
+  <ul class="notes"><li>Session names come from the status line's <code>session_name</code>, falling back to the project folder. The Pi only ever receives a hash of the session ID.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

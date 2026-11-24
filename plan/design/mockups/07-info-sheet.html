@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 Info Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script><script src="assets/overlays.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>07 · Info sheet (long-press the clock)</h1>
+  <p class="lede">The panel has no keyboard, so settings live in the web admin site. The touchscreen's only job here is to show <i>where</i> the admin site is, and to offer a few actions you might want from your desk.</p>
+  <script>DD.put(DD.frame(DD.panel(DD.home() + DD.infoSheet())));</script>
+  <ul class="notes">
+    <li>The QR code is shown at 232 px, which is about 46 mm on the panel and scans easily from a phone at 30 cm. It encodes the IP address URL, because mDNS from phones is unreliable.</li>
+    <li><b>Restart dashboard</b> asks for confirmation with a second tap, like Leave in the Zoom panel. Reboot and shutdown are deliberately only in the admin site.</li>
+    <li>The status block repeats the admin Status page, so you can triage without a browser.</li>
+  </ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

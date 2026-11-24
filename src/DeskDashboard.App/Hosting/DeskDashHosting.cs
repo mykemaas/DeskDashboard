@@ -1,0 +1,101 @@
+using System.Reflection;
+using DeskDashboard.Core.Layout;
+using DeskDashboard.Core.Settings;
+using DeskDashboard.Core.Time;
+using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
+
+namespace DeskDashboard.App.Hosting;
+
+/// <summary>Facts about this run, for /api/v1/health and the logs.</summary>
+public sealed class AppInfo
+{
+    public string Version { get; } =
+        typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+        ?? typeof(AppInfo).Assembly.GetName().Version?.ToString() ?? "0.0.0";
+
+    public DateTimeOffset StartedAt { get; } = DateTimeOffset.UtcNow;
+
+    public string DisplayMode { get; set; } = "starting";
+
+    /// <summary>Milliseconds from process start to the first rendered frame (target: under 5 s on the Pi).</summary>
+    public double? FirstFrameMs { get; set; }
+}
+
+public static class DeskDashHosting
+{
+    /// <summary>
+    /// Configuration layers, later ones win (plan/06-deployment-and-operations.md § Configuration layering):
+    /// 1. appsettings.json next to the app (shipped defaults) and appsettings.{Environment}.json
+    /// 2. $DESKDASH_CONFIG_DIR/appsettings.{Environment}.json (bootstrap only: DRM card, port, logging)
+    /// 3. {Storage:DataDir}/settings.json (everything the web admin site edits; survives deploys)
+    /// 4. environment variables and command-line arguments
+    /// Layers 2 and 3 reload on change.
+    /// </summary>
+    public static void AddDeskDashConfiguration(this WebApplicationBuilder builder)
+    {
+        var config = builder.Configuration;
+        var extra = new List<IConfigurationSource>();
+
+        var configDir = Environment.GetEnvironmentVariable("DESKDASH_CONFIG_DIR");
+        if (!string.IsNullOrWhiteSpace(configDir) && Directory.Exists(configDir))
+            extra.Add(JsonFile(configDir, $"appsettings.{builder.Environment.EnvironmentName}.json"));
+
+        var dataDir = ResolveDataDir(config[$"{StorageOptions.SectionName}:{nameof(StorageOptions.DataDir)}"]);
+        Directory.CreateDirectory(dataDir);
+        extra.Add(JsonFile(dataDir, StorageOptions.SettingsFileName));
+
+        // Insert after the last JSON file source, so environment variables and the command line still win.
+        var sources = config.Sources;
+        var insertAt = 0;
+        for (int i = 0; i < sources.Count; i++)
+        {
+            if (sources[i] is JsonConfigurationSource)
+                insertAt = i + 1;
+        }
+        foreach (var source in extra)
+            sources.Insert(insertAt++, source);
+
+        // Make sure everyone sees the same resolved data dir.
+        builder.Services.PostConfigure<StorageOptions>(o => o.DataDir = dataDir);
+    }
+
+    /// <summary>The configured data dir, or the default: /var/lib/deskdashboard on Linux, %LOCALAPPDATA%\DeskDashboard elsewhere.</summary>
+    public static string ResolveDataDir(string? configured)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+            return Path.GetFullPath(Environment.ExpandEnvironmentVariables(configured));
+        return OperatingSystem.IsLinux()
+            ? "/var/lib/deskdashboard"
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskDashboard");
+    }
+
+    public static IServiceCollection AddDeskDashApp(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton<AppInfo>();
+        services.AddSingleton(TimeProvider.System);
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+        services.Configure<DisplayOptions>(configuration.GetSection(DisplayOptions.SectionName));
+        services.AddSingleton<SettingsStore>();
+
+        if (OperatingSystem.IsLinux())
+            services.AddSingleton<ITimeSyncProbe, TimedatectlProbe>();
+        else
+            services.AddSingleton<ITimeSyncProbe, AlwaysSyncedProbe>();
+        services.AddSingleton<TimeSyncMonitor>();
+        services.AddSingleton<ITimeSyncStatus>(sp => sp.GetRequiredService<TimeSyncMonitor>());
+        services.AddHostedService(sp => sp.GetRequiredService<TimeSyncMonitor>());
+
+        services.AddSingleton<DashboardViewModel>();
+        return services;
+    }
+
+    private static JsonConfigurationSource JsonFile(string directory, string fileName) => new()
+    {
+        FileProvider = new PhysicalFileProvider(Path.GetFullPath(directory)),
+        Path = fileName,
+        Optional = true,
+        ReloadOnChange = true,
+    };
+}

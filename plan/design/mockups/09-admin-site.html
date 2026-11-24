@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>09 Admin Site</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+<style>
+  /* Admin site: same tokens as the panel, denser web scale (14–16 px body). Built with MudBlazor + a custom theme. */
+  .browser { width: 1280px; border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: 0 20px 50px rgba(0,0,0,.45); font-size: 14px; }
+  .chrome { height: 40px; background: #1F232A; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  .chrome i { width: 12px; height: 12px; border-radius: 6px; background: #444A54; display: inline-block; }
+  .chrome .url { margin-left: 16px; flex: 0 0 420px; height: 26px; border-radius: 13px; background: #2A2F37; color: #AEB6C2; display: flex; align-items: center; padding: 0 12px; font-size: 13px; gap: 6px; }
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 720px; }
+  .nav { background: var(--surface); border-right: 1px solid var(--border); padding: 16px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 4px 10px 18px; }
+  .brand .logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(90deg, var(--home) 50%, var(--work) 50%); }
+  .nav a { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 12px; border-radius: 10px; color: var(--text-2); text-decoration: none; font-weight: 500; }
+  .nav a .ico { width: 18px; height: 18px; }
+  .nav a.on { background: var(--surface-2); color: var(--text); }
+  .nav .sep { height: 1px; background: var(--border); margin: 10px 6px; }
+  .nav .foot { margin-top: auto; font-size: 12px; color: var(--text-3); padding: 0 12px; }
+  .main { padding: 22px 28px 28px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .head h1 { font-size: 22px; margin: 0; font-weight: 650; }
+  .head .sub { color: var(--text-3); }
+  .head .act { margin-left: auto; display: flex; gap: 8px; }
+  .b { height: 34px; padding: 0 14px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); font-size: 13px; white-space: nowrap; }
+  .b .ico { width: 16px; height: 16px; }
+  .b.p { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .b.d { color: var(--danger); }
+  .c { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }
+  .c h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); margin: 0 0 12px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+  .row { display: flex; gap: 18px; }
+  .row > * { flex: 1; min-width: 0; }
+  .kv2 { display: grid; grid-template-columns: 130px 1fr; row-gap: 8px; }
+  .kv2 > :nth-child(odd) { color: var(--text-3); }
+  .stat { display: flex; flex-direction: column; gap: 4px; }
+  .stat b { font-size: 24px; font-weight: 600; }
+  .stat span { color: var(--text-3); font-size: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-2); }
+  .pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); }
+  .pill i { width: 7px; height: 7px; border-radius: 4px; background: currentColor; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--text-2); font-weight: 600; }
+  .input { height: 38px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--text); }
+  .input.focus { border-color: var(--home); box-shadow: 0 0 0 3px rgba(79,195,247,.2); }
+  .input .ico { width: 16px; height: 16px; color: var(--text-3); }
+  .help { font-size: 12px; color: var(--text-3); }
+  .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 3px; }
+  .seg span { height: 30px; padding: 0 14px; display: grid; place-items: center; border-radius: 6px; color: var(--text-2); font-weight: 600; }
+  .seg span.on { background: var(--surface-3); color: var(--text); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 12px; color: var(--text-3); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .sw8 { width: 22px; height: 22px; border-radius: 6px; display: inline-block; vertical-align: middle; }
+  .drop { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); margin-top: 4px; overflow: hidden; }
+  .drop div { padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
+  .drop div.hl { background: var(--surface-3); }
+  .drop .faint { margin-left: auto; font-size: 12px; }
+  .log { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text-2); line-height: 1.7; }
+  .log b { font-weight: 500; color: var(--text-3); }
+  .mini { transform-origin: top left; }
+  .slot { position: relative; border: 2px dashed transparent; border-radius: 22px; }
+  .slot.sel { border-color: var(--home); }
+  .wlist div { display: flex; align-items: center; gap: 10px; height: 44px; border-bottom: 1px solid var(--border); }
+  .wlist div.sel { background: var(--surface-2); margin: 0 -8px; padding: 0 8px; border-radius: 8px; border-bottom-color: transparent; }
+  .check { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--text-3); display: inline-grid; place-items: center; }
+  .check.on { background: var(--home); border-color: var(--home); color: var(--home-ink); }
+  .check.on .ico { width: 12px; height: 12px; stroke-width: 3.5; }
+</style>
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const I = DD.ico;
+  const NAV = [['activity', 'Status'], ['globe', 'Location & Time'], ['monitor', 'KVM'], ['volume', 'PC Controls'], ['power', 'Screen'], ['layout', 'Layout'], ['key', 'Integrations'], ['gear', 'System']];
+  function browser(path, active, body) {
+    return `<div class="browser"><div class="chrome"><i></i><i></i><i></i><div class="url">${I('lock', 's16')}deskdash.local${path}</div></div>
+      <div class="app"><div class="nav"><div class="brand"><span class="logo"></span>DeskDashboard</div>
+        ${NAV.map(n => `<a class="${n[1] === active ? 'on' : ''}">${I(n[0])}${n[1]}</a>`).join('')}
+        <div class="foot">v0.4.0 · Pi 4 · up 6 d</div></div>
+      <div class="main">${body}</div></div></div>`;
+  }
+  // Scaled live screenshot of the panel: reuses the real panel component
+  const shot = (k, inner) => `<div style="width:${Math.round(1480 * k)}px;height:${Math.round(320 * k)}px;border-radius:8px;overflow:hidden;outline:6px solid #0E0F12">
+    <div class="mini" style="transform:scale(${k})">${DD.panel(inner || DD.home())}</div></div>`;
+
+  const pgStatus = browser('/', 'Status', `
+    <div class="head"><h1>Status</h1><span class="sub">Live · updates every 2 s</span><div class="act"><span class="b">${I('power')}Screen off</span><span class="b">${I('moon')}Night mode</span></div></div>
+    <div class="c"><h2>${I('monitor', 's16')}Panel right now</h2>${shot(0.66)}</div>
+    <div class="row">
+      <div class="c"><h2>KVM</h2>
+        <table><tr><th>PC</th><th>State</th><th>Last report</th><th>Agent</th></tr>
+        <tr><td><span class="sw8" style="background:var(--home)"></span> &nbsp;<b>Home</b></td><td><span class="pill ok"><i></i>Selected · Awake</span></td><td>3 s ago</td><td>v1.2.0</td></tr>
+        <tr><td><span class="sw8" style="background:var(--work)"></span> &nbsp;<b>Work</b></td><td><span class="pill"><i></i>Asleep</span></td><td>41 min ago</td><td>v1.2.0</td></tr></table></div>
+      <div class="c" style="flex:.9"><h2>Raspberry Pi</h2>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+          <div class="stat"><b>52 °C</b><span>CPU · not throttled</span></div><div class="stat"><b>184 MB</b><span>Memory (budget 250)</span></div><div class="stat"><b>3%</b><span>CPU average</span></div>
+          <div class="stat"><b>−58 dBm</b><span>Wi-Fi</span></div><div class="stat"><b style="color:var(--ok)">Synced</b><span>NTP</span></div><div class="stat"><b>4 min</b><span>Weather updated</span></div></div></div>
+    </div>
+    <div class="c"><h2>Recent events</h2><div class="log">
+      <div><b>10:41:12</b> KVM switched to Home · confirmed in 0.9 s (Home agent: keyboard present)</div>
+      <div><b>10:38:03</b> Context panel <span style="color:var(--text)">zoom-meeting</span> deactivated on Work</div>
+      <div><b>10:02:47</b> Weather refreshed · Open-Meteo 200 · 312 ms</div></div></div>`);
+
+  const pgLocation = browser('/location', 'Location & Time', `
+    <div class="head"><h1>Location &amp; Time</h1><div class="act"><span class="b">Cancel</span><span class="b p">${I('check')}Save</span></div></div>
+    <div class="row">
+      <div class="c"><h2>Weather location</h2>
+        <div class="field"><label>Search city or ZIP</label><div class="input focus">${I('globe')}Spring</div>
+          <div class="drop"><div class="hl"><b>Springfield</b>, Illinois, US<span class="faint">39.80, −89.64</span></div>
+            <div><b>Springfield</b>, Missouri, US<span class="faint">37.22, −93.29</span></div>
+            <div><b>Spring</b>, Texas, US<span class="faint">30.08, −95.42</span></div></div>
+          <div class="help">Search uses the Open-Meteo Geocoding API (no key needed).</div></div>
+        <div class="row" style="margin-top:14px"><div class="field"><label>Name on panel</label><div class="input">Home</div></div>
+          <div class="field"><label>Latitude</label><div class="input">39.8017</div></div><div class="field"><label>Longitude</label><div class="input">−89.6437</div></div></div>
+      </div>
+      <div class="c"><h2>Time &amp; units</h2>
+        <div class="field"><label>Time zone (system-wide)</label><div class="input">America/Chicago<span style="margin-left:auto" class="pill warn">Suggested from location</span></div></div>
+        <div style="display:grid;grid-template-columns:140px 1fr;gap:14px 12px;align-items:center;margin-top:16px">
+          <label class="help">Temperature</label><span class="seg"><span class="on">°F</span><span>°C</span></span>
+          <label class="help">Wind</label><span class="seg"><span class="on">mph</span><span>km/h</span></span>
+          <label class="help">Clock</label><span class="seg"><span class="on">12-hour</span><span>24-hour</span></span>
+          <label class="help">Date format</label><div class="input" style="width:260px">dddd, MMMM d  →  Tuesday, November 24</div></div>
+      </div>
+    </div>
+    <div class="c"><h2>Preview</h2>${shot(0.66, DD.home({ weather: { temp: 58, icon: 'cloud-sun', tint: 'var(--cloud)', cond: 'Partly cloudy' } }))}<div class="help" style="margin-top:8px">The preview uses unsaved values. Saving applies them to the panel immediately, with no restart.</div></div>`);
+
+  const pgKvm = browser('/kvm', 'KVM', `
+    <div class="head"><h1>KVM</h1><div class="act"><span class="b">${I('monitor')}Switch to Home</span><span class="b">${I('monitor')}Switch to Work</span><span class="b">${I('zap')}Pulse once</span></div></div>
+    <div class="c"><h2>Machines</h2><table><tr><th>ID</th><th>Display name</th><th>Accent</th><th>KVM port</th><th>Agent</th><th>Agent config</th></tr>
+      <tr><td><code>home</code></td><td><div class="input" style="width:180px">Home</div></td><td><span class="sw8" style="background:var(--home)"></span> #4FC3F7</td><td>1</td><td><span class="pill ok"><i></i>Online · v1.2.0</span></td><td><span class="b">${I('download')}Download for Home</span></td></tr>
+      <tr><td><code>work</code></td><td><div class="input" style="width:180px">Work</div></td><td><span class="sw8" style="background:var(--work)"></span> #FFB74D</td><td>2</td><td><span class="pill"><i></i>Asleep · 41 min</span></td><td><span class="b">${I('download')}Download for Work</span></td></tr></table></div>
+    <div class="row">
+      <div class="c"><h2>Agent token</h2><div class="field"><div class="input" style="font-family:ui-monospace,Consolas,monospace">dd_••••••••••••••••••••••••7f3a<span style="margin-left:auto" class="b">Copy</span></div>
+        <div class="help">Both agents use this token. Rotating it disconnects them until you install new configs.</div></div>
+        <div style="margin-top:12px"><span class="b d">${I('refresh')}Rotate token…</span></div></div>
+      <div class="c"><h2>Switch hardware</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="field"><label>GPIO pin</label><div class="input">17</div></div><div class="field"><label>Pulse (ms)</label><div class="input">200</div></div><div class="field"><label>Lockout (ms)</label><div class="input">1500</div></div></div>
+        <div class="help" style="margin-top:10px">Confirmation timeout: 4 s. If no agent confirms the switch, the panel shows "Didn't confirm".</div></div>
+    </div>`);
+
+  const pgLayout = browser('/layout', 'Layout', `
+    <div class="head"><h1>Layout</h1><span class="seg"><span class="on">Page 1 · Home</span><span>Page 2 · Controls</span><span>+</span></span><div class="act"><span class="b">Revert</span><span class="b p">${I('check')}Save</span></div></div>
+    <div class="c"><h2>Preview · 1480 × 320 · drag to reorder <span class="pill" style="margin-left:auto;color:var(--home);text-transform:none;letter-spacing:0">${I('grip', 's16')}clock-main selected</span></h2>
+      <div style="position:relative">${shot(0.66)}
+        <div style="position:absolute;left:${Math.round(12 * .66) - 3}px;top:${Math.round(12 * .66) - 3}px;width:${Math.round(400 * .66) + 6}px;height:${Math.round(296 * .66) + 6}px;border:2px solid var(--home);border-radius:16px"></div></div></div>
+    <div class="row">
+      <div class="c" style="flex:.8"><h2>Widgets on this page</h2><div class="wlist">
+        <div class="sel">${I('grip', 's16')}<b>Clock</b><span class="faint">clock-main</span><span style="margin-left:auto" class="input">400 px</span></div>
+        <div>${I('grip', 's16')}<b>Weather</b><span class="faint">weather-home</span><span style="margin-left:auto" class="input">* (fill)</span></div>
+        <div>${I('grip', 's16')}<b>KVM</b><span class="faint">kvm</span><span style="margin-left:auto" class="input">360 px</span></div></div>
+        <div style="margin-top:12px"><span class="b">${I('plus')}Add widget</span></div></div>
+      <div class="c"><h2>Clock options</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px 22px">
+        <label style="display:flex;gap:10px;align-items:center"><span class="check"></span>24-hour</label>
+        <label style="display:flex;gap:10px;align-items:center"><span class="check"></span>Show seconds</label>
+        <label style="display:flex;gap:10px;align-items:center"><span class="check on">${I('check')}</span>Show date</label>
+        <div></div>
+        <div class="field"><label>Time zone</label><div class="input">Local (America/Chicago)</div></div>
+        <div class="field"><label>Label</label><div class="input" style="color:var(--text-3)">None</div></div></div></div>
+    </div>`);
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>09 · Web admin site</h1>
+  <p class="lede">The admin site is a Blazor Server app on the Pi, built with MudBlazor and themed from the same tokens. It is laid out for a desktop browser (1280 px shown) and stacks into one column on a phone. Unlike the panel it is dense: 14 px body text, 34 px buttons.</p>
+
+  <h2>A. Status (home)</h2><div class="scaler"><script>DD.put(pgStatus)</script></div>
+  <ul class="notes"><li>"Panel right now" renders the real panel components at 66% scale, from <code>/api/v1/screenshot</code>. It is the quickest answer to "what is the screen showing?".</li></ul>
+
+  <h2>B. Location &amp; Time</h2><div class="scaler"><script>DD.put(pgLocation)</script></div>
+  <ul class="notes"><li>Picking a search result fills in the name, latitude and longitude, and suggests a time zone. Nothing is applied until you click <b>Save</b>, and the preview shows the result first.</li></ul>
+
+  <h2>C. KVM</h2><div class="scaler"><script>DD.put(pgKvm)</script></div>
+  <ul class="notes"><li>"Download for Home/Work" produces a ready-made agent <code>appsettings.json</code> with the URL, token and machine ID filled in. Rotate is red and needs confirmation in a dialog.</li></ul>
+
+  <h2>D. Layout</h2><div class="scaler"><script>DD.put(pgLayout)</script></div>
+  <ul class="notes"><li>Selecting a widget in the list or the preview opens its options. Widths accept pixels or <code>*</code>. The preview warns when the fixed widths add up to more than 1480 px.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

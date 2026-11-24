@@ -1,0 +1,138 @@
+<!--
+  GENERATED FILE. DO NOT EDIT.
+  Source: plan/design/mockups/assets/tokens.css
+  Regenerate: dotnet run tools/gen-theme.cs
+
+  Colours live in two theme dictionaries: Dark (the day palette) and Night. Set the app's
+  RequestedThemeVariant to AppThemeVariants.Day or AppThemeVariants.Night (ThemeVariants.g.cs),
+  and use the brushes with DynamicResource so the switch repaints without rebuilding views.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="using:System"
+                    xmlns:theme="using:DeskDashboard.App.Theming">
+  <ResourceDictionary.ThemeDictionaries>
+    <!-- Day palette (tokens.css :root) -->
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="BgColor">#0A0D12</Color>  <!-- panel background, behind cards -->
+      <SolidColorBrush x:Key="BgBrush" Color="#0A0D12" />
+      <Color x:Key="SurfaceColor">#131820</Color>  <!-- cards -->
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#131820" />
+      <Color x:Key="Surface2Color">#1B222C</Color>  <!-- raised: buttons, chips, overlay cards -->
+      <SolidColorBrush x:Key="Surface2Brush" Color="#1B222C" />
+      <Color x:Key="Surface3Color">#252E3A</Color>  <!-- pressed / hover -->
+      <SolidColorBrush x:Key="Surface3Brush" Color="#252E3A" />
+      <Color x:Key="BorderColor">#263040</Color>  <!-- 1px card hairline -->
+      <SolidColorBrush x:Key="BorderBrush" Color="#263040" />
+      <Color x:Key="ScrimColor">#B805070A</Color>  <!-- behind overlays -->
+      <SolidColorBrush x:Key="ScrimBrush" Color="#B805070A" />
+      <Color x:Key="TextColor">#E9EEF5</Color>  <!-- primary: numerals, labels -->
+      <SolidColorBrush x:Key="TextBrush" Color="#E9EEF5" />
+      <Color x:Key="Text2Color">#A3AFBF</Color>  <!-- secondary: captions, units -->
+      <SolidColorBrush x:Key="Text2Brush" Color="#A3AFBF" />
+      <Color x:Key="Text3Color">#667386</Color>  <!-- tertiary: disabled, hints -->
+      <SolidColorBrush x:Key="Text3Brush" Color="#667386" />
+      <Color x:Key="HomeColor">#4FC3F7</Color>  <!-- Home PC accent (configurable per machine) -->
+      <SolidColorBrush x:Key="HomeBrush" Color="#4FC3F7" />
+      <Color x:Key="HomeInkColor">#04202C</Color>  <!-- text on filled Home -->
+      <SolidColorBrush x:Key="HomeInkBrush" Color="#04202C" />
+      <Color x:Key="WorkColor">#FFB74D</Color>  <!-- Work PC accent (configurable per machine) -->
+      <SolidColorBrush x:Key="WorkBrush" Color="#FFB74D" />
+      <Color x:Key="WorkInkColor">#2B1800</Color>
+      <SolidColorBrush x:Key="WorkInkBrush" Color="#2B1800" />
+      <Color x:Key="OkColor">#66BB6A</Color>
+      <SolidColorBrush x:Key="OkBrush" Color="#66BB6A" />
+      <Color x:Key="WarnColor">#FFCA28</Color>
+      <SolidColorBrush x:Key="WarnBrush" Color="#FFCA28" />
+      <Color x:Key="DangerColor">#EF5350</Color>
+      <SolidColorBrush x:Key="DangerBrush" Color="#EF5350" />
+      <Color x:Key="InfoColor">#90A4FF</Color>
+      <SolidColorBrush x:Key="InfoBrush" Color="#90A4FF" />
+      <Color x:Key="SunColor">#FFD54F</Color>  <!-- weather icon tints -->
+      <SolidColorBrush x:Key="SunBrush" Color="#FFD54F" />
+      <Color x:Key="RainColor">#64B5F6</Color>
+      <SolidColorBrush x:Key="RainBrush" Color="#64B5F6" />
+      <Color x:Key="CloudColor">#B0BEC5</Color>
+      <SolidColorBrush x:Key="CloudBrush" Color="#B0BEC5" />
+    </ResourceDictionary>
+
+    <!-- Night palette (tokens.css .night). Tokens night mode doesn't change keep their day value. -->
+    <ResourceDictionary x:Key="{x:Static theme:AppThemeVariants.Night}">
+      <Color x:Key="BgColor">#000000</Color>
+      <SolidColorBrush x:Key="BgBrush" Color="#000000" />
+      <Color x:Key="SurfaceColor">#07080A</Color>
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#07080A" />
+      <Color x:Key="Surface2Color">#0E1013</Color>
+      <SolidColorBrush x:Key="Surface2Brush" Color="#0E1013" />
+      <Color x:Key="Surface3Color">#16191D</Color>
+      <SolidColorBrush x:Key="Surface3Brush" Color="#16191D" />
+      <Color x:Key="BorderColor">#121519</Color>
+      <SolidColorBrush x:Key="BorderBrush" Color="#121519" />
+      <Color x:Key="ScrimColor">#B805070A</Color>  <!-- same as day -->
+      <SolidColorBrush x:Key="ScrimBrush" Color="#B805070A" />
+      <Color x:Key="TextColor">#B9876A</Color>
+      <SolidColorBrush x:Key="TextBrush" Color="#B9876A" />
+      <Color x:Key="Text2Color">#7A5A47</Color>
+      <SolidColorBrush x:Key="Text2Brush" Color="#7A5A47" />
+      <Color x:Key="Text3Color">#5E4636</Color>
+      <SolidColorBrush x:Key="Text3Brush" Color="#5E4636" />
+      <Color x:Key="HomeColor">#2D6F8C</Color>
+      <SolidColorBrush x:Key="HomeBrush" Color="#2D6F8C" />
+      <Color x:Key="HomeInkColor">#000000</Color>
+      <SolidColorBrush x:Key="HomeInkBrush" Color="#000000" />
+      <Color x:Key="WorkColor">#8F6630</Color>
+      <SolidColorBrush x:Key="WorkBrush" Color="#8F6630" />
+      <Color x:Key="WorkInkColor">#000000</Color>
+      <SolidColorBrush x:Key="WorkInkBrush" Color="#000000" />
+      <Color x:Key="OkColor">#3E6E40</Color>
+      <SolidColorBrush x:Key="OkBrush" Color="#3E6E40" />
+      <Color x:Key="WarnColor">#8C7020</Color>
+      <SolidColorBrush x:Key="WarnBrush" Color="#8C7020" />
+      <Color x:Key="DangerColor">#A33B37</Color>
+      <SolidColorBrush x:Key="DangerBrush" Color="#A33B37" />
+      <Color x:Key="InfoColor">#4F5A8C</Color>
+      <SolidColorBrush x:Key="InfoBrush" Color="#4F5A8C" />
+      <Color x:Key="SunColor">#8F7A35</Color>
+      <SolidColorBrush x:Key="SunBrush" Color="#8F7A35" />
+      <Color x:Key="RainColor">#3B6890</Color>
+      <SolidColorBrush x:Key="RainBrush" Color="#3B6890" />
+      <Color x:Key="CloudColor">#5E666B</Color>
+      <SolidColorBrush x:Key="CloudBrush" Color="#5E666B" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Type -->
+  <FontFamily x:Key="UiFont">avares://DeskDashboard.App/Assets/Fonts#Inter</FontFamily>
+  <x:Double x:Key="FontSizeDisplay">120</x:Double>  <!-- clock -->
+  <x:Double x:Key="FontSizeHero">72</x:Double>  <!-- current temp, volume % -->
+  <x:Double x:Key="FontSizeTitle">28</x:Double>  <!-- KVM machine names, panel titles -->
+  <x:Double x:Key="FontSizeBody">20</x:Double>  <!-- default label -->
+  <x:Double x:Key="FontSizeLabel">17</x:Double>  <!-- button labels -->
+  <x:Double x:Key="FontSizeCaption">15</x:Double>  <!-- captions, meta -->
+  <x:Double x:Key="FontSizeMicro">13</x:Double>  <!-- badges, units -->
+
+  <!-- Spacing (4 px base) -->
+  <x:Double x:Key="Space1">4</x:Double>
+  <x:Double x:Key="Space2">8</x:Double>
+  <x:Double x:Key="Space3">12</x:Double>
+  <x:Double x:Key="Space4">16</x:Double>
+  <x:Double x:Key="Space5">24</x:Double>
+  <x:Double x:Key="Space6">32</x:Double>
+  <Thickness x:Key="Gutter">12</Thickness>  <!-- outer padding and gap between cards -->
+  <x:Double x:Key="GutterSize">12</x:Double>  <!-- outer padding and gap between cards -->
+
+  <!-- Shape -->
+  <CornerRadius x:Key="CardRadius">20</CornerRadius>
+  <CornerRadius x:Key="BtnRadius">16</CornerRadius>
+  <CornerRadius x:Key="ChipRadius">999</CornerRadius>
+
+  <!-- Touch -->
+  <x:Double x:Key="TouchMin">56</x:Double>  <!-- smallest hit target -->
+  <x:Double x:Key="TouchPanel">120</x:Double>  <!-- context panel buttons -->
+
+  <!-- Motion -->
+  <SplineEasing x:Key="EaseOut" X1="0.2" Y1="0.8" X2="0.2" Y2="1" />
+  <sys:TimeSpan x:Key="DurationPress">00:00:00.0900000</sys:TimeSpan>
+  <sys:TimeSpan x:Key="DurationFade">00:00:00.1600000</sys:TimeSpan>
+  <sys:TimeSpan x:Key="DurationSlide">00:00:00.2500000</sys:TimeSpan>
+</ResourceDictionary>

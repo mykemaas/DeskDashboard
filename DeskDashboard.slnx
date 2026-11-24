@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/spikes/">
+    <Project Path="spikes/AvaloniaDrmHello/AvaloniaDrmHello.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/DeskDashboard.App/DeskDashboard.App.csproj" />
+    <Project Path="src/DeskDashboard.Core/DeskDashboard.Core.csproj" />
+    <Project Path="src/DeskDashboard.Widgets/DeskDashboard.Widgets.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeskDashboard.Core.Tests/DeskDashboard.Core.Tests.csproj" />
+    <Project Path="tests/DeskDashboard.Widgets.Tests/DeskDashboard.Widgets.Tests.csproj" />
+  </Folder>
+</Solution>

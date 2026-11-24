@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DeskDashboard Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+<style>
+  .panel { user-select: none; cursor: default; touch-action: none; }
+  .track { position: absolute; top: 0; left: 0; height: 320px; width: 4440px; display: flex; transition: transform 300ms var(--ease-out); }
+  .track > div { position: relative; width: 1480px; height: 320px; flex: none; }
+  .ctx.enter { animation: slideIn 250ms var(--ease-out); }
+  .banner.enter { animation: dropIn 250ms var(--ease-out); }
+  @keyframes dropIn { from { transform: translateY(-90px); } to { transform: none; } }
+  .banner, .slackw, .claude { cursor: pointer; }
+  @keyframes slideIn { from { transform: translateX(100%); } to { transform: none; } }
+  .overlay, .scrim { animation: fade 160ms ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .kvm-btn, .tile, .btn, .ctx-tabs span, .min, .ctx-tab-edge, .close, .sw { cursor: pointer; transition: transform var(--t-press), background var(--t-fade); }
+  .kvm-btn:active, .tile:active, .btn:active { transform: scale(.97); }
+  .sim { display: flex; flex-wrap: wrap; gap: 18px 28px; margin-top: 18px; background: #1F232A; border-radius: 12px; padding: 16px 18px; font-size: 14px; color: #C2C9D3; }
+  .sim .grp { display: flex; flex-direction: column; gap: 8px; }
+  .sim .grp b { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #8A93A0; }
+  .sim .opts { display: flex; gap: 6px; }
+  .sim button { font: 600 13px var(--font); height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #3A404A; background: #2A2F37; color: #E6E9EE; cursor: pointer; }
+  .sim button.on { background: #E6E9EE; color: #111; border-color: #E6E9EE; }
+  kbd { background: #3A404A; border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script><script src="assets/overlays.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>DeskDashboard: clickable prototype</h1>
+  <p class="lede">Built from the same parts as the static mockups. <b>Tap</b> the other PC to switch the KVM. <b>Tap</b> the weather for the forecast. <b>Long-press</b> the clock for the info sheet. <b>Drag sideways</b> or tap the page dots to reach PC Controls. Use the controls below the panel to act as the PCs: put them to sleep, open Zoom, Teams or StarCraft II, ring a Teams call, send Slack messages, or use up Claude Code's session window. Timers are shortened so you can see the screen-off flow.</p>
+  <div class="scaler"><div class="bezel"><div class="panel" id="panel"></div></div></div>
+  <div class="sim" id="sim"></div>
+  <ul class="notes">
+    <li>Switching to a PC that is <b>asleep</b> ends in "Didn't confirm", because an asleep PC can't report. Wake it first (or wake it while it is switching) to see the confirmed path.</li>
+    <li>The context panel shows only the <b>selected</b> PC's app. Open Zoom on Work while Home is selected: nothing appears until you switch to Work. The exception is a <b>ringing Teams call</b>, which marks the other PC's KVM button so you can switch to it.</li>
+    <li><b>Slack:</b> a DM to Work shows a banner (unless night mode or a call panel is up) and a badge on Work's KVM button. Tap the banner or the Slack widget (page 3) to open the feed and clear the badges. <b>Claude Code:</b> "Use more" pushes Home's session window up; at 90% a red badge appears on Home's KVM button.</li>
+    <li>With both PCs asleep, the grace countdown runs for 5 s (60 s in the real app), and then the screen turns off. A tap wakes it for 5 s (30 s in the real app).</li>
+  </ul>
+</div>
+<script>
+const S = {
+  page: 0, lastPage: 0, selected: 'home', power: { home: 'awake', work: 'asleep' },
+  switching: null, unconfirmed: null, toast: null, overlay: null,
+  app: { home: null, work: null }, ctxMin: false, ctxTab: { sc2: 0 }, tiles: {}, lastCtx: null,
+  night: false, screen: 'on', graceLeft: 0,
+  slack: DD.SLACK_ITEMS.map(x => Object.assign({}, x, { unseen: false })), unseen: { home: 0, work: 0 }, banner: null, bannerNew: false,
+  claudePct: { session: 38, week: 61 }, vol: { home: 65, work: 42 }, muted: { home: false, work: false }, launchOk: -1
+};
+const SC2_TABS = ['Combat', 'Economy', 'Tech', 'Game', 'Story'];
+const SC2 = {
+  Combat:  [['shield', 'God mode', '', 1], ['eye', 'No fog', '', 1], ['bolt', 'No cooldowns', '', 1], ['heart', 'Fast heal', '', 1]],
+  Economy: [['gem', '+5000 minerals'], ['fuel', '+5000 gas'], ['coins', '+5000 both'], ['tag', 'Free units', '', 1], ['house', 'No supply', '', 1]],
+  Tech:    [['tree', 'All tech'], ['up', 'All upgrades'], ['clock', 'Fast build', '', 1]],
+  Game:    [['trophy', 'Win now', 'danger'], ['flag', 'Lose now', 'danger'], ['infinity', 'Keep playing'], ['life', 'Never lose'], ['music', 'Terran Up the Night']],
+  Story:   [['coins', '+5M credits'], ['map', 'All missions'], ['flask', 'All research'], ['film', 'Cinematics'], ['tv', 'UNN news']]
+};
+const CONFIRM = { 'Leave': 1, 'Win now': 1, 'Lose now': 1 };
+let timers = {};
+function later(key, ms, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(() => { fn(); render(); }, ms); }
+function toast(icon, text, color, ms = 2000) { S.toast = { icon, text, color }; later('toast', ms, () => S.toast = null); }
+const now = () => { const d = new Date(); let h = d.getHours(), m = d.getMinutes(); return { time: ((h % 12) || 12) + ':' + String(m).padStart(2, '0'), ampm: h < 12 ? 'AM' : 'PM',
+  date: d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) }; };
+
+function ctxProfile() {
+  const a = S.app[S.selected];
+  if (!a) return null;
+  if (a === 'zoom') return { key: 'zoom', name: 'Zoom', buttons: DD.ZOOM };
+  if (a === 'teams') return { key: 'teams', name: 'Teams', buttons: DD.TEAMS };
+  if (a === 'call') return { key: 'call', name: 'Incoming Teams call', buttons: DD.TEAMS_CALL };
+  const tab = SC2_TABS[S.ctxTab.sc2];
+  return { key: 'sc2', name: 'StarCraft II Cheats', tabs: SC2_TABS, tab: S.ctxTab.sc2, note: 'Cheats disable achievements', buttons: SC2[tab] };
+}
+function kvmOpts(width) {
+  const m = id => {
+    const o = { power: S.power[id], selected: S.selected === id && !S.unconfirmed };
+    if (S.switching === id) o.switching = true;
+    if (S.unconfirmed === id) { o.warn = true; o.sub = "Didn't confirm · tap to retry"; }
+    o.badges = [];
+    if (id === 'home' && S.claudePct.session >= 90) o.badges.push({ icon: 'gauge', text: S.claudePct.session + '%', cls: 'danger' });
+    if (S.unseen[id]) o.badges.push({ icon: 'hash', text: String(S.unseen[id]) });
+    // NotifyWhenNotSelected: a call ringing on the other PC marks its KVM button
+    if (S.app[id] === 'call' && S.selected !== id && !S.switching) { o.sub = 'Teams call ringing · tap to switch'; o.style = 'border-color:var(--' + id + ');box-shadow:inset 0 0 0 2px var(--' + id + ')'; }
+    return o;
+  };
+  return { width, home: m('home'), work: m('work'), selected: S.unconfirmed ? 'none' : S.selected };
+}
+function render() {
+  const p = document.getElementById('panel');
+  p.classList.toggle('night', S.night);
+  if (S.screen === 'off') { p.innerHTML = '<div style="position:absolute;inset:0;background:#000"></div>'; p.style.background = '#000'; renderSim(); return; }
+  p.style.background = '';
+  const prof = ctxProfile();
+  const showCtx = prof && !S.ctxMin;
+  const c = Object.assign({ unsynced: false }, now());
+  const home = `<div class="page" ${prof && S.ctxMin ? 'style="padding-right:56px"' : ''}>${DD.clock(c)}${DD.weather({})}${DD.kvm(kvmOpts(prof && S.ctxMin ? 316 : 360))}</div>`;
+  const page2 = `<div class="page">${DD.kvm(kvmOpts(300))}${DD.pcControls({ pc: S.selected, vol: S.vol[S.selected], muted: S.muted[S.selected], asleep: S.power[S.selected] !== 'awake', okIndex: S.launchOk })}</div>`;
+  const claudeRows = [
+    { pc: 'home', mode: 'Subscription', active: 1, session: { pct: S.claudePct.session, sub: 'resets 3:40 PM' }, week: { pct: S.claudePct.week, sub: 'resets Mon 9:00 AM' } },
+    { pc: 'work', mode: 'ApiSpend', active: 2, spend: { label: 'November · est.', pct: 37, value: '$18.40 <small>of $50</small>', sub: 'today $2.10 · budget set on Work' } } ];
+  const page3 = `<div class="page">${DD.claude({ rows: claudeRows })}${DD.slack({ items: S.slack, work: S.unseen.work, home: S.unseen.home })}</div>`;
+  let html = `<div class="track" style="transform:translateX(${-1480 * S.lastPage}px)"><div>${home}</div><div>${page2}</div><div>${page3}</div></div>${DD.dots(3, S.page)}`;
+  if (showCtx) {
+    const states = {}; for (const k in S.tiles) states[k] = S.tiles[k];
+    html += DD.ctxPanel({ pc: S.selected, name: prof.name, buttons: prof.buttons, tabs: prof.tabs, tab: prof.tab, note: prof.note, states })
+      .replace('class="ctx ', `class="ctx ${S.lastCtx !== S.selected + prof.key ? 'enter ' : ''}`);
+  }
+  if (prof && S.ctxMin) html += DD.edgeTab(S.selected, { zoom: 'ZOOM', teams: 'TEAMS', call: 'CALL', sc2: 'SC2' }[prof.key]);
+  S.lastCtx = showCtx ? S.selected + prof.key : null;
+  if (S.overlay === 'weather') html += DD.weatherDetail();
+  if (S.overlay === 'info') html += DD.infoSheet({ night: S.night });
+  if (S.overlay === 'slack') html += `<div class="scrim" data-act="close"></div><div class="overlay" style="flex-direction:column;gap:8px;padding:14px 18px">
+      <div class="w-head" style="margin:0">${DD.ico('hash', 's20')}<span>Slack</span><span class="c-asof" style="margin-left:12px">DMs and mentions from both PCs · newest first</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1">${S.slack.slice(0, 6).map(DD.slackItem).join('')}</div>
+      <div class="close" data-act="close">${DD.ico('x')}</div></div>`;
+  if (S.banner && !S.overlay && S.screen !== 'off') html += DD.banner(S.banner.n, S.banner.more).replace('class="banner"', 'class="banner' + (S.bannerNew ? ' enter' : '') + '"');
+  S.bannerNew = false;
+  if (S.screen === 'grace') html += `<div class="toast" style="top:18px;bottom:auto">${DD.ico('power', 's20')}Both PCs are asleep · screen off in ${S.graceLeft} s</div>`;
+  if (S.screen === 'wake') html += `<div class="toast" style="top:18px;bottom:auto">${DD.ico('moon', 's20')}Both PCs are asleep · screen off soon</div>`;
+  if (S.toast) html += DD.toast(S.toast.icon, S.toast.text, S.toast.color);
+  p.innerHTML = html;
+  if (S.lastPage !== S.page) { const t = p.querySelector('.track'); t.offsetWidth; t.style.transform = `translateX(${-1480 * S.page}px)`; S.lastPage = S.page; }
+  renderSim();
+}
+
+// ---------- screen power (sped up: 5 s grace, 5 s touch-wake) ----------
+function checkIdle() {
+  const idle = S.power.home !== 'awake' && S.power.work !== 'awake';
+  if (!idle) { S.screen = 'on'; clearInterval(timers.grace); clearTimeout(timers.wake); return; }
+  if (S.screen === 'on') {
+    S.screen = 'grace'; S.graceLeft = 5; clearInterval(timers.grace);
+    timers.grace = setInterval(() => { S.graceLeft--; if (S.graceLeft <= 0) { clearInterval(timers.grace); S.screen = 'off'; S.overlay = null; } render(); }, 1000);
+  }
+}
+
+// ---------- input ----------
+const panel = document.getElementById('panel');
+let down = null, longFired = false;
+panel.addEventListener('pointerdown', e => {
+  down = { x: e.clientX, t: e.target }; longFired = false;
+  clearTimeout(timers.long);
+  timers.long = setTimeout(() => { if (down && down.t.closest('.clock') && !S.overlay) { longFired = true; S.overlay = 'info'; render(); } }, 600);
+});
+panel.addEventListener('pointerup', e => {
+  clearTimeout(timers.long);
+  if (!down) return; const dx = e.clientX - down.x; const t = down.t; down = null;
+  if (longFired) return;
+  if (S.screen === 'off') { S.screen = 'wake'; later('wake', 5000, () => { if (S.power.home !== 'awake' && S.power.work !== 'awake') S.screen = 'off'; }); render(); return; } // waking tap is swallowed
+  if (S.screen === 'grace') { S.screen = 'on'; clearInterval(timers.grace); checkIdle(); }
+  if (Math.abs(dx) > 80 && !S.overlay && !t.closest('.ctx')) { S.page = Math.max(0, Math.min(2, S.page + (dx < 0 ? 1 : -1))); render(); return; }
+  tap(t); render();
+});
+function tap(t) {
+  if (t.closest('[data-act="close"]')) { S.overlay = null; return; }
+  if (t.closest('[data-act="night"]')) { S.night = !S.night; return; }
+  if (t.closest('[data-act="screenoff"]')) { S.overlay = null; S.screen = 'off'; return; }
+  if (S.overlay) return;
+  if (t.closest('.page-dots')) { S.page = (S.page + 1) % 3; return; }
+  if (t.closest('.banner') || t.closest('.slackw')) { S.banner = null; S.overlay = 'slack'; S.unseen = { home: 0, work: 0 }; S.slack.forEach(x => x.unseen = false); return; }
+  if (t.closest('.ctx-tab-edge')) { S.ctxMin = false; S.lastCtx = null; return; }
+  if (t.closest('.ctx .min')) { S.ctxMin = true; return; }
+  const tabEl = t.closest('.ctx-tabs span');
+  if (tabEl) { S.ctxTab.sc2 = [...tabEl.parentNode.children].indexOf(tabEl); S.tiles = {}; return; }
+  const ctile = t.closest('.ctx .tile');
+  if (ctile) {
+    const i = [...ctile.parentNode.children].indexOf(ctile), label = ctxProfile().buttons[i][1];
+    if (CONFIRM[label] && S.tiles[i] !== 'confirm') { S.tiles[i] = 'confirm'; later('tile' + i, 2000, () => delete S.tiles[i]); return; }
+    S.tiles[i] = 'ok'; later('tile' + i, 1500, () => delete S.tiles[i]);
+    const pcNow = S.selected;
+    if (label === 'Leave') later('leave', 600, () => { S.app[pcNow] = null; S.tiles = {}; });
+    if (label.startsWith('Accept')) later('accept', 600, () => { S.app[pcNow] = 'teams'; S.tiles = {}; });
+    if (label === 'Decline') later('decline', 600, () => { S.app[pcNow] = null; S.tiles = {}; });
+    return;
+  }
+  const kb = t.closest('.kvm-btn');
+  if (kb) {
+    const id = kb.classList.contains('home') ? 'home' : 'work';
+    if (id === S.selected && !S.unconfirmed) return;
+    S.switching = id; S.unconfirmed = null;
+    const finish = () => {
+      if (S.power[id] === 'awake') { S.selected = id; S.switching = null; S.ctxMin = false; S.tiles = {}; toast('check', 'Switched to ' + (id === 'home' ? 'Home' : 'Work'), 'var(--ok)'); }
+      else { S.switching = null; S.unconfirmed = id; }
+    };
+    later('switch', S.power[id] === 'awake' ? 900 : 2500, finish);
+    return;
+  }
+  if (t.closest('.weather')) { S.overlay = 'weather'; return; }
+  const pcBtn = t.closest('.page .btn');
+  if (pcBtn && S.power[S.selected] === 'awake') {
+    const i = [...pcBtn.parentNode.children].indexOf(pcBtn), pc = S.selected;
+    if (i === 0) S.muted[pc] = !S.muted[pc];
+    if (i === 1) S.vol[pc] = Math.max(0, S.vol[pc] - 5);
+    if (i === 3) S.vol[pc] = Math.min(100, S.vol[pc] + 5);
+    return;
+  }
+  const lt = t.closest('.page .tile');
+  if (lt && S.power[S.selected] === 'awake') {
+    const i = [...lt.parentNode.children].indexOf(lt);
+    if (i < 7) { S.launchOk = i; later('launch', 1500, () => S.launchOk = -1); }
+  }
+}
+
+// ---------- simulator controls ----------
+function renderSim() {
+  const b = (on, act, label) => `<button class="${on ? 'on' : ''}" data-sim="${act}">${label}</button>`;
+  document.getElementById('sim').innerHTML = `
+    <div class="grp"><b>Home PC</b><div class="opts">${b(S.power.home === 'awake', 'home:awake', 'Awake')}${b(S.power.home === 'asleep', 'home:asleep', 'Asleep')}</div></div>
+    <div class="grp"><b>Work PC</b><div class="opts">${b(S.power.work === 'awake', 'work:awake', 'Awake')}${b(S.power.work === 'asleep', 'work:asleep', 'Asleep')}</div></div>
+    <div class="grp"><b>App on Work</b><div class="opts">${b(!S.app.work, 'app:work:', 'None')}${b(S.app.work === 'zoom', 'app:work:zoom', 'Zoom meeting')}${b(S.app.work === 'teams', 'app:work:teams', 'Teams meeting')}${b(S.app.work === 'call', 'app:work:call', 'Teams call ringing')}</div></div>
+    <div class="grp"><b>App on Home</b><div class="opts">${b(!S.app.home, 'app:home:', 'None')}${b(S.app.home === 'sc2', 'app:home:sc2', 'StarCraft II')}</div></div>
+    <div class="grp"><b>Slack</b><div class="opts">${b(false, 'slack:work', 'DM to Work')}${b(false, 'slack:home', 'Mention on Home')}</div></div>
+    <div class="grp"><b>Claude Code (Home)</b><div class="opts">${b(false, 'claude:more', 'Use more')}${b(false, 'claude:reset', 'Window resets')}</div></div>
+    <div class="grp"><b>Panel</b><div class="opts">${b(S.night, 'night', 'Night mode')}${b(false, 'reset', 'Reset')}</div></div>`;
+}
+document.getElementById('sim').addEventListener('click', e => {
+  const a = e.target.dataset.sim; if (!a) return;
+  if (a === 'night') S.night = !S.night;
+  else if (a === 'reset') { location.reload(); return; }
+  else if (a.startsWith('slack:')) {
+    const pc = a.split(':')[1];
+    const n = pc === 'work' ? { pc, kind: 'dm', sender: 'Alex K.', conv: 'Direct message', preview: null, time: 'now', unseen: true }
+                            : { pc, kind: 'mention', sender: 'Riley', conv: '#climbing', preview: 'Who is in for Saturday?', time: 'now', unseen: true };
+    S.slack.unshift(n); S.unseen[pc]++;
+    const callPanel = ['zoom', 'teams', 'call'].includes(S.app[S.selected]) && !S.ctxMin;
+    if (!S.night && S.screen === 'on' && !callPanel) {
+      const more = S.banner ? (S.banner.more || 0) + 1 : 0;
+      S.banner = { n, more }; S.bannerNew = !more; later('banner', 6000, () => S.banner = null);
+    }
+  }
+  else if (a === 'claude:more') { S.claudePct.session = Math.min(100, S.claudePct.session + 18); S.claudePct.week = Math.min(100, S.claudePct.week + 4); }
+  else if (a === 'claude:reset') { S.claudePct.session = 0; }
+  else if (a.startsWith('app:')) { const [, pc, app] = a.split(':'); S.app[pc] = app || null; S.tiles = {};
+    if (app) S.power[pc] = 'awake'; // an app can only be running on an awake PC S.ctxMin = false; if (app && S.screen !== 'on') { S.screen = 'on'; clearInterval(timers.grace); }
+    if (app === 'call' && pc !== S.selected) toast('phone', 'Teams call on ' + (pc === 'home' ? 'Home' : 'Work'), 'var(--' + pc + ')', 3000); S.overlay = null; }
+  else {
+    const [pc, st] = a.split(':'); S.power[pc] = st;
+    if (st === 'awake' && S.screen !== 'on') { S.screen = 'on'; clearInterval(timers.grace); }
+  }
+  checkIdle(); render();
+});
+setInterval(render, 30000); // keep the clock current
+render();
+</script>
+<script src="assets/mockup.js"></script>
+</body>
+</html>

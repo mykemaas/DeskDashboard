@@ -1,0 +1,10 @@
+// Lets the unprivileged deskdashboard service set the time zone and reboot or power off the Pi
+// (plan/10-web-admin.md § System-level settings). Installed to /etc/polkit-1/rules.d/ by setup.sh.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "deskdashboard" &&
+        (action.id == "org.freedesktop.timedate1.set-timezone" ||
+         action.id == "org.freedesktop.login1.reboot" ||
+         action.id == "org.freedesktop.login1.power-off")) {
+        return polkit.Result.YES;
+    }
+});

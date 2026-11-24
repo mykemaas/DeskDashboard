@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>05 Zoom Panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css"><link rel="stylesheet" href="assets/components.css">
+</head>
+<body>
+<script src="assets/icons.js"></script><script src="assets/parts.js"></script>
+<script>
+  const base = () => DD.home({ kvm: { selected: 'work', work: { power: 'awake' }, home: { power: 'awake' } }, dots: false });
+</script>
+<div class="doc">
+  <a class="back" href="index.html">← All mockups</a>
+  <h1>05 · Context panel: Zoom</h1>
+  <p class="lede">The Work agent sees a Zoom meeting window and sends the <code>zoom-meeting</code> profile. The panel slides in from the right, over the weather and KVM tiles, and leaves the clock visible. Its left edge carries the PC's accent colour, so you can see which PC the keystrokes go to.</p>
+
+  <h2>A. Panel in (default "Wide" width)</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + DD.ctxPanel() + `
+    <span class="callout" style="left:412px;top:18px">1</span>
+    <span class="callout" style="left:560px;top:18px">2</span>
+    <span class="callout" style="left:412px;top:80px">3</span>
+    <span class="callout" style="left:1340px;top:80px">4</span>`)));</script>
+  <ol class="notes">
+    <li><b>Minimise</b> (56×40): collapses the panel to an edge tab (D). Swiping right on the panel dismisses it until you leave and re-enter the app.</li>
+    <li><b>Header:</b> the profile name and the target PC.</li>
+    <li><b>Buttons</b> share the width equally. With 8 buttons each is about 115×214 px, big enough to hit without looking away from the meeting. The icons are 48 px.</li>
+    <li><b>Destructive actions</b> (<code>Confirm: true</code>) use a red icon, sit last, and need two taps (B).</li>
+  </ol>
+
+  <h2>B. Feedback: ✓ after Mute, Leave armed</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + DD.ctxPanel({ states: { 0: 'ok', 7: 'confirm' } }))));</script>
+  <ul class="notes">
+    <li><b>✓</b>: the agent returned <code>Ok</code>. The badge shows for 1.5 s. v1 buttons are stateless toggles, so the panel doesn't claim you are muted.</li>
+    <li><b>Armed</b>: the first tap on Leave fills it red and changes the label to "Tap again to leave". It disarms after 2 s.</li>
+  </ul>
+
+  <h2>C. Refused: Zoom wasn't in front</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + DD.ctxPanel({ states: { 3: 'fail' } }) + DD.toast('alert', 'Nothing sent · Zoom wasn\'t the active window', 'var(--warn)'))));</script>
+  <ul class="notes"><li>When the agent replies <code>NotForeground</code> or <code>NotActive</code>, the tile gets the ⚠ badge, and a toast explains what happened. Nothing was typed into the wrong app.</li></ul>
+
+  <h2>D. Minimised to an edge tab</h2>
+  <script>DD.put(DD.frame(DD.panel(DD.home({ kvm: { selected: 'work', work: { power: 'awake' }, home: { power: 'awake' }, width: 316 } }).replace('<div class="page">', '<div class="page" style="padding-right:56px">') + DD.edgeTab('work', 'ZOOM'))));</script>
+  <ul class="notes"><li>The normal page comes back. The page's right padding grows by 44 px to make room for the tab, so nothing is covered. Tap the tab to slide the panel back in.</li></ul>
+
+  <h2>E. Motion: slide-in, 250 ms ease-out</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + DD.ctxPanel({ style: 'transform:translateX(62%)' }))));</script>
+  <ul class="notes">
+    <li>Mid-slide frame at about 100 ms. The panel animates <code>TranslateTransform.X</code> only, never its layout width, so it stays cheap on the Pi (one composited layer).</li>
+    <li>Leaving is the reverse at 200 ms. A profile change (Zoom → VS Code) cross-fades the button content in 160 ms without re-sliding.</li>
+  </ul>
+
+  <h2>F. "Half" width: the KVM tile stays visible</h2>
+  <script>DD.put(DD.frame(DD.panel(base() + DD.ctxPanel({ style: 'right:384px', buttons: DD.ZOOM.slice(0, 4).concat([DD.ZOOM[7]]) }))));</script>
+  <ul class="notes"><li>A <code>Half</code> width leaves the clock and the KVM tile in view, with room for 5 buttons. A panel with more buttons pages sideways with a swipe, and page dots appear in the header.</li></ul>
+</div>
+<script src="assets/mockup.js"></script>
+</body>
+</html>
