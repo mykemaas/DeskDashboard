@@ -31,14 +31,15 @@ flowchart LR
 
 ## Tasks
 
-### 2.1 WeatherService (`DeskDashboard.Core` or a `Weather` folder in `DeskDashboard.Widgets`)
+### 2.1 WeatherService (`DeskDashboard.Core/Weather`) ✅
 
-- [ ] `WeatherOptions` (`Weather` section): `RefreshMinutes` (15), `Units` (`imperial`/`metric`), `Locations` keyed by id (`Name`, `Latitude`, `Longitude`).
-- [ ] `OpenMeteoClient`: builds the forecast URL from [04](../04-widgets.md#weather-weather-phase-2), parses the response with `System.Text.Json` source generation into `WeatherSnapshot` (current, 24 h hourly, 7-day daily, sunrise/sunset, fetched-at).
-- [ ] `WeatherCondition` enum and a WMO `weather_code` → condition → label + icon (day/night) mapping, covering every WMO code Open-Meteo returns.
-- [ ] `WeatherService` (hosted): polls each location every `RefreshMinutes`; on failure retries with jittered exponential backoff (30 s → 15 min cap); raises `Updated` per location; refetches at once when the options change (`IOptionsMonitor`).
-- [ ] Disk cache `weather-cache.json` in the data dir: written after each success, loaded at startup so the tile isn't empty offline.
-- [ ] Tests with recorded JSON fixtures (a real Open-Meteo response, an error body, a truncated body), a fake `HttpMessageHandler` and `FakeTimeProvider`: parsing, mapping, backoff timing, cache round trip, options change.
+- [x] `WeatherOptions` (`Weather` section): `RefreshMinutes` (15), `Units` (`imperial`/`metric`), `Locations` keyed by id (`Name`, `Latitude`, `Longitude`).
+- [x] `OpenMeteoClient`: builds the forecast URL from [04](../04-widgets.md#weather-weather-phase-2), parses the response with `JsonDocument` (times need the location's UTC offset) into `WeatherSnapshot` (current, 24 h hourly, 7-day daily, sunrise/sunset, fetched-at).
+- [x] `WeatherCondition` enum and a WMO `weather_code` → condition → label + icon (day/night) mapping, covering every WMO code Open-Meteo returns.
+- [x] `WeatherService` (hosted): polls each location every `RefreshMinutes`; on failure retries with jittered exponential backoff (30 s → 15 min cap); raises `Updated` per location; refetches at once when the options change (`IOptionsMonitor`).
+- [x] Disk cache `weather-cache.json` in the data dir: the raw Open-Meteo JSON per location (with its coordinates and units), written atomically after each success and re-parsed at startup, so the tile isn't empty offline. A cache for a different location or unit system is ignored.
+- [x] Tests with recorded JSON fixtures (a real Open-Meteo response, an error body, a truncated body), a fake `HttpMessageHandler` and `FakeTimeProvider`: parsing, mapping, backoff timing, cache round trip, options change.
+- [x] Registered in the App: `Weather` options with validation, a typed `HttpClient` (20 s timeout, `DeskDashboard/<version>` user agent), the hosted service. The shipped location is 0,0, which counts as "not set up": the service reports "Set the location in the admin site" and makes no requests.
 
 ### 2.2 WidgetHost states
 

@@ -14,6 +14,9 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\DeskDashboard.Core\DeskDashboard.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
