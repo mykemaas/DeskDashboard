@@ -111,15 +111,15 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 **Why:** the panel's unusual 320×1480 mode must come up under KMS before any app work.
 
 **Steps**: follow [02 §3–4](../02-raspberry-pi-setup.md#3-display-configuration--verify):
-- [ ] Connect the HDMI to **HDMI0**, and the touch USB to the Pi.
-- [ ] Append the Waveshare block to `/boot/firmware/config.txt`, and add `video=HDMI-A-1:320x1480,rotate=90` to `cmdline.txt`. (Not `M@60`: see the finding in [02 §3](../02-raspberry-pi-setup.md#3-display-configuration--verify).)
-- [ ] Reboot. The console should appear **landscape and readable**.
+- [x] Connect the HDMI to **HDMI0**, and the touch USB to the Pi.
+- [x] Append the Waveshare block to `/boot/firmware/config.txt`, and add `video=HDMI-A-1:320x1480,rotate=90` to `cmdline.txt`. (Not `M@60`: see the finding in [02 §3](../02-raspberry-pi-setup.md#3-display-configuration--verify).)
+- [x] Reboot. The console should appear **landscape and readable**.
   - If it's upside down, use `rotate=270`.
   - Decide which way the panel will be mounted, and record the final value.
-- [ ] `ls -l /dev/dri/`, and use `cat /sys/class/drm/card*-HDMI-A-1/status` to find **which card has HDMI-A-1**. Expect `card1`.
-- [ ] `sudo libinput list-devices`: record the touch device's name, vendor and product IDs, and capabilities.
-- [ ] `sudo libinput debug-events --device /dev/input/eventN`: tap each of the four corners, as the panel is mounted. Record the raw coordinates.
-- [ ] **Rotate Touch button** (on the back of the board): hold it, then repeat the corner taps. Each hold should turn the touch direction one step. Power-cycle the display and check **whether the setting persists**. If it does, the board can match touch to `rotate=90` itself, and strategy B wouldn't need a udev calibration matrix.
+- [x] `ls -l /dev/dri/`, and use `cat /sys/class/drm/card*-HDMI-A-1/status` to find **which card has HDMI-A-1**. Expect `card1`.
+- [x] `sudo libinput list-devices`: record the touch device's name, vendor and product IDs, and capabilities.
+- [x] `sudo libinput debug-events --device /dev/input/eventN`: tap each of the four corners, as the panel is mounted. Record the raw coordinates.
+- [x] **Rotate Touch button** (on the back of the board): hold it, then repeat the corner taps. Each hold should turn the touch direction one step. Power-cycle the display and check **whether the setting persists**. If it does, the board can match touch to `rotate=90` itself, and strategy B wouldn't need a udev calibration matrix.
 - [ ] **ON/OFF button:** note what a short press does (backlight off?) and what a long press does (the wiki says brightness). Also note whether the state survives a power cycle.
 
 **Record:** [Results § Display and touch](#display-and-touch).
@@ -329,12 +329,12 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 
 | Item | Value |
 |---|---|
-| Waveshare config worked as-is? (changes, if any) | |
-| Final `rotate=` value (mounting direction) | |
-| DRM card with HDMI-A-1 | |
-| Touch device name / VID:PID | |
-| Raw touch at TL / TR / BL / BR (as mounted) | |
-| Rotate Touch button: works? persists across power cycle? setting used | |
+| Waveshare config worked as-is? (changes, if any) | No. `video=HDMI-A-1:320x1480M@60` gave a smeared, cut-off edge. `video=HDMI-A-1:320x1480,rotate=90` (EDID mode 320x1480 @ 57.68 Hz) is clean. The `hdmi_*` lines don't matter under KMS. |
+| Final `rotate=` value (mounting direction) | `90` (console landscape and readable; confirm once the panel is mounted) |
+| DRM card with HDMI-A-1 | `card1` (`card1-HDMI-A-1`, `card1-HDMI-A-2`), which matches the `/dev/dri/card1` default in the app and the spike |
+| Touch device name / VID:PID | `WaveShare WaveShare (USB 1-1.2)`, `0712:000a`, `/dev/input/event0`, capabilities: `touch`, size 512×293 mm (as reported), calibration: identity, seat0 |
+| Raw touch at TL / TR / BL / BR (as mounted) | libinput %, x/y: TL `4.78/99.12`, TR `2.10/1.42`, BL `89.09/99.19`, BR `89.14/1.22`. Touch uses the panel's native portrait axes: landscape left→right = touch y 100→0, top→bottom = touch x 0→100. As a libinput matrix that's `0 -1 1 1 0 0` (landscape x = 1 − y, landscape y = x). (factory setting, before any Rotate Touch holds) |
+| Rotate Touch button: works? persists across power cycle? setting used | One press: **no change**. The taps afterwards (TL `5.76/99.22`, TR `2.51/1.07`, BL `91.92/98.83`, BR `93.73/1.32`) map the same way as before. The short axis reached ~94 %, so the earlier 89 % was finger placement, not scaling. **A 4 s hold works**: it moves touch one 90° step. After one hold: TL `99.02/93.48`, TR `1.10/95.97`, BL `99.54/7.44`, BR `1.07/7.54`, i.e. the axes now run along landscape but upside down (matrix equivalent `-1 0 1 0 -1 1`). **Two more holds give upright landscape**: TL `0.76/3.42`, TR `98.68/3.39`, BL `0.41/93.92`, BR `97.95/95.05`. libinput's identity matrix then matches the rotated console, so no udev rule is needed if the setting persists. **Survives a reboot**: TL `0.51/6.05`, TR `98.71/2.51`, BL `0.81/90.80`, BR `98.36/95.34`. Unplugging only the display's 5 V input doesn't cut its power (see [Screen off](#screen-off), B: back-powering). If the reboot didn't cut all power, confirm after a full `poweroff` and unplugging the supply. **Setting used: upright landscape (3 holds from factory), identity libinput matrix, no udev rule.** |
 | ON/OFF button: short press / long press behaviour | |
 
 ### Avalonia DRM
@@ -360,7 +360,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | A: time to picture after the signal returns | |
 | A: DRM DPMS from the Avalonia spike OK? | |
 | B: relay module part / trigger level | |
-| B: back-powering while off (LED lit? voltage on the 5 V input) | |
+| B: back-powering while off (LED lit? voltage on the 5 V input) | **Yes, fully.** With the display's 5 V input unplugged, the panel stays on, picture and all (seen in 0.4, 2026-11-24). Most likely it's fed by the Pi through the touch USB cable. The HDMI 5 V pin can't supply enough for the backlight. To confirm: unplug the 5 V input and the touch USB together. A relay on the 5 V input alone won't darken the screen. |
 | B: touch works while off? | |
 | B: time to picture after power returns; 10/10 cycles OK? | |
 | **Chosen method** | |
