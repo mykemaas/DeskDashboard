@@ -87,7 +87,7 @@ flowchart LR
 - GPIO high for **~200 ms** acts as one button press. The duration is configurable.
 - **If the optocoupler doesn't toggle the switch:**
   - The voltage across the contacts may be too low for the opto's saturation voltage (about 0.2 V), or the button line may not be a simple pull-up. Fall back to a **photoMOS relay** (AQY212EH or TLP222A), which works in either polarity and with no voltage drop, or to a 3.3 V relay module.
-- 🔬 **Verify** against the step 2 measurements before connecting anything.
+- **Verified (Phase 0.7):** red is +3 V relative to black, so red → OUT (collector side) and black → output GND (emitter side). Wiring photo: [hardware/kvm/optocoupler-wiring.jpg](../hardware/kvm/optocoupler-wiring.jpg).
 
 ## Software (`KvmSwitchService` on the Pi)
 
@@ -141,10 +141,10 @@ flowchart TD
 
 The screen-off method was chosen in Phase 0 task 0.6, testing these in order:
 
-| Option | How | Hardware | Dimming | 🔬 To verify |
+| Option | How | Hardware | Dimming | Verified (Phase 0.6) |
 |---|---|---|---|---|
-| **A. DPMS (stop the HDMI signal)** | The app sets the DRM connector's `DPMS` property to off. The board sees "no signal" and should turn its backlight off. | None | No | Backlight goes **fully dark** (not just black); touch still works; picture returns cleanly; works from inside the Avalonia process |
-| **B. Relay on the display's 5 V** | A 1-channel relay module (optocoupled input, 3.3 V-compatible) on **GPIO22, pin 15**. The buck #2 +5 V goes to COM, and NC goes to the display, so the display is **on whenever the relay is idle** (boot, crash). | Relay module, screw terminals | No | No back-powering through HDMI or touch USB; touch still works (or the wake fallback); picture returns within a few seconds, 10/10 times |
+| **A. DPMS (stop the HDMI signal)** | The app sets the DRM connector's `DPMS` property to off. The board sees "no signal" and should turn its backlight off. | None | No | **Chosen.** Backlight goes fully dark; touch still works; picture returns cleanly; works from inside the Avalonia process |
+| **B. Relay on the display's 5 V** | A 1-channel relay module (optocoupled input, 3.3 V-compatible) on **GPIO22, pin 15**. The buck #2 +5 V goes to COM, and NC goes to the display, so the display is **on whenever the relay is idle** (boot, crash). | Relay module, screw terminals | No | Not tested. It would fail: unplugging the display's 5 V leaves the board running from the touch USB |
 | C. Black overlay | The app draws black | None | No | Always works, but the backlight stays on. Development and fallback mode. |
 | *(Shelved)* PWM mod | Remove the resistor feeding the driver's EN pin; GPIO18 PWM | Fine SMD soldering | **Yes** | See the phase 0 notes |
 

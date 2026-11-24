@@ -185,6 +185,8 @@ The full design system (tokens, type scale, night palette, motion, and component
 - Avoid continuous animations. Run anything animated, like a weather icon, at a low frame rate or not at all.
 - Startup from service start to first frame under 5 s. Self-contained ReadyToRun publishing helps.
 
+**Measured in Phase 0.5** (the DRM spike: a static test screen, Avalonia 12.1.6, self-contained ReadyToRun, running as `deskdashboard`): idle CPU **0.28 %** of one core, RSS **165 MB** (104 MB of it file-backed code; 44 MB anonymous), first frame **2.8 s** cold and **0.9 s** warm. Recheck with the real app, which adds Kestrel and Blazor.
+
 ## Embedded HTTP API (port 80, alongside the admin site)
 
 | Method | Route | Purpose |

@@ -93,14 +93,14 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 **Why:** a clean, reproducible base. These steps become `deploy/pi/setup.sh` in Phase 1.
 
 **Steps**: follow [02 §1–2](../02-raspberry-pi-setup.md#1-flash-the-os):
-- [ ] Flash **Raspberry Pi OS Lite (64-bit)** with Imager: hostname `deskdash`, user, SSH key, Wi-Fi, locale, time zone.
+- [x] Flash **Raspberry Pi OS Lite (64-bit)** with Imager: hostname `deskdash`, user, SSH key, Wi-Fi, locale, time zone.
 - [ ] Boot, SSH in, `sudo apt update && sudo apt full-upgrade -y`
 - [ ] Install the packages from [02 §2](../02-raspberry-pi-setup.md#2-base-system), plus `gpiod` and `stress-ng`.
-- [ ] Record the OS release (`cat /etc/os-release`), the kernel (`uname -a`), and the libgpiod version (`gpioset --version`).
-- [ ] **Wi-Fi power save off** with `nmcli`, then confirm with `iw dev wlan0 get power_save`.
+- [x] Record the OS release (`cat /etc/os-release`), the kernel (`uname -a`), and the libgpiod version (`gpioset --version`).
+- [x] **Wi-Fi power save off** with `nmcli`, then confirm with `iw dev wlan0 get power_save`.
 - [ ] **DHCP reservation** for the Pi on your router. Record the IP.
 - [ ] **Throttling check:** run `stress-ng --cpu 4 --timeout 300s` and then `vcgencmd get_throttled`. It must return `throttled=0x0`. Also run `vcgencmd measure_temp`.
-- [ ] Ping latency from your PC over Wi-Fi: `ping -n 50 <pi-ip>`. Record the average and maximum.
+- [x] Ping latency from your PC over Wi-Fi: `ping -n 50 <pi-ip>`. Record the average and maximum.
 
 **Done when:** you can SSH in by IP, the throttle check shows `0x0`, and Wi-Fi power save is off.
 
@@ -205,10 +205,10 @@ The display's power comes from buck #2, so cut that feed with a relay.
   - buck #2 **+5 V → COM**, and **NC → display +5 V**
   - module VCC → Pi 5 V (pin 2), GND → Pi GND, IN → **GPIO22 (pin 15)**
   - Using NC means the display is **on whenever the relay is idle** (during boot, or if the app has crashed). This is fail-safe. The app energises the relay to turn the screen off.
-- [ ] `gpioset` GPIO22 on, then off. Does the display cut out and come back? **Time to picture** after power returns, with HDMI already active?
-- [ ] **Back-powering check:** with the relay off, is anything still lit (the status LED, a faint backlight)? The board may partly power itself through the HDMI 5 V pin or the touch USB. Measure the voltage on the display's 5 V input while it's switched off.
-- [ ] **Touch while off:** does `libinput debug-events` still see taps? (The touch chip may be powered by the touch USB from the Pi.) If touch dies, tap-to-wake has to come from elsewhere: the KVM widget wakes it when a PC wakes up, and a tap does nothing.
-- [ ] Ten off/on cycles: the picture comes back correct every time, and the Pi logs no USB or HDMI errors (`dmesg`).
+- [ ] ~~`gpioset` GPIO22 on, then off. Does the display cut out and come back? **Time to picture** after power returns, with HDMI already active?~~ (B not needed)
+- [ ] ~~**Back-powering check:** with the relay off, is anything still lit (the status LED, a faint backlight)? The board may partly power itself through the HDMI 5 V pin or the touch USB. Measure the voltage on the display's 5 V input while it's switched off.~~ (B not needed)
+- [ ] ~~**Touch while off:** does `libinput debug-events` still see taps? (The touch chip may be powered by the touch USB from the Pi.) If touch dies, tap-to-wake has to come from elsewhere: the KVM widget wakes it when a PC wakes up, and a tap does nothing.~~ (B not needed)
+- [ ] ~~Ten off/on cycles: the picture comes back correct every time, and the Pi logs no USB or HDMI errors (`dmesg`).~~ (B not needed)
 
 #### C. Last resorts
 
@@ -228,11 +228,11 @@ The display's power comes from buck #2, so cut that feed with a relay.
 **Why:** the Pi must be able to "press" the KVM's external button ([09](../09-kvm-control-hardware.md)).
 
 **Steps**: identify the conductors
-- [ ] **Map the cable:** with the TRS plug *not* inserted, use continuity mode to match each wire colour to **T**, **R** and **S**.
-- [ ] **Map the original button:** probe the supplied external-controller plug while pressing and releasing the button. Which pair does it short?
-- [ ] **Measure with the KVM powered,** your TRS cable plugged into the Control port, and nothing else connected. Measure the DC voltage across T–S, R–S and T–R.
+- [ ] ~~**Map the cable:** with the TRS plug *not* inserted, use continuity mode to match each wire colour to **T**, **R** and **S**.~~ (skipped: found the button pair by shorting red–black directly; not needed)
+- [ ] ~~**Map the original button:** probe the supplied external-controller plug while pressing and releasing the button. Which pair does it short?~~ (skipped: found the button pair by shorting red–black directly; not needed)
+- [x] **Measure with the KVM powered,** your TRS cable plugged into the Control port, and nothing else connected. Measure the DC voltage across T–S, R–S and T–R. (red–black: +3 V)
 - [x] **Look for a status line:** switch PCs with the front button and measure again. Does any conductor's voltage change with the selected PC?
-- [ ] **Measure the short-circuit current:** with the meter on mA, briefly bridge the button pair through the meter. The switch should toggle, and you'll know the current the optocoupler must sink.
+- [ ] ~~**Measure the short-circuit current:** with the meter on mA, briefly bridge the button pair through the meter. The switch should toggle, and you'll know the current the optocoupler must sink.~~ (skipped: found the button pair by shorting red–black directly; not needed)
 
 Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Interface circuit](../09-kvm-control-hardware.md#interface-circuit-parts-purchased-35-mm-trs-cable--optocoupler): GPIO17 → 330 Ω → LED anode, cathode → GND, collector → the higher-voltage contact, emitter → the lower one.
 
@@ -297,7 +297,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 - [ ] Record the decisions in [Decisions made](#decisions-made), and copy them into the decisions log in [08](../08-risks-and-open-questions.md#decisions-log).
 - [ ] Update the docs listed in [Docs to update when done](#docs-to-update-when-done).
 - [ ] Mark Phase 0 ✅ in [README.md](README.md) and tick it in the roadmap.
-- [ ] Write `phase-1-skeleton-clock-boot.md`.
+- [x] Write the Phase 1 doc: already written early as [phase-1-skeleton-clock.md](phase-1-skeleton-clock.md).
 - [ ] Commit.
 
 ---
@@ -311,19 +311,19 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | LRS-35-12 output, unloaded | |
 | Buck 1, unloaded / at the Pi GPIO under `stress-ng` | |
 | Buck 2, unloaded / with display at full brightness | |
-| `vcgencmd get_throttled` after 5 min of stress | |
-| Peak SoC temperature under stress | |
+| `vcgencmd get_throttled` after 5 min of stress | **`0xe0008`** (2026-11-24, `stress-ng --cpu 4` for 300 s, bare board): **no under-voltage** (bits 0/16 clear, so the power rail is fine), but the **soft temperature limit** was active (bit 3) and frequency capping/throttling occurred (bits 17–19). **Thermal, not power.** Needs a heatsink or fan before the throttle criterion passes (risk R27). |
+| Peak SoC temperature under stress | **84.2 °C** (82.3 °C at the end; 56 °C idle) |
 | Buck temperatures after 10 min (warm / hot?) | |
 
 ### OS and network
 
 | Item | Value |
 |---|---|
-| OS release / kernel | |
-| libgpiod version | |
-| Pi IP (DHCP reservation) | |
-| Wi-Fi power save off? | |
-| Ping from PC: average / maximum ms | |
+| OS release / kernel | Raspberry Pi OS Lite 64-bit, **Debian 13 (trixie)**; kernel **6.18.60+rpt-rpi-v8** (2026-11-03); firmware 2026-09-14 |
+| libgpiod version | **v2.2.1** (`gpioset -t 200ms,0 -c gpiochip0 17=1` syntax) |
+| Pi IP (DHCP reservation) | 192.168.1.132 (DHCP reservation not confirmed yet) |
+| Wi-Fi power save off? | **Yes**: `802-11-wireless.powersave = disable` on `netplan-wlan0-Example WiFi`; `/sbin/iw dev wlan0 get power_save` → off. (`iw` isn't on the user's PATH; use `/sbin/iw`.) |
+| Ping from PC: average / maximum ms | **11 / 46 ms**, 1 of 50 lost (Home PC to the Pi over Wi-Fi, after the stress test) |
 
 ### Display and touch
 
@@ -359,12 +359,12 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | A: touch works while dark? | **Yes**: 6 taps logged by `libinput debug-events` during a 30 s blank. |
 | A: time to picture after the signal returns | Looked immediate (not measured). In the spike, a new frame was rendered right after DPMS on. |
 | A: DRM DPMS from the Avalonia spike OK? | **Yes.** Avalonia has no DPMS API. The spike finds Avalonia's DRM master fd in `/proc/self/fd` and calls `drmModeConnectorSetProperty(fd, connector, "DPMS", 3/0)` ([Dpms.cs](../../spikes/AvaloniaDrmHello/Dpms.cs)). It woke on a 10 s timer and on a tap, and Avalonia kept rendering with no errors. The waking tap is also delivered to the UI, so the app must swallow it. |
-| B: relay module part / trigger level | |
+| B: relay module part / trigger level | Not tested: A was chosen, and B would fail (back-powered via touch USB) |
 | B: back-powering while off (LED lit? voltage on the 5 V input) | **Yes, fully.** With the display's 5 V input unplugged, the panel stays on, picture and all (seen in 0.4, 2026-11-24). Most likely it's fed by the Pi through the touch USB cable. The HDMI 5 V pin can't supply enough for the backlight. To confirm: unplug the 5 V input and the touch USB together. A relay on the 5 V input alone won't darken the screen. |
-| B: touch works while off? | |
-| B: time to picture after power returns; 10/10 cycles OK? | |
+| B: touch works while off? | Not tested (see above) |
+| B: time to picture after power returns; 10/10 cycles OK? | Not tested (see above) |
 | **Chosen method** | **A: DRM DPMS off/on from inside the app**, with tap-to-wake (touch keeps working while dark). No relay, no soldering. B (relay) isn't needed, and the board is back-powered through the touch USB anyway. |
-| Brightness set with long press on ON/OFF (level) | |
+| Brightness set with long press on ON/OFF (level) | Left at the factory level so far. Set one once the panel is mounted. |
 
 ### KVM control
 
@@ -373,7 +373,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | Wire colours → T / R / S | Cable has **red, black, white** wires. Mapping to T/R/S not recorded (not needed). |
 | Button shorts which pair | **Red–black**: shorting them switches the KVM. |
 | Voltages T–S / R–S / T–R (port 1 selected) | Red to black **+3 V** (red is positive). Other pairs not measured. |
-| Voltages T–S / R–S / T–R (port 2 selected) | |
+| Voltages T–S / R–S / T–R (port 2 selected) | Not measured. The status-line check (white to black on each port) found nothing. |
 | Status line present? Which conductor? | **No.** White to black just floats (no steady voltage) on either port. The selection has to come from the agents (closed loop), not a status line. |
 | Button short-circuit current | Not measured |
 | Optocoupler part / module? | **Module**: "bestep" 1-channel PC817C isolation board (sold as LBTODH "3-5 V 12 V 24 V"). Input: INPUT+ / INPUT−, R1 = **1 kΩ** (measured 0.98 kΩ), red indicator LED. Output: VCC / OUT / GND, with R2 pull-up from VCC to OUT. Wiring: INPUT+ → GPIO17 (pin 11), INPUT− → GND (pin 9), OUT → KVM **red**, output GND → KVM **black**, **VCC unconnected**, white taped off. On 3.3 V the indicator LED lights brightly. |
@@ -474,11 +474,11 @@ Shelved on 2026-10-29: the parts are too small to hand-solder comfortably. The i
 
 ## Exit criteria
 
-- [ ] A rotated, touch-correct Avalonia window on the panel, running as a non-root user
-- [ ] GPIO17 toggles the KVM 20/20 times
-- [ ] A known set of USB IDs tracks the KVM selection on both PCs
-- [ ] The Pi can turn the screen fully dark and back on (method from 0.6), and tap-to-wake works or a workaround is chosen
-- [ ] An "asleep" signal is identified for each PC
+- [x] A rotated, touch-correct Avalonia window on the panel, running as a non-root user
+- [x] GPIO17 toggles the KVM 20/20 times
+- [x] A known set of USB IDs tracks the KVM selection on both PCs
+- [x] The Pi can turn the screen fully dark and back on (method from 0.6), and tap-to-wake works or a workaround is chosen
+- [x] An "asleep" signal is identified for each PC
 - [ ] Throttle check `0x0` under load
 
 ## Docs to update when done

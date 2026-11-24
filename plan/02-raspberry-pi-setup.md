@@ -1,6 +1,6 @@
 # 02: Raspberry Pi Setup (draft instructions)
 
-> This is the planned procedure. Steps marked **🔬 verify** depend on the Phase 0 hardware spike (see [07-roadmap.md](07-roadmap.md)). Once validated, this document becomes `docs/pi-setup.md`, and most steps are automated in `deploy/pi/setup.sh`.
+> **Verified on the hardware in Phase 0 (2026-11-24)** with Raspberry Pi OS Lite 64-bit (Debian 13 trixie, kernel 6.18). Sections 3 and 4 record what actually worked; see [phase 0](phases/phase-0-hardware-spikes.md) for the measurements.
 
 ## Hardware checklist
 
@@ -25,7 +25,7 @@ flowchart LR
     B2 -->|"Power port"| LCD["Waveshare display"]
     Pi -->|"HDMI0"| LCD
     LCD -->|"USB touch"| Pi
-    Pi -.->|"screen off: DPMS, or GPIO22 relay on 5 V"| LCD
+    Pi -.->|"screen off: DRM DPMS (no hardware)"| LCD
     Adapter["KVM's own 12 V adapter"] --> KVM["VP-SW223 KVM"]
     Pi -.->|"GPIO17 → optocoupler"| KVM
 ```
@@ -57,7 +57,7 @@ That leaves comfortable headroom for the Pi and display. **Don't add the KVM** w
 - **Grounds:** the Pi and display grounds end up joined through the HDMI and USB cables. That's fine, since both bucks share the PSU's negative. The **KVM signal stays isolated** by the optocoupler, even if the KVM also runs off this PSU.
 - **Check before connecting:** set both buck outputs with a multimeter **before** plugging anything in. Bucks often ship at random settings.
 - **Check after first boot:** `vcgencmd get_throttled` must return `throttled=0x0` under load (try `stress-ng --cpu 4` for a few minutes). Any undervoltage bit means you need to raise the voltage or use thicker wires.
-- **Screen off:** the PWM backlight mod is shelved (too fine to solder). If Phase 0 picks the relay option, the relay sits **between buck #2 and the display's power input**, wired through NC so the display stays on when the relay is idle ([09](09-kvm-control-hardware.md#screen-backlight-screen-power)).
+- **Screen off:** done in software with DRM **DPMS** (Phase 0.6): the backlight goes fully dark and touch keeps working. **No relay.** A relay on the display's 5 V wouldn't work anyway: the board stays powered through the touch USB cable. The PWM backlight mod stays shelved.
 
 ## 1. Flash the OS
 
@@ -101,7 +101,7 @@ iw dev wlan0 get power_save                       # expect: Power save: off
 
 Also give the Pi a **DHCP reservation** on your router. The agents use its IP address.
 
-## 3. Display configuration 🔬 verify
+## 3. Display configuration
 
 Edit `/boot/firmware/config.txt`. Keep the default `dtoverlay=vc4-kms-v3d`, and **append** the following. These timings come from Waveshare's wiki for this panel:
 
@@ -133,7 +133,7 @@ quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0
 
 Reboot. The console text should appear in landscape.
 
-## 4. Touch verification and rotation 🔬 verify
+## 4. Touch verification and rotation
 
 ```bash
 sudo libinput list-devices        # find the Waveshare touch device; note its name

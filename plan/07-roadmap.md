@@ -55,11 +55,11 @@ flowchart LR
 - [ ] ~~If there's a status line, wire opto #2 to GPIO27 and confirm it reads the selected port~~ No status line
 
 **KVM detection**
-- [ ] Throwaway console app (it becomes `KvmAgent list`/`discover`) on Home and Work. Confirm which USB devices move when switching. Choose keyboard/mouse matchers or a hub matcher.
-- [ ] On each PC, check whether it uses Modern Standby (`powercfg /a`, look for "Standby (S0 Low Power Idle)")
+- [x] Throwaway console app (it becomes `KvmAgent list`/`discover`) on Home and Work. Confirm which USB devices move when switching. Choose keyboard/mouse matchers or a hub matcher.
+- [x] On each PC, check whether it uses Modern Standby (`powercfg /a`, look for "Standby (S0 Low Power Idle)")
 
 **Wrap-up**
-- [ ] Record the results in [08](08-risks-and-open-questions.md), and update [02](02-raspberry-pi-setup.md) and [09](09-kvm-control-hardware.md) with the verified settings
+- [x] Record the results in [08](08-risks-and-open-questions.md), and update [02](02-raspberry-pi-setup.md) and [09](09-kvm-control-hardware.md) with the verified settings
 
 **Exit criteria:** a rotated, touch-correct Avalonia window on the panel; GPIO toggles the KVM reliably; a known set of USB IDs that track the selection; the Pi can turn the screen fully dark and back on.
 
