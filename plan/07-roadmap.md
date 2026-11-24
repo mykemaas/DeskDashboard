@@ -48,11 +48,11 @@ flowchart LR
 - [ ] ~~B (if A fails): a relay on the display's 5 V (GPIO22, NC = on). Check for back-powering, touch while off, and time to picture.~~ Not needed.
 
 **KVM control (3.5 mm TRS cable and optocoupler)** ([09](09-kvm-control-hardware.md))
-- [ ] Map the wire colours to T, R and S with continuity mode
-- [ ] Probe the original external button: which conductors does it bridge?
-- [ ] With the KVM powered, measure the voltages on each pair, and again after switching PCs (to find a status line)
-- [ ] Wire the optocoupler to GPIO17. Pulse with `gpioset`; each pulse toggles the switch exactly once.
-- [ ] If there's a status line, wire opto #2 to GPIO27 and confirm it reads the selected port
+- [x] Map the wires: **red–black** is the button pair (red +3 V); white is unused (2026-11-24)
+- [x] ~~Probe the original external button: which conductors does it bridge?~~ No original button; shorting red–black by hand did the same job
+- [x] With the KVM powered, measure the voltages on each pair, and again after switching PCs (to find a status line) — **no status line**
+- [x] Wire the optocoupler to GPIO17. Pulse with `gpioset`; each pulse toggles the switch exactly once. — **20/20 at 200 ms**, PC817C module
+- [ ] ~~If there's a status line, wire opto #2 to GPIO27 and confirm it reads the selected port~~ No status line
 
 **KVM detection**
 - [ ] Throwaway console app (it becomes `KvmAgent list`/`discover`) on Home and Work. Confirm which USB devices move when switching. Choose keyboard/mouse matchers or a hub matcher.
@@ -111,7 +111,7 @@ flowchart LR
 - [ ] **Admin KVM page:** machines (names, colours, ports), token generate or rotate, **download the agent config**, switch buttons
 - [ ] `tools/fake-agents.http`
 
-**Exit criteria:** tapping **Work** on the panel switches the KVM and confirms within about 2 s. The hotkey on either PC switches it. The panel always shows the right PC.
+**Exit criteria:** tapping **Work** on the panel switches the KVM and confirms within about 5 s (a PC sees its USB change 2.5–3 s after the press; Phase 0.7). The hotkey on either PC switches it. The panel always shows the right PC.
 
 ---
 

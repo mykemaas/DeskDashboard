@@ -30,6 +30,8 @@ You have a **3.5 mm TRS (3-conductor) male plug with bare wires** on the other e
 
 ## Interface circuit (parts purchased: 3.5 mm TRS cable + optocoupler)
 
+**Result (Phase 0.7, 2026-11-24): works, no status line.** The Control cable's **red–black** pair is the button, with red at +3 V. A 1-channel PC817C module (INPUT+/INPUT− with a 1 kΩ resistor; VCC/OUT/GND) is wired as INPUT+ → GPIO17, INPUT− → Pi GND, OUT → red, output GND → black, **VCC unconnected**. 200 ms pulses gave 20/20 toggles, and the shortest reliable pulse is 100 ms. The white wire floats on both ports, so there's **no status line**: opto 2 and GPIO27 aren't used, and the selection comes from the agents.
+
 The optocoupler isolates the Pi from the KVM electrically, so they never share a signal ground. The diagram shows connections, not a schematic. Pin numbers are for a bare PC817.
 
 ```mermaid

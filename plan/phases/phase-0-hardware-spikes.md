@@ -231,12 +231,12 @@ The display's power comes from buck #2, so cut that feed with a relay.
 - [ ] **Map the cable:** with the TRS plug *not* inserted, use continuity mode to match each wire colour to **T**, **R** and **S**.
 - [ ] **Map the original button:** probe the supplied external-controller plug while pressing and releasing the button. Which pair does it short?
 - [ ] **Measure with the KVM powered,** your TRS cable plugged into the Control port, and nothing else connected. Measure the DC voltage across T–S, R–S and T–R.
-- [ ] **Look for a status line:** switch PCs with the front button and measure again. Does any conductor's voltage change with the selected PC?
+- [x] **Look for a status line:** switch PCs with the front button and measure again. Does any conductor's voltage change with the selected PC?
 - [ ] **Measure the short-circuit current:** with the meter on mA, briefly bridge the button pair through the meter. The switch should toggle, and you'll know the current the optocoupler must sink.
 
 Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Interface circuit](../09-kvm-control-hardware.md#interface-circuit-parts-purchased-35-mm-trs-cable--optocoupler): GPIO17 → 330 Ω → LED anode, cathode → GND, collector → the higher-voltage contact, emitter → the lower one.
 
-- [ ] Check the KVM's **front button still works**, with the opto idle.
+- [x] Check the KVM's **front button still works**, with the opto idle.
 - [x] Pulse it by hand. Use `gpioset --version` to see which syntax applies:
 
   ```bash
@@ -247,7 +247,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
   ```
 
 - [x] **Reliability:** 20 pulses, 2 s apart. Each must toggle exactly once. Then try pulse lengths of 50, 100, 200 and 500 ms, and find the shortest reliable one. Keep about 2× that as the default.
-- [ ] **If there's a status line:** wire opto #2 to GPIO27 ([09](../09-kvm-control-hardware.md)), then `gpioget -c gpiochip0 27` while on each port.
+- [ ] ~~**If there's a status line:** wire opto #2 to GPIO27 ([09](../09-kvm-control-hardware.md)), then `gpioget -c gpiochip0 27` while on each port.~~ No status line.
 - [ ] If the opto won't toggle the switch: re-check the polarity, then measure the voltage across the opto output while it's on (it should be under 0.4 V). Fall back to a photoMOS relay or a relay module.
 
 **Record:** [Results § KVM control](#kvm-control). Also save a photo of the wiring to `hardware/kvm/`.
@@ -374,7 +374,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | Button shorts which pair | **Red–black**: shorting them switches the KVM. |
 | Voltages T–S / R–S / T–R (port 1 selected) | Red to black **+3 V** (red is positive). Other pairs not measured. |
 | Voltages T–S / R–S / T–R (port 2 selected) | |
-| Status line present? Which conductor? | Not measured yet. **White** is the candidate: measure white to black on each port. |
+| Status line present? Which conductor? | **No.** White to black just floats (no steady voltage) on either port. The selection has to come from the agents (closed loop), not a status line. |
 | Button short-circuit current | Not measured |
 | Optocoupler part / module? | **Module**: "bestep" 1-channel PC817C isolation board (sold as LBTODH "3-5 V 12 V 24 V"). Input: INPUT+ / INPUT−, R1 = **1 kΩ** (measured 0.98 kΩ), red indicator LED. Output: VCC / OUT / GND, with R2 pull-up from VCC to OUT. Wiring: INPUT+ → GPIO17 (pin 11), INPUT− → GND (pin 9), OUT → KVM **red**, output GND → KVM **black**, **VCC unconnected**, white taped off. On 3.3 V the indicator LED lights brightly. |
 | Opto output voltage when on | Not measured. On an ohmmeter (nothing else connected), OUT–GND reads OL when off and about 2.5 kΩ when on. That's enough to trigger the KVM. |
