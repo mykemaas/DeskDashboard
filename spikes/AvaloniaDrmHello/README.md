@@ -40,6 +40,7 @@ chmod +x ~/spike-drm/AvaloniaDrmHello
 - The four corner buttons say TL, TR, BL and BR, and sit in those corners of the panel **as mounted**. Tapping one flashes **that** button.
 - The crosshair and the drag trail follow your finger, with no mirroring or swapped axes.
 - The info line shows a `1480×320` surface. The console logs `first frame after N ms` and each pointer event, with its coordinates.
+- **Screen off 10 s** (phase 0.6 A) sets the HDMI connector's DPMS to off through Avalonia's DRM fd ([Dpms.cs](Dpms.cs)). The screen wakes after 10 s, or straight away on a tap. The log shows `DPMS off via fd N`, `wake (timer|tap)`.
 - **Quit** returns to the console. Run it five times in a row.
 
 **Phase 0.5 result:** `--rotation 270 --strategy backend` is upright with correct touch, provided the board's Rotate Touch is at factory (portrait). Avalonia rotates touch itself, so don't rotate it on the board too.

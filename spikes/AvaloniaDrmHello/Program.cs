@@ -163,7 +163,7 @@ public sealed class TestSurface : UserControl
                     Orientation = Orientation.Horizontal,
                     Spacing = 24,
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Children = { clear, quit },
+                    Children = { clear, ScreenOffButton(), quit },
                 },
             },
         });
@@ -211,10 +211,41 @@ public sealed class TestSurface : UserControl
             (o.Fps ? $" · frames {_frames}" : "");
     }
 
+    // Phase 0.6 A: DPMS off from inside the process, back on after 10 s or on the first tap.
+    private IDisposable? _darkTimer;
+    private readonly Stopwatch _darkSince = new();
+
+    private Button ScreenOffButton()
+    {
+        var b = BigButton("Screen off 10 s", 240);
+        b.Click += (_, _) =>
+        {
+            if (!Program.Options.Drm) { Console.WriteLine("screen off: desktop mode, no DPMS"); return; }
+            if (_darkTimer is not null) return;
+            Console.WriteLine(Dpms.Set(Program.Options.Card, Dpms.Off));
+            _darkSince.Restart();
+            _darkTimer = DispatcherTimer.RunOnce(() => Wake("timer"), TimeSpan.FromSeconds(10));
+        };
+        return b;
+    }
+
+    private void Wake(string why)
+    {
+        if (_darkTimer is null) return;
+        _darkTimer.Dispose();
+        _darkTimer = null;
+        Console.WriteLine($"wake ({why}) after {_darkSince.Elapsed.TotalSeconds:F1} s: {Dpms.Set(Program.Options.Card, Dpms.On)}");
+        InvalidateVisual();
+        TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ =>
+            Console.WriteLine($"frame rendered {_darkSince.Elapsed.TotalSeconds:F1} s after screen off"));
+    }
+
     private void OnPointer(object? sender, PointerEventArgs e)
     {
         var p = e.GetPosition(this);
         var kind = e.RoutedEvent == PointerPressedEvent ? "down" : e.RoutedEvent == PointerReleasedEvent ? "up" : "move";
+        if (kind == "down" && _darkTimer is not null)
+            Wake("tap");
         var pressed = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
         if (kind != "move" || pressed)
             Console.WriteLine($"{e.Pointer.Type} {kind} {p.X:F0},{p.Y:F0}");

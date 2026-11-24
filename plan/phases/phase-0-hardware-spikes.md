@@ -191,10 +191,10 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 
 Many HDMI panels turn their backlight off when the signal goes away. The status LED flashes green for "no signal".
 
-- [ ] **Quick test:** with the console showing, **unplug the HDMI cable**. Does the backlight go fully dark? If so, after how long? Plug it back in. How long until the picture returns, and is it correct?
-- [ ] **Software test:** `sudo sh -c 'echo 4 > /sys/class/graphics/fb0/blank'` (powerdown) blanks the screen; `echo 0` restores it. Does the backlight go dark the same way as when unplugged, or does it only show black?
-- [ ] While it's dark, run `sudo libinput debug-events` and tap: **does touch still report?** Tap-to-wake needs this.
-- [ ] If A works: add a **"DPMS off 10 s"** button to the 0.5 spike that sets the DRM connector's `DPMS` property from inside the Avalonia process (P/Invoke `drmModeConnectorSetProperty`), and confirm that Avalonia keeps rendering correctly afterwards.
+- [ ] ~~**Quick test:**~~ (skipped: the cable couldn't be unplugged; the software test covers it) with the console showing, **unplug the HDMI cable**. Does the backlight go fully dark? If so, after how long? Plug it back in. How long until the picture returns, and is it correct?
+- [x] **Software test:** `sudo sh -c 'echo 4 > /sys/class/graphics/fb0/blank'` (powerdown) blanks the screen; `echo 0` restores it. Does the backlight go dark the same way as when unplugged, or does it only show black?
+- [x] While it's dark, run `sudo libinput debug-events` and tap: **does touch still report?** Tap-to-wake needs this.
+- [x] If A works: add a **"DPMS off 10 s"** button to the 0.5 spike that sets the DRM connector's `DPMS` property from inside the Avalonia process (P/Invoke `drmModeConnectorSetProperty`), and confirm that Avalonia keeps rendering correctly afterwards.
 
 #### B. Switch the display's 5 V with a relay module: screw terminals only
 
@@ -354,16 +354,16 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 
 | Item | Value |
 |---|---|
-| A: HDMI unplugged, backlight dark? Delay? | |
-| A: `fb0/blank` = 4, backlight dark or only black? | |
-| A: touch works while dark? | |
-| A: time to picture after the signal returns | |
-| A: DRM DPMS from the Avalonia spike OK? | |
+| A: HDMI unplugged, backlight dark? Delay? | Not tested (cable couldn't be unplugged). The software tests below cover it. |
+| A: `fb0/blank` = 4, backlight dark or only black? | **Backlight dark.** The connector's DPMS goes `Off`, and `echo 0` restores it. The console came back correctly. |
+| A: touch works while dark? | **Yes**: 6 taps logged by `libinput debug-events` during a 30 s blank. |
+| A: time to picture after the signal returns | Looked immediate (not measured). In the spike, a new frame was rendered right after DPMS on. |
+| A: DRM DPMS from the Avalonia spike OK? | **Yes.** Avalonia has no DPMS API. The spike finds Avalonia's DRM master fd in `/proc/self/fd` and calls `drmModeConnectorSetProperty(fd, connector, "DPMS", 3/0)` ([Dpms.cs](../../spikes/AvaloniaDrmHello/Dpms.cs)). It woke on a 10 s timer and on a tap, and Avalonia kept rendering with no errors. The waking tap is also delivered to the UI, so the app must swallow it. |
 | B: relay module part / trigger level | |
 | B: back-powering while off (LED lit? voltage on the 5 V input) | **Yes, fully.** With the display's 5 V input unplugged, the panel stays on, picture and all (seen in 0.4, 2026-11-24). Most likely it's fed by the Pi through the touch USB cable. The HDMI 5 V pin can't supply enough for the backlight. To confirm: unplug the 5 V input and the touch USB together. A relay on the 5 V input alone won't darken the screen. |
 | B: touch works while off? | |
 | B: time to picture after power returns; 10/10 cycles OK? | |
-| **Chosen method** | |
+| **Chosen method** | **A: DRM DPMS off/on from inside the app**, with tap-to-wake (touch keeps working while dark). No relay, no soldering. B (relay) isn't needed, and the board is back-powered through the touch USB anyway. |
 | Brightness set with long press on ON/OFF (level) | |
 
 ### KVM control

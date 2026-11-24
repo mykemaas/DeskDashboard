@@ -135,7 +135,9 @@ flowchart TD
 
 **Decision (updated 2026-10-29): no fine soldering.** The PWM backlight mod is **shelved**. The board's backlight driver uses 0603 resistors and a SOT23-6 chip, which are too small to hand-solder comfortably. The board investigation, including the chip, the likely EN pin and the likely resistor, is kept in [phase 0 § PWM mod (shelved)](phases/phase-0-hardware-spikes.md#pwm-mod-shelved) in case it's done later.
 
-The screen-off method is chosen in Phase 0 task 0.6, testing these in order:
+**Result (Phase 0.6, 2026-11-24): option A, DPMS.** When the HDMI connector's DPMS is off, the backlight goes fully dark, touch keeps working (so tap-to-wake works), and the picture comes back correctly. The app sets DPMS itself through Avalonia's DRM fd (see [spikes/AvaloniaDrmHello/Dpms.cs](../spikes/AvaloniaDrmHello/Dpms.cs)). No relay is needed. A relay on the display's 5 V wouldn't work anyway, because the board is back-powered through the touch USB. The app must swallow the tap that wakes the screen.
+
+The screen-off method was chosen in Phase 0 task 0.6, testing these in order:
 
 | Option | How | Hardware | Dimming | 🔬 To verify |
 |---|---|---|---|---|

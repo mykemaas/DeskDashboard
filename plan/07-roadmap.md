@@ -44,8 +44,8 @@ flowchart LR
 
 **Screen-off method, no fine soldering** ([09](09-kvm-control-hardware.md#screen-backlight-screen-power))
 - [x] Photograph the display board and identify the backlight driver (2026-10-29, [hardware/display/](../hardware/display/)). The PWM mod is **shelved**, because the parts are too small to hand-solder.
-- [ ] A: DPMS. Does the backlight go fully dark with no HDMI signal? Does touch still work?
-- [ ] B (if A fails): a relay on the display's 5 V (GPIO22, NC = on). Check for back-powering, touch while off, and time to picture.
+- [x] A: DPMS. Does the backlight go fully dark with no HDMI signal? Does touch still work? — **Yes to both; A chosen** (2026-11-24): DPMS from inside the app, tap to wake
+- [ ] ~~B (if A fails): a relay on the display's 5 V (GPIO22, NC = on). Check for back-powering, touch while off, and time to picture.~~ Not needed.
 
 **KVM control (3.5 mm TRS cable and optocoupler)** ([09](09-kvm-control-hardware.md))
 - [ ] Map the wire colours to T, R and S with continuity mode
