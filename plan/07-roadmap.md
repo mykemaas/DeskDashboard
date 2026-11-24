@@ -65,12 +65,12 @@ flowchart LR
 
 ---
 
-## Phase 1: Skeleton, Clock, and boot-to-dashboard
+## Phase 1: Skeleton, Clock, and boot-to-dashboard ✅ (2026-11-24)
 
 - [x] Solution, projects, `Directory.Build.props`, `global.json`, `.editorconfig`, `.gitignore`, `git init`
 - [x] `DeskDashboard.Core`: widget abstractions, registration, `ViewLocator`, `WidgetHost`, layout model, **`SettingsStore`** (`settings.json`, atomic writes, live reload)
 - [x] `DeskDashboard.App`: combined host (Kestrel on :80) and Avalonia startup; desktop and DRM modes; rotation setting
-- [ ] Theme: dark palette, embedded fonts, card style. *(Done except the on-panel checklist.)* Generate `Theme.axaml` and `ThemeVariants.g.cs` with `dotnet run tools/gen-theme.cs` ([design/01 § Mapping to Avalonia](design/01-design-system.md#mapping-to-avalonia-themeaxaml)), add `gen-theme -- --check` to the build, and check the items in [design/README.md § Validate on the panel](design/README.md#validate-on-the-panel)
+- [x] Theme: dark palette, embedded fonts, card style. *(The on-panel checklist is carried to Phase 2.)* Generate `Theme.axaml` and `ThemeVariants.g.cs` with `dotnet run tools/gen-theme.cs` ([design/01 § Mapping to Avalonia](design/01-design-system.md#mapping-to-avalonia-themeaxaml)), add `gen-theme -- --check` to the build, and check the items in [design/README.md § Validate on the panel](design/README.md#validate-on-the-panel)
 - [x] **Clock widget**, with the NTP-sync indicator and tests
 - [x] `/api/v1/health`
 - [x] `deploy/pi/` (systemd unit, `setup.sh` with Wi-Fi power-save off, polkit rule) and `deploy/scripts/deploy.ps1` *(first run on the Pi 2026-11-24)*
