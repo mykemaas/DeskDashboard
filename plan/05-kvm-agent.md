@@ -134,7 +134,7 @@ The agent reads `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json`:
 
 These are the real values from Phase 0.8 (2026-11-24), the same on both PCs because the devices are plugged into the KVM. `05E3:0610` is the KVM's own USB 2 hub (`05E3:0626` is its USB 3 side), `046D:C52B` a Logitech Unifying receiver, and `1A2C:4324` the keyboard. Present = any of them present. Each switch gives a burst of 2 device notifications within 0.4 s, 2–3 s after the press, so the debounce is 1 s. The hub doesn't raise USB-device interface notifications, so use the receiver and keyboard notifications as the trigger and confirm with a WMI snapshot. Re-run `discover` if the keyboard or receiver changes.
 
-**Asleep (Phase 0.8):** the Work laptop sends **no Suspend** on Sleep, only display off and a session lock. Home (S3) sends Suspend. Treat **display off** (`GUID_CONSOLE_DISPLAY_STATE`) as asleep on both, and Suspend as asleep too where it arrives. Non-KVM devices (e.g. a gamepad) can re-enumerate on resume, so only the matchers count.
+**Asleep (Phase 0.8):** the Work laptop (Modern Standby, S0 Low Power Idle Network Connected) sends **no Suspend** on Sleep, only display off and a session lock. Home (S3) sends Suspend. Treat **display off** (`GUID_CONSOLE_DISPLAY_STATE`) as asleep on both, and Suspend as asleep too where it arrives. Non-KVM devices (e.g. a gamepad) can re-enumerate on resume, so only the matchers count.
 
 - The Work PC uses `"MachineId": "work", "DisplayName": "Work"`.
 - The easiest way to get this file is to download it from the admin site's **KVM** page, which fills in the URL and token. Then run `discover` to add the device IDs.

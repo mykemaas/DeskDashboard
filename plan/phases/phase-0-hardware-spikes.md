@@ -275,7 +275,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
   It logs to the console and to `watch-<machine>.log`.
 
 **Steps** (on **Home**, then on **Work**)
-- [ ] `powercfg /a`: record whether **"Standby (S0 Low Power Idle)"** (Modern Standby) or S3 is available. **Home ✓** (S3). **Work: still to run** (laptop, probably S0).
+- [x] `powercfg /a`: record whether **"Standby (S0 Low Power Idle)"** (Modern Standby) or S3 is available. **Home ✓** (S3). **Work ✓** (S0 Low Power Idle, Network Connected) (2026-11-24)
 - [x] `UsbDiscover discover`: record the devices that move. Look for the **keyboard**, the **mouse**, and the **KVM's hub chip**. **Home ✓ Work ✓** (2026-11-24)
 - [x] Repeat `discover` three times. Check that the same devices move every time, and that nothing *stays* on both PCs (which would mean emulation). **Home ✓ Work ✓** (2026-11-24)
 - [x] `UsbDiscover watch`, then: **Home ✓ Work ✓** (2026-11-24)
@@ -385,7 +385,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 
 | Item | Home | Work |
 |---|---|---|
-| Modern Standby (S0) or S3? | **S3** (+ hibernate); S0 Low Power Idle not supported (HOME-DESKTOP-PC) | Laptop (WORK-LAPTOP). **Probably Modern Standby (S0)**: Sleep gave no Suspend event. `powercfg /a` still to run to confirm. |
+| Modern Standby (S0) or S3? | **S3** (+ hibernate); S0 Low Power Idle not supported (HOME-DESKTOP-PC) | Laptop (WORK-LAPTOP). **Modern Standby: "Standby (S0 Low Power Idle) Network Connected"**, + hibernate, Fast Startup; S3 not available. "Network Connected" means the network can stay up while it's "asleep", so the agent could keep heartbeating, which is why display off is the asleep signal. |
 | Devices that move with the KVM (VID:PID, name) | **046D:C52B** Logitech Unifying receiver; **1A2C:4324** keyboard; the KVM hub (next row). The same 9 USB entries moved in 3/3 rounds ([discover-HOME-DESKTOP-PC.json](../../hardware/kvm/discover-HOME-DESKTOP-PC.json)). | **Same as Home**: 046D:C52B, 1A2C:4324 and the KVM hub, the same 9 USB entries in 3/3 rounds ([discover-WORK-LAPTOP.json](../../hardware/kvm/discover-WORK-LAPTOP.json)). The devices are plugged into the KVM, so they're the same on both PCs. |
 | KVM hub VID:PID (if visible) | **05E3:0610** (Genesys USB 2 hub) + **05E3:0626** (USB 3 hub). The only Genesys hubs on this PC. Visible to WMI, but they don't raise `GUID_DEVINTERFACE_USB_DEVICE` notifications. | **05E3:0610** + **05E3:0626**, same as Home |
 | Anything that stays on both PCs? | **No.** Nothing appeared only while away, and everything that left came back. No emulation. | **No** |
@@ -408,7 +408,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | KVM pulse length | **200 ms**, presses ≥ 3 s apart | 100 ms is the shortest reliable; 2.3 s spacing was unreliable (0.7) |
 | KVM status input (GPIO27) used? | **No** | The white wire floats; no status line (0.7) |
 | USB matchers per PC | **Both PCs**: `05E3:0610`, `046D:C52B`, `1A2C:4324` (present if any is present) | The same devices hang off the KVM, and 3/3 stable rounds on each PC (0.8) |
-| "Asleep" signal per PC | Home: `Suspend` (S3), plus display `off`. **Work: display `off` only** (laptop, no Suspend event on Sleep) | 0.8 watch. Using display `off` on both keeps the agent uniform. |
+| "Asleep" signal per PC | Home: `Suspend` (S3), plus display `off`. **Work: display `off` only** (laptop, Modern Standby S0 Network Connected: no Suspend event on Sleep) | 0.8 watch. Using display `off` on both keeps the agent uniform. |
 
 ## Notes and surprises
 
