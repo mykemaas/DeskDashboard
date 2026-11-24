@@ -17,8 +17,12 @@ public sealed class DisplayOptions
     /// <summary>DRM card with HDMI-A-1. On a Pi 4 with KMS it's usually card1 (card0 is V3D).</summary>
     public string DrmCard { get; set; } = "/dev/dri/card1";
 
-    /// <summary>0, 90, 180 or 270. Depends on which way the panel is mounted. Applied at startup.</summary>
-    public int Rotation { get; set; } = 90;
+    /// <summary>
+    /// 0, 90, 180 or 270. Depends on which way the panel is mounted. Applied at startup.
+    /// 270 is upright for the panel as mounted (Phase 0.5). Avalonia's direction is the opposite of
+    /// the console's <c>rotate=90</c> in cmdline.txt.
+    /// </summary>
+    public int Rotation { get; set; } = 270;
 
     public RotationStrategy RotationStrategy { get; set; } = RotationStrategy.Backend;
 

@@ -34,16 +34,16 @@ public static int Main(string[] args)
 
 ## Rotation and touch mapping
 
-The panel's native mode is **320×1480 portrait**. The dashboard is designed at **1480×320 landscape**. Two strategies; Phase 0 picks one:
+The panel's native mode is **320×1480 portrait**. The dashboard is designed at **1480×320 landscape**. Two strategies. **Phase 0.5 chose A** (2026-11-24): `Rotation` = 270, the board's Rotate Touch left at factory, no udev rule.
 
-| | A: Avalonia output rotation (preferred) | B: Rotated root visual |
+| | A: Avalonia output rotation (**chosen**) | B: Rotated root visual |
 |---|---|---|
-| How | Pass an orientation to the DRM backend: `DrmOutputOptions.Orientation` (`SurfaceOrientation.Rotation90` etc.) in `StartLinuxDrm(args, card, connectorsForceProbe, options)`. Confirmed in Avalonia 12.1.6; whether touch follows it is tested on the panel in Phase 0.5. | Root `LayoutTransformControl` with `RotateTransform(90)` hosting a 1480×320 `DashboardView` |
-| Touch | Avalonia transforms its input to match | libinput calibration matrix (udev rule) rotates the raw touch coordinates. Hit-testing then works through the transform. |
+| How | Pass an orientation to the DRM backend: `DrmOutputOptions.Orientation` (`SurfaceOrientation.Rotation90` etc.) in `StartLinuxDrm(args, card, connectorsForceProbe, options)`. Confirmed on the panel with Avalonia 12.1.6: output and touch both rotate. Avalonia's 90 is the opposite direction to the console's `rotate=90`, so the panel as mounted uses **270**. | Root `LayoutTransformControl` with `RotateTransform(90)` hosting a 1480×320 `DashboardView` |
+| Touch | Avalonia transforms its input to match (confirmed; the touch board must stay at its factory portrait setting) | libinput calibration matrix (udev rule) rotates the raw touch coordinates. Hit-testing then works through the transform. |
 | Pros | Clean; no layout trickery | Works on any Avalonia version |
 | Cons | Depends on version/API support | Adds a udev rule and an extra render transform |
 
-The setting lives in config as `Display:Rotation` (90/270 for your landscape mount) and `Display:RotationStrategy` (`Backend` | `RootTransform`). Rotation can also be changed from the admin site, so flipping the screen's mounting is only a settings change.
+The setting lives in config as `Display:Rotation` (**270** for the current mount; 90 if the panel is flipped) and `Display:RotationStrategy` (`Backend` | `RootTransform`). Rotation can also be changed from the admin site, so flipping the screen's mounting is only a settings change.
 
 ## Widget framework (`DeskDashboard.Core`)
 

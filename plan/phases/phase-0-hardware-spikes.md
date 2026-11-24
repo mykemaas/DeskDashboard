@@ -153,23 +153,23 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 **Steps**
 - [x] Pin the Avalonia packages to the latest stable version (11.x, or 12 if it has been released and its DRM backend is confirmed). Record the version. **12.1.6** (2026-11-24; 12.2.0 was a day old, so not used yet). Pinned for the whole repo in `Directory.Packages.props`.
 - [x] Run it on Windows (desktop mode) to sanity-check the layout. (2026-11-24: renders 1480×320, first frame 478 ms on the dev PC.) The spike is in [spikes/AvaloniaDrmHello](../../spikes/AvaloniaDrmHello/README.md), and `dotnet publish` for `linux-arm64` succeeds.
-- [ ] Publish:
+- [x] Publish:
 
   ```
   dotnet publish spikes/AvaloniaDrmHello -c Release -r linux-arm64 --self-contained -p:PublishReadyToRun=true -o artifacts/spike-drm
   ```
 
-- [ ] Copy it over: `scp -r artifacts/spike-drm pi@<ip>:~/spike-drm`
-- [ ] **Run as the pi user first:** `~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy backend`
-- [ ] **Strategy A (backend):** does it render landscape? Do all four corner taps hit the right buttons? Does the drag trail follow your finger, without mirroring or swapped axes?
-- [ ] **Strategy B (root),** if A fails or isn't available. Add the udev calibration-matrix rule from [02 §4](../02-raspberry-pi-setup.md#4-touch-verification-and-rotation--verify), reboot, and repeat the tests.
-- [ ] **Run as a non-root service-style user.** Create the `deskdashboard` user from [02 §5](../02-raspberry-pi-setup.md#5-service-account-and-directories), then run `sudo -u deskdashboard ~/spike-drm/...` (copy the spike somewhere that user can read). Confirm there are no permission errors on `/dev/dri` or `/dev/input`.
-- [ ] **Performance:**
+- [x] Copy it over: `scp -r artifacts/spike-drm pi@<ip>:~/spike-drm`
+- [x] **Run as the pi user first:** `~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy backend` (90 was upside down; **270** is right)
+- [x] **Strategy A (backend):** does it render landscape? Do all four corner taps hit the right buttons? Does the drag trail follow your finger, without mirroring or swapped axes?
+- [ ] ~~**Strategy B (root),** if A fails~~ (not needed: A works) or isn't available. Add the udev calibration-matrix rule from [02 §4](../02-raspberry-pi-setup.md#4-touch-verification-and-rotation--verify), reboot, and repeat the tests.
+- [x] **Run as a non-root service-style user.** Create the `deskdashboard` user from [02 §5](../02-raspberry-pi-setup.md#5-service-account-and-directories), then run `sudo -u deskdashboard ~/spike-drm/...` (copy the spike somewhere that user can read). Confirm there are no permission errors on `/dev/dri` or `/dev/input`.
+- [x] **Performance:**
   - Idle CPU: `top -p $(pgrep AvaloniaDrm)` for 60 s with nothing moving.
   - Memory: `ps -o rss= -p <pid>`.
   - Startup: the time to first frame.
   - Smoothness while dragging, by eye.
-- [ ] **Exit and restart cleanly** five times in a row. Check that the console comes back and that DRM releases properly.
+- [x] **Exit and restart cleanly** five times in a row. Check that the console comes back and that DRM releases properly.
 
 **Record:** [Results § Avalonia DRM](#avalonia-drm).
 
@@ -334,7 +334,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | DRM card with HDMI-A-1 | `card1` (`card1-HDMI-A-1`, `card1-HDMI-A-2`), which matches the `/dev/dri/card1` default in the app and the spike |
 | Touch device name / VID:PID | `WaveShare WaveShare (USB 1-1.2)`, `0712:000a`, `/dev/input/event0`, capabilities: `touch`, size 512×293 mm (as reported), calibration: identity, seat0 |
 | Raw touch at TL / TR / BL / BR (as mounted) | libinput %, x/y: TL `4.78/99.12`, TR `2.10/1.42`, BL `89.09/99.19`, BR `89.14/1.22`. Touch uses the panel's native portrait axes: landscape left→right = touch y 100→0, top→bottom = touch x 0→100. As a libinput matrix that's `0 -1 1 1 0 0` (landscape x = 1 − y, landscape y = x). (factory setting, before any Rotate Touch holds) |
-| Rotate Touch button: works? persists across power cycle? setting used | One press: **no change**. The taps afterwards (TL `5.76/99.22`, TR `2.51/1.07`, BL `91.92/98.83`, BR `93.73/1.32`) map the same way as before. The short axis reached ~94 %, so the earlier 89 % was finger placement, not scaling. **A 4 s hold works**: it moves touch one 90° step. After one hold: TL `99.02/93.48`, TR `1.10/95.97`, BL `99.54/7.44`, BR `1.07/7.54`, i.e. the axes now run along landscape but upside down (matrix equivalent `-1 0 1 0 -1 1`). **Two more holds give upright landscape**: TL `0.76/3.42`, TR `98.68/3.39`, BL `0.41/93.92`, BR `97.95/95.05`. libinput's identity matrix then matches the rotated console, so no udev rule is needed if the setting persists. **Survives a reboot**: TL `0.51/6.05`, TR `98.71/2.51`, BL `0.81/90.80`, BR `98.36/95.34`. Unplugging only the display's 5 V input doesn't cut its power (see [Screen off](#screen-off), B: back-powering). If the reboot didn't cut all power, confirm after a full `poweroff` and unplugging the supply. **Setting used: upright landscape (3 holds from factory), identity libinput matrix, no udev rule.** |
+| Rotate Touch button: works? persists across power cycle? setting used | One press: **no change**. The taps afterwards (TL `5.76/99.22`, TR `2.51/1.07`, BL `91.92/98.83`, BR `93.73/1.32`) map the same way as before. The short axis reached ~94 %, so the earlier 89 % was finger placement, not scaling. **A 4 s hold works**: it moves touch one 90° step. After one hold: TL `99.02/93.48`, TR `1.10/95.97`, BL `99.54/7.44`, BR `1.07/7.54`, i.e. the axes now run along landscape but upside down (matrix equivalent `-1 0 1 0 -1 1`). **Two more holds give upright landscape**: TL `0.76/3.42`, TR `98.68/3.39`, BL `0.41/93.92`, BR `97.95/95.05`. libinput's identity matrix then matches the rotated console, so no udev rule is needed if the setting persists. **Survives a reboot**: TL `0.51/6.05`, TR `98.71/2.51`, BL `0.81/90.80`, BR `98.36/95.34`. Unplugging only the display's 5 V input doesn't cut its power (see [Screen off](#screen-off), B: back-powering). If the reboot didn't cut all power, confirm after a full `poweroff` and unplugging the supply. In 0.5 it was put back to **factory (portrait)** with a 4th hold, because Avalonia rotates touch itself (see [Avalonia DRM](#avalonia-drm)). **Setting used: factory.** |
 | ON/OFF button: short press / long press behaviour | Short press toggles the backlight off and on. Each long press changes brightness by one step. Not yet checked: whether either setting survives a full power cycle. |
 
 ### Avalonia DRM
@@ -343,12 +343,12 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 |---|---|
 | Avalonia version | **12.1.6** |
 | Rotation API name (if any) | `DrmOutputOptions.Orientation` (`Avalonia.Platform.SurfaceOrientation`: `Rotation0/90/180/270`), passed through `StartLinuxDrm(args, card, connectorsForceProbe, options)`. Whether libinput touch follows the orientation is what the panel test decides. |
-| Strategy A (backend): render OK? touch OK? | |
-| Strategy B (root + udev): render OK? touch OK? | |
-| **Chosen strategy** | |
-| Runs as `deskdashboard` user? | |
-| Idle CPU % / RSS MB / first frame s | |
-| Clean exit and restart ×5? | |
+| Strategy A (backend): render OK? touch OK? | **Yes, both**, with `--rotation 270` and the board's Rotate Touch at **factory** (portrait). `--rotation 90` came out upside down: Avalonia's direction is the opposite of the console's `rotate=90`. Avalonia rotates touch along with the output, so when the board's touch was set to landscape (0.4) it got rotated twice and the axes swapped. With factory touch, all four corner buttons hit and the crosshair and trail follow the finger. |
+| Strategy B (root + udev): render OK? touch OK? | Not tested. A works. |
+| **Chosen strategy** | **A (backend)**, `Rotation` = 270, libinput identity matrix, no udev rule, Rotate Touch at factory. Set as the app default (`DisplayOptions`, both appsettings files). |
+| Runs as `deskdashboard` user? | **Yes.** It's a system user with the groups `video,render,input,gpio`, run with `sudo -u`. No permission errors on `/dev/dri` or `/dev/input`, and touch works. |
+| Idle CPU % / RSS MB / first frame s | **0.28 %** of one core over 60 s idle. **RSS 165 MB** (over the 150 MB target): Pss_File 104 MB (mapped ReadyToRun assemblies and Mesa), Pss_Anon only 44 MB, and the Pi had 1.5 GB available, so this is accepted. Recheck with the real app. First frame **2.8 s** on the first cold run, **0.88–0.94 s** warm. |
+| Clean exit and restart ×5? | **Yes**: 5/5 restarts (SIGTERM) as `deskdashboard`, each new first frame 0.88 s, no errors. Quit returns to the text console. A second instance started while one runs fails with `drmModeSetCrtc failed` (EACCES): only one process can hold the display. |
 
 ### Screen off
 

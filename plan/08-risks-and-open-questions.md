@@ -4,7 +4,7 @@
 
 | # | Risk | Likelihood | Impact | Mitigation |
 |---|------|-----------|--------|-----------|
-| R1 | Avalonia's DRM backend can't rotate output and input cleanly on this panel | Medium | High | Phase 0 spike. Fallback B (root `RotateTransform` plus libinput calibration matrix). Last resort: run Avalonia under the `cage` Wayland kiosk compositor with Xwayland/X11 and rotate using `wlr-randr --transform 90`. |
+| R1 | Avalonia's DRM backend can't rotate output and input cleanly on this panel | ~~Medium~~ **Closed** | High | **Closed 2026-11-24 (Phase 0.5):** strategy A works with `Rotation` = 270, touch included, as the non-root `deskdashboard` user. Was: Phase 0 spike. Fallback B (root `RotateTransform` plus libinput calibration matrix). Last resort: run Avalonia under the `cage` Wayland kiosk compositor with Xwayland/X11 and rotate using `wlr-randr --transform 90`. |
 | R2 | The odd 320×1480 HDMI timing doesn't come up under KMS | Low–Med | High | Waveshare's `hdmi_timings` plus a `video=` mode in cmdline. Fallback: a custom EDID file (`drm.edid_firmware=`). |
 | R3 | The KVM keeps some USB devices enumerated on both PCs (emulation) | Low (the SW223 switches a USB 3 hub) | High | `discover` mode proves this in Phase 0. Fallbacks: read the **KVM's LED lines** from the control port (see [09](09-kvm-control-hardware.md)), or use input activity (`GetLastInputInfo`). |
 | R4 | The external-controller port isn't a simple contact closure (for example, it uses an analog or digital protocol) | Low–Med | High for KVM control | Phase 0 investigation ([09](09-kvm-control-hardware.md)). A photoMOS relay handles either polarity. If it's a data protocol, capture it with a cheap logic analyser and emulate it with GPIO. |

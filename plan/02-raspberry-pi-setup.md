@@ -140,9 +140,11 @@ sudo libinput list-devices        # find the Waveshare touch device; note its na
 sudo libinput debug-events        # tap corners; note raw coordinates
 ```
 
-Touch rotation has two options. The Phase 0 spike decides which one we use:
+**Result (Phase 0.5, 2026-11-24): option A, with no udev rule.** The touch device is `WaveShare WaveShare`, USB `0712:000a`. Leave the board's **Rotate Touch** setting at **factory** (portrait). Avalonia rotates touch along with its output (`Display:Rotation` = `270`), so if the board also rotates touch, it gets rotated twice and the axes swap. Each 4 s hold of Rotate Touch turns touch 90°, and the setting is stored on the board. If touch is rotated, keep holding until `libinput debug-events` gives top-left ≈ `5/99` and top-right ≈ `2/1` (as mounted, console landscape). Option B below is kept for reference only.
 
-- **Option A (preferred):** Avalonia rotates both its output and the touch input. No udev rule is needed.
+Touch rotation has two options:
+
+- **Option A (chosen):** Avalonia rotates both its output and the touch input. No udev rule is needed.
 - **Option B:** the app renders a rotated root visual, and libinput rotates the touch coordinates with a udev rule. Create `/etc/udev/rules.d/99-waveshare-touch.rules`:
 
   ```

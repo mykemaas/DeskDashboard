@@ -23,7 +23,7 @@ public sealed record SpikeOptions(bool Drm, string Card, int Rotation, string St
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
         }
 
-        var rotation = int.Parse(Value("--rotation", "90"));
+        var rotation = int.Parse(Value("--rotation", "270"));
         if (rotation is not (0 or 90 or 180 or 270))
             throw new ArgumentException("--rotation must be 0, 90, 180 or 270");
         var strategy = Value("--strategy", "backend").ToLowerInvariant();

@@ -33,14 +33,14 @@ flowchart LR
 - [ ] Boot under load and confirm `vcgencmd get_throttled` returns `0x0`
 
 **Display and touch**
-- [ ] Flash Pi OS Lite 64-bit and apply the display config ([02](02-raspberry-pi-setup.md) §1–3). The console appears in landscape.
-- [ ] Verify touch with `libinput debug-events`
-- [ ] **Avalonia DRM "hello world"** published for `linux-arm64`, run with `StartLinuxDrm`:
-  - [ ] Confirm the correct `/dev/dri/cardN` and that EGL rendering works
-  - [ ] Rotation strategy A (backend orientation option); if that fails, B (root transform plus udev matrix)
-  - [ ] A button in each corner; confirm taps land correctly
-  - [ ] Measure idle CPU, memory, and startup time
-- [ ] Confirm it runs as a non-root user with the `video`, `render`, `input`, and `gpio` groups
+- [x] Flash Pi OS Lite 64-bit and apply the display config ([02](02-raspberry-pi-setup.md) §1–3). The console appears in landscape.
+- [x] Verify touch with `libinput debug-events`
+- [x] **Avalonia DRM "hello world"** published for `linux-arm64`, run with `StartLinuxDrm`:
+  - [x] Confirm the correct `/dev/dri/cardN` and that EGL rendering works
+  - [x] Rotation strategy A (backend orientation option); if that fails, B (root transform plus udev matrix) — **A works, rotation 270** (2026-11-24)
+  - [x] A button in each corner; confirm taps land correctly
+  - [x] Measure idle CPU, memory, and startup time
+- [x] Confirm it runs as a non-root user with the `video`, `render`, `input`, and `gpio` groups
 
 **Screen-off method, no fine soldering** ([09](09-kvm-control-hardware.md#screen-backlight-screen-power))
 - [x] Photograph the display board and identify the backlight driver (2026-10-29, [hardware/display/](../hardware/display/)). The PWM mod is **shelved**, because the parts are too small to hand-solder.

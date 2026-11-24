@@ -9,7 +9,7 @@ It answers one question: does Avalonia render through DRM/KMS, rotated to 1480×
 |---|---|---|
 | `--drm` | off | Render through DRM/KMS (on the Pi). Without it, the app opens a 1480×320 desktop window. |
 | `--card /dev/dri/cardN` | `/dev/dri/card1` | DRM card with HDMI-A-1. On a Pi 4 it's usually `card1` (`card0` is V3D). |
-| `--rotation 0\|90\|180\|270` | `90` | How far to rotate the 1480×320 UI onto the 320×1480 panel |
+| `--rotation 0\|90\|180\|270` | `270` | How far to rotate the 1480×320 UI onto the 320×1480 panel |
 | `--strategy backend\|root` | `backend` | `backend` = `DrmOutputOptions.Orientation` (strategy A). `root` = `LayoutTransformControl` (strategy B, which needs the udev touch matrix). |
 | `--fps` | off | Count frames continuously. Leave it off when measuring idle CPU. |
 
@@ -31,8 +31,8 @@ The Pi needs the packages from [02 §2](../../plan/02-raspberry-pi-setup.md#2-ba
 ```bash
 # On the Pi, over SSH. The app appears on the panel.
 chmod +x ~/spike-drm/AvaloniaDrmHello
-~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy backend
-~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 90 --strategy root
+~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 270 --strategy backend   # the result of Phase 0.5
+~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 270 --strategy root
 ```
 
 ## What to check
@@ -41,6 +41,8 @@ chmod +x ~/spike-drm/AvaloniaDrmHello
 - The crosshair and the drag trail follow your finger, with no mirroring or swapped axes.
 - The info line shows a `1480×320` surface. The console logs `first frame after N ms` and each pointer event, with its coordinates.
 - **Quit** returns to the console. Run it five times in a row.
+
+**Phase 0.5 result:** `--rotation 270 --strategy backend` is upright with correct touch, provided the board's Rotate Touch is at factory (portrait). Avalonia rotates touch itself, so don't rotate it on the board too.
 
 Record the results in the phase 0 doc's **Results § Avalonia DRM** table.
 
