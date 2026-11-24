@@ -120,7 +120,7 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 - [x] `sudo libinput list-devices`: record the touch device's name, vendor and product IDs, and capabilities.
 - [x] `sudo libinput debug-events --device /dev/input/eventN`: tap each of the four corners, as the panel is mounted. Record the raw coordinates.
 - [x] **Rotate Touch button** (on the back of the board): hold it, then repeat the corner taps. Each hold should turn the touch direction one step. Power-cycle the display and check **whether the setting persists**. If it does, the board can match touch to `rotate=90` itself, and strategy B wouldn't need a udev calibration matrix.
-- [ ] **ON/OFF button:** note what a short press does (backlight off?) and what a long press does (the wiki says brightness). Also note whether the state survives a power cycle.
+- [x] **ON/OFF button:** note what a short press does (backlight off?) and what a long press does (the wiki says brightness). Also note whether the state survives a power cycle.
 
 **Record:** [Results § Display and touch](#display-and-touch).
 
@@ -335,7 +335,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | Touch device name / VID:PID | `WaveShare WaveShare (USB 1-1.2)`, `0712:000a`, `/dev/input/event0`, capabilities: `touch`, size 512×293 mm (as reported), calibration: identity, seat0 |
 | Raw touch at TL / TR / BL / BR (as mounted) | libinput %, x/y: TL `4.78/99.12`, TR `2.10/1.42`, BL `89.09/99.19`, BR `89.14/1.22`. Touch uses the panel's native portrait axes: landscape left→right = touch y 100→0, top→bottom = touch x 0→100. As a libinput matrix that's `0 -1 1 1 0 0` (landscape x = 1 − y, landscape y = x). (factory setting, before any Rotate Touch holds) |
 | Rotate Touch button: works? persists across power cycle? setting used | One press: **no change**. The taps afterwards (TL `5.76/99.22`, TR `2.51/1.07`, BL `91.92/98.83`, BR `93.73/1.32`) map the same way as before. The short axis reached ~94 %, so the earlier 89 % was finger placement, not scaling. **A 4 s hold works**: it moves touch one 90° step. After one hold: TL `99.02/93.48`, TR `1.10/95.97`, BL `99.54/7.44`, BR `1.07/7.54`, i.e. the axes now run along landscape but upside down (matrix equivalent `-1 0 1 0 -1 1`). **Two more holds give upright landscape**: TL `0.76/3.42`, TR `98.68/3.39`, BL `0.41/93.92`, BR `97.95/95.05`. libinput's identity matrix then matches the rotated console, so no udev rule is needed if the setting persists. **Survives a reboot**: TL `0.51/6.05`, TR `98.71/2.51`, BL `0.81/90.80`, BR `98.36/95.34`. Unplugging only the display's 5 V input doesn't cut its power (see [Screen off](#screen-off), B: back-powering). If the reboot didn't cut all power, confirm after a full `poweroff` and unplugging the supply. **Setting used: upright landscape (3 holds from factory), identity libinput matrix, no udev rule.** |
-| ON/OFF button: short press / long press behaviour | |
+| ON/OFF button: short press / long press behaviour | Short press toggles the backlight off and on. Each long press changes brightness by one step. Not yet checked: whether either setting survives a full power cycle. |
 
 ### Avalonia DRM
 
