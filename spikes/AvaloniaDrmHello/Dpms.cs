@@ -18,7 +18,8 @@ public static class Dpms
     /// <summary>Sets DPMS on the connected HDMI-A connector. Returns a line for the log.</summary>
     public static string Set(string card, ulong value)
     {
-        var target = Path.GetFullPath(card);
+        // Resolve symlinks (e.g. /dev/dri/by-path/platform-gpu-card -> ../card0): /proc/self/fd shows the real node.
+        var target = File.ResolveLinkTarget(card, returnFinalTarget: true)?.FullName ?? Path.GetFullPath(card);
         var fds = Directory.GetFiles("/proc/self/fd")
             .Select(f => (fd: int.TryParse(Path.GetFileName(f), out var n) ? n : -1, link: new FileInfo(f).LinkTarget))
             .Where(x => x.fd >= 0 && x.link == target)

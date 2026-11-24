@@ -8,7 +8,7 @@ It answers one question: does Avalonia render through DRM/KMS, rotated to 1480×
 | Option | Default | Meaning |
 |---|---|---|
 | `--drm` | off | Render through DRM/KMS (on the Pi). Without it, the app opens a 1480×320 desktop window. |
-| `--card /dev/dri/cardN` | `/dev/dri/card1` | DRM card with HDMI-A-1. On a Pi 4 it's usually `card1` (`card0` is V3D). |
+| `--card <path>` | `/dev/dri/by-path/platform-gpu-card` | DRM device for the display controller (vc4). The by-path link is stable; `card0`/`card1` can swap between boots. |
 | `--rotation 0\|90\|180\|270` | `270` | How far to rotate the 1480×320 UI onto the 320×1480 panel |
 | `--strategy backend\|root` | `backend` | `backend` = `DrmOutputOptions.Orientation` (strategy A). `root` = `LayoutTransformControl` (strategy B, which needs the udev touch matrix). |
 | `--fps` | off | Count frames continuously. Leave it off when measuring idle CPU. |
@@ -31,8 +31,8 @@ The Pi needs the packages from [02 §2](../../plan/02-raspberry-pi-setup.md#2-ba
 ```bash
 # On the Pi, over SSH. The app appears on the panel.
 chmod +x ~/spike-drm/AvaloniaDrmHello
-~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 270 --strategy backend   # the result of Phase 0.5
-~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/card1 --rotation 270 --strategy root
+~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/by-path/platform-gpu-card --rotation 270 --strategy backend   # the result of Phase 0.5
+~/spike-drm/AvaloniaDrmHello --drm --card /dev/dri/by-path/platform-gpu-card --rotation 270 --strategy root
 ```
 
 ## What to check
@@ -47,4 +47,4 @@ chmod +x ~/spike-drm/AvaloniaDrmHello
 
 Record the results in the phase 0 doc's **Results § Avalonia DRM** table.
 
-If the screen stays black or the app exits with a DRM error, try `--card /dev/dri/card0`. Check `ls -l /dev/dri`, and check that your user is in the `video` and `render` groups.
+If the screen stays black or the app exits with a DRM error (e.g. `drmModeGetResources failed`, which means the path is the v3d node), check `ls -l /dev/dri/by-path`, and check that your user is in the `video` and `render` groups.

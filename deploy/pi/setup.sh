@@ -50,7 +50,9 @@ BOOT=/boot/firmware
 if [[ "${SKIP_DISPLAY_CONFIG:-0}" != 1 ]]; then
     say "Display config ($BOOT)"
     CONFIG="$BOOT/config.txt"
-    if ! grep -q '# >>> deskdashboard >>>' "$CONFIG"; then
+    if grep -q '^hdmi_timings=320 ' "$CONFIG" && ! grep -q '# >>> deskdashboard >>>' "$CONFIG"; then
+        note "config.txt already has a hand-added panel block; leaving it alone"
+    elif ! grep -q '# >>> deskdashboard >>>' "$CONFIG"; then
         cp -n "$CONFIG" "$CONFIG.deskdash-orig"
         cat >>"$CONFIG" <<'EOF'
 

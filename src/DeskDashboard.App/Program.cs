@@ -51,9 +51,13 @@ public static class Program
 
         // SIGTERM (systemctl stop) stops the host; close the UI so Main can finish shutting down.
         var lifetime = web.Services.GetRequiredService<IHostApplicationLifetime>();
-        lifetime.ApplicationStopping.Register(App.RequestShutdown);
+        lifetime.ApplicationStopping.Register(() =>
+        {
+            log.LogInformation("Host stopping: closing the UI");
+            App.RequestShutdown();
+        });
 
-        int exit;
+        var exit = -1;
         try
         {
             var avalonia = BuildAvaloniaApp(web.Services);
@@ -68,8 +72,15 @@ public static class Program
         }
         finally
         {
-            web.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
-            web.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            log.LogInformation("UI exited ({Exit}); stopping the host", exit);
+            // Run on the thread pool: the main thread still carries Avalonia's SynchronizationContext, and its
+            // dispatcher has stopped, so any continuation posted there would never run (systemd then kills us).
+            Task.Run(async () =>
+            {
+                await web.StopAsync(TimeSpan.FromSeconds(5));
+                log.LogInformation("Host stopped");
+                await web.DisposeAsync();
+            }).GetAwaiter().GetResult();
         }
         return exit;
     }

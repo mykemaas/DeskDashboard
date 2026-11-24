@@ -14,8 +14,11 @@ public sealed class DisplayOptions
 {
     public const string SectionName = "Display";
 
-    /// <summary>DRM card with HDMI-A-1. On a Pi 4 with KMS it's usually card1 (card0 is V3D).</summary>
-    public string DrmCard { get; set; } = "/dev/dri/card1";
+    /// <summary>
+    /// DRM device for the display controller (vc4, which drives HDMI-A-1). Use udev's stable by-path link:
+    /// on a Pi 4 the vc4 and v3d nodes come up as card0/card1 in either order, depending on the boot.
+    /// </summary>
+    public string DrmCard { get; set; } = "/dev/dri/by-path/platform-gpu-card";
 
     /// <summary>
     /// 0, 90, 180 or 270. Depends on which way the panel is mounted. Applied at startup.

@@ -29,7 +29,7 @@ public sealed record SpikeOptions(bool Drm, string Card, int Rotation, string St
         var strategy = Value("--strategy", "backend").ToLowerInvariant();
         if (strategy is not ("backend" or "root"))
             throw new ArgumentException("--strategy must be backend or root");
-        return new SpikeOptions(args.Contains("--drm"), Value("--card", "/dev/dri/card1"), rotation, strategy, args.Contains("--fps"));
+        return new SpikeOptions(args.Contains("--drm"), Value("--card", "/dev/dri/by-path/platform-gpu-card"), rotation, strategy, args.Contains("--fps"));
     }
 }
 
