@@ -1,0 +1,135 @@
+# Phase 2: Weather, touch framework, admin site basics
+
+## Goal
+
+The panel shows live weather. Tapping it opens a detail overlay, the first real use of the touch and overlay framework. A browser on the LAN can change the location, units and time zone, with no SSH.
+
+**Exit criteria (from the [roadmap](../07-roadmap.md#phase-2-weather-touch-framework-and-admin-site-basics)):** you change the location in a browser on your PC, and the panel's weather updates within seconds, with no SSH.
+
+## Prerequisites
+
+- Phase 1 done: the app boots to the dashboard on the Pi and `deploy.ps1` updates it ([phase 1](phase-1-skeleton-clock.md)).
+- Specs: [04 § Weather](../04-widgets.md#weather-weather-phase-2), [10 Web admin](../10-web-admin.md), [design/02 § WidgetHost, Weather tile, Overlay, Info sheet](../design/02-components.md), the mockups in [design/mockups](../design/mockups/).
+
+## Task order
+
+```mermaid
+flowchart LR
+    W1["2.1 WeatherService"] --> W2["2.2 WidgetHost states"]
+    W2 --> W3["2.3 Weather tile"]
+    W3 --> T1["2.4 Overlay host"]
+    T1 --> W4["2.5 Weather detail"]
+    T1 --> I1["2.6 Clock info sheet"]
+    A1["2.7 Admin site skeleton + login"] --> A2["2.8 Location & Time"]
+    A2 --> A3["2.9 Status + System"]
+    W4 --> P["2.10 On the panel"]
+    I1 --> P
+    A3 --> P
+```
+
+2.1–2.6 are the panel side; 2.7–2.9 are the browser side. They meet in 2.8, where saving the location must update the weather tile live.
+
+## Tasks
+
+### 2.1 WeatherService (`DeskDashboard.Core` or a `Weather` folder in `DeskDashboard.Widgets`)
+
+- [ ] `WeatherOptions` (`Weather` section): `RefreshMinutes` (15), `Units` (`imperial`/`metric`), `Locations` keyed by id (`Name`, `Latitude`, `Longitude`).
+- [ ] `OpenMeteoClient`: builds the forecast URL from [04](../04-widgets.md#weather-weather-phase-2), parses the response with `System.Text.Json` source generation into `WeatherSnapshot` (current, 24 h hourly, 7-day daily, sunrise/sunset, fetched-at).
+- [ ] `WeatherCondition` enum and a WMO `weather_code` → condition → label + icon (day/night) mapping, covering every WMO code Open-Meteo returns.
+- [ ] `WeatherService` (hosted): polls each location every `RefreshMinutes`; on failure retries with jittered exponential backoff (30 s → 15 min cap); raises `Updated` per location; refetches at once when the options change (`IOptionsMonitor`).
+- [ ] Disk cache `weather-cache.json` in the data dir: written after each success, loaded at startup so the tile isn't empty offline.
+- [ ] Tests with recorded JSON fixtures (a real Open-Meteo response, an error body, a truncated body), a fake `HttpMessageHandler` and `FakeTimeProvider`: parsing, mapping, backoff timing, cache round trip, options change.
+
+### 2.2 WidgetHost states
+
+- [ ] **Stale badge** (top right): refresh icon + "Updated 47 min ago", 13 px `--text-3`; content dims. Driven by `Status = Stale` and `LastUpdated`.
+- [ ] **Loading** caption ("Loading weather…"), only if the first data takes longer than 1 s.
+- [ ] **Error** title + one line (already partly there: give it a title).
+- [ ] Headless tests for each state.
+
+### 2.3 Weather tile (`weather` widget)
+
+- [ ] View model fed by `WeatherService` for its `Location` option; `Status` follows the data (Loading → Ok, Stale after 2 × refresh, Error with no cache).
+- [ ] View per [design/02 § Weather tile](../design/02-components.md#weather-tile): 96 px icon, 72 px temperature, condition, H/L, meta row (feels-like, wind, rain, humidity) that drops items from the right, 3-day strip hidden under 600 px.
+- [ ] Weather icons as `LineIcon` geometries in `Icons.axaml` (sun, moon, partly cloudy day/night, cloud, fog, drizzle, rain, snow, sleet, thunder, wind).
+- [ ] Replace the `weather-home` placeholder in the default layout.
+
+### 2.4 Overlay host (touch framework)
+
+- [ ] `IOverlayService` with `Show(WidgetViewModel)` / `Close()`; one overlay at a time.
+- [ ] `OverlayHost` in `MainView`: scrim (72 % black, tap closes), sheet inset 12 px, 56 px close button, closes after 30 s without input.
+- [ ] Tap and long-press already reach widgets (`WidgetHost`); a tap on a widget with `HasDetailView` opens its detail.
+- [ ] Swallow the tap that wakes the screen (needed once screen power arrives in Phase 6; note it here so the host has the hook).
+
+### 2.5 Weather detail overlay
+
+- [ ] 24 h hourly temperature line + precipitation bars, 7-day list, sunrise and sunset ([04](../04-widgets.md#weather-weather-phase-2), mockup).
+- [ ] Drawn with Avalonia primitives (no chart library).
+
+### 2.6 Clock long-press info sheet
+
+- [ ] Admin URL as text and a **QR code** (a small encoder, e.g. QRCoder, rendered to an Avalonia bitmap).
+- [ ] Rows per [design/02 § Info sheet rows](../design/02-components.md#info-sheet-rows-sw): IP address, app version, "Restart dashboard" (two-tap confirm). Night mode and screen off stay disabled until Phase 6.
+
+### 2.7 Admin site skeleton and login (`DeskDashboard.Admin`)
+
+- [ ] Razor class library, Blazor Web App, Interactive Server, hosted by the App's Kestrel on port 80. MudBlazor.
+- [ ] First-run "set admin password" page (only until a password exists); PBKDF2 hash (`PasswordHasher`) in `settings.json`; cookie login with long sliding expiry; login rate limit; anti-forgery.
+- [ ] Layout: nav for Status, Location & Time, System (later pages appear in later phases).
+- [ ] Measure the memory cost on the Pi (budget 250 MB total).
+
+### 2.8 Location & Time page
+
+- [ ] City/ZIP search via the Open-Meteo **Geocoding API**; pick a result to fill name, lat, lon; manual lat/lon.
+- [ ] Units (°F/°C, mph/km/h), 12/24-hour, date format.
+- [ ] **System time zone**: picker, defaulting to the zone from the geocoding result; applied through `org.freedesktop.timedate1.SetTimezone` (D-Bus, `Tmds.DBus`) allowed by the existing polkit rule. On Windows: a no-op with a message.
+- [ ] Save through `SettingsStore` → `IOptionsMonitor` → the weather tile and clock update with no restart.
+
+### 2.9 Status and System pages
+
+- [ ] **Status:** app version and uptime, `firstFrameMs`, weather last update per location, Pi CPU temperature and `get_throttled` (decoded), Wi-Fi signal, live panel screenshot (`/api/v1/screenshot`, refreshed every few seconds).
+- [ ] **System:** live log tail (last 500 lines), restart app (exit code → systemd restarts), reboot / power off (logind over D-Bus), export / import `settings.json`.
+
+### 2.10 On the panel, and carried over from Phase 1
+
+- [ ] Deploy; weather tile shows real data; tap opens the detail; overlay closes on ✕, scrim and 30 s.
+- [ ] Long-press the clock: the QR code scans on a phone and opens the admin site.
+- [ ] **Exit test:** change the location in the browser; the tile updates within seconds.
+- [ ] Offline boot: weather comes from the cache with the stale badge; the clock shows NOT SYNCED until the network returns. *(Carried from Phase 1.)*
+- [ ] The design checklist in [design/README.md § Validate on the panel](../design/README.md#validate-on-the-panel). *(Carried from Phase 1.)*
+- [ ] Memory and idle CPU with the admin site loaded.
+
+## Results
+
+*(Fill in as you go.)*
+
+| Item | Value |
+|---|---|
+| Open-Meteo response time (Pi, Wi-Fi) | |
+| Weather tile first data after boot (cache / network) | |
+| Overlay open latency (tap → drawn) | |
+| RSS with the admin site, idle / with a browser connected | |
+| Idle CPU with the admin site | |
+| Location change in browser → tile updated | |
+| Offline boot: cache shown, stale badge, NOT SYNCED | |
+
+## Decisions made
+
+| Decision | Value | Reason |
+|---|---|---|
+
+## Notes and surprises
+
+## Exit criteria
+
+- [ ] You change the location in a browser on your PC, and the panel's weather updates within seconds, with no SSH.
+
+## Docs to update when done
+
+| Doc | What changes |
+|---|---|
+| [04-widgets.md](../04-widgets.md) | Weather as built: options, states, the WMO mapping table location |
+| [10-web-admin.md](../10-web-admin.md) | Pages as built, auth details, measured memory |
+| [design/02-components.md](../design/02-components.md) | Any spec changes found on the panel |
+| [03-dashboard-app.md](../03-dashboard-app.md) | Overlay host API, measured performance with the admin site |
+| [07-roadmap.md](../07-roadmap.md) | Tick the Phase 2 items |
