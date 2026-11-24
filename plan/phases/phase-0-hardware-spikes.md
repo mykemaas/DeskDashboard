@@ -112,7 +112,7 @@ Tasks 0.7 and 0.8 don't need the display working. Do them whenever convenient, f
 
 **Steps**: follow [02 §3–4](../02-raspberry-pi-setup.md#3-display-configuration--verify):
 - [ ] Connect the HDMI to **HDMI0**, and the touch USB to the Pi.
-- [ ] Append the Waveshare block to `/boot/firmware/config.txt`, and add `video=HDMI-A-1:320x1480M@60,rotate=90` to `cmdline.txt`.
+- [ ] Append the Waveshare block to `/boot/firmware/config.txt`, and add `video=HDMI-A-1:320x1480,rotate=90` to `cmdline.txt`. (Not `M@60`: see the finding in [02 §3](../02-raspberry-pi-setup.md#3-display-configuration--verify).)
 - [ ] Reboot. The console should appear **landscape and readable**.
   - If it's upside down, use `rotate=270`.
   - Decide which way the panel will be mounted, and record the final value.

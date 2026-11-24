@@ -62,8 +62,8 @@ That leaves comfortable headroom for the Pi and display. **Don't add the KVM** w
 ## 1. Flash the OS
 
 1. Install **Raspberry Pi Imager** on your PC.
-2. Choose **Raspberry Pi 4**, then **Raspberry Pi OS Lite (64-bit)**, the current release.
-3. In **OS customisation** (the gear icon), set:
+2. Choose **Raspberry Pi 4**. On the OS step, Lite isn't in the top-level list: scroll down, open **Raspberry Pi OS (other)**, and pick **Raspberry Pi OS Lite (64-bit)**, the current release.
+3. In the **Customisation** step (Imager 2.x; older versions use the gear icon), set:
    - Hostname: `deskdash`. It will be reachable as `deskdash.local` over mDNS.
    - Username: `pi` (or your choice), with a password
    - Wi-Fi SSID and password, and your Wi-Fi country (skip these if using Ethernet)
@@ -93,7 +93,7 @@ sudo reboot
 **Wi-Fi tuning (the Pi is on Wi-Fi):** turn off Wi-Fi power saving. Otherwise incoming agent reports can stall for hundreds of milliseconds, and the connection may drop:
 
 ```bash
-nmcli -t -f NAME,TYPE connection show            # find the Wi-Fi connection name
+nmcli -t -f NAME,TYPE connection show            # find the Wi-Fi connection: the name is the part BEFORE ":802-11-wireless"
 sudo nmcli connection modify "<wifi-name>" 802-11-wireless.powersave 2   # 2 = disable
 sudo nmcli connection up "<wifi-name>"
 iw dev wlan0 get power_save                       # expect: Power save: off
@@ -118,8 +118,10 @@ disable_splash=1
 Edit `/boot/firmware/cmdline.txt`. It is a **single line**. Add the following at the **start** of that line:
 
 ```
-video=HDMI-A-1:320x1480M@60,rotate=90
+video=HDMI-A-1:320x1480,rotate=90
 ```
+
+> **Finding (Phase 0, 2026-11-24): no `M`, no refresh rate.** The panel's EDID reports its native mode as **320x1480 @ 57.68 Hz** (59.4 MHz pixel clock; h 320/100/32/230, v 1480/10/10/10). `video=…320x1480M@60` didn't match that refresh rate, so the kernel built its own CVT mode (59.99 Hz, vertical back porch 41 instead of 10). The result was a landscape console with a smeared, cut-off band along the left edge (the start of each frame). Leaving out the refresh rate makes `video=` pick the EDID mode. Under KMS the `hdmi_*` lines in `config.txt` affect only the firmware stage. Check the modes with `kmsprint -m` (package `kms++-utils`): the EDID mode is flagged `P|D`, and a mode the kernel made up is flagged `U`.
 
 Also append these to the end of the same line, for a clean, silent boot:
 

@@ -73,8 +73,12 @@ EOF
     CMDLINE="$BOOT/cmdline.txt"
     line="$(head -n1 "$CMDLINE")"
     new="$line"
+    # No refresh rate and no M: match the panel's own EDID mode (320x1480@57.68).
+    # M@60 made the kernel build a CVT mode with the wrong vertical blanking,
+    # which smeared and cut off the start of every frame.
+    new="${new//video=HDMI-A-1:320x1480M@60,/video=HDMI-A-1:320x1480,}"
     if [[ $new != *"video=HDMI-A-1:"* ]]; then
-        new="video=HDMI-A-1:320x1480M@60,rotate=${ROTATE} $new"
+        new="video=HDMI-A-1:320x1480,rotate=${ROTATE} $new"
     fi
     for flag in quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=0; do
         [[ " $new " == *" $flag "* ]] || new="$new $flag"
