@@ -18,7 +18,8 @@ flowchart LR
     P5 --> P7["Phase 7<br/>Hardening and CI"]
     P5B --> P7
     P6 --> P7
-    P7 --> P8["Phase 8+<br/>Backlog"]
+    P7 --> P8["Phase 8<br/>Agent redesign"]
+    P8 --> P9["Phase 9+<br/>Backlog"]
 ```
 
 ---
@@ -194,7 +195,19 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 
 ---
 
-## Phase 8+: Backlog
+## Phase 8: Agent redesign ([agent-design/](agent-design/README.md))
+
+- [ ] Agent UI on **Avalonia 12** (Fluent, light/dark, Mica), replacing WinForms; non-UI code unchanged behind view models
+- [ ] Tray: status flyout on left-click, shorter menu, **double-click opens the window**, Windows notifications with actions
+- [ ] Main window: Overview, Launchers (with tile preview), Panels (live panel preview, an editor per action type, sequence key recorder), Integrations (live health), Settings (connection, **editable hotkey, default `Ctrl+Alt+Win+K`**, KVM devices with Find devices, uninstall), About & logs
+- [ ] Setup wizard replacing the install message boxes
+- [ ] **Self-update:** the Pi reports its agent package version; the agent offers "Update now", downloads from the Pi with its token, installs in place, restarts
+
+**Exit criteria:** on both PCs, the agent installs with the wizard, every setting that was hand-edited is editable in the window, and an update published on the Pi is offered and installed with one click.
+
+---
+
+## Phase 9+: Backlog
 
 Pick from [04-widgets.md § Future widget backlog](04-widgets.md#future-widget-backlog). Suggested order:
 

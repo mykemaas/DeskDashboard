@@ -2,7 +2,7 @@
 
 A redesign of the Windows agent's UI (`DeskDashboard.KvmAgent`): the tray icon and menu, a new status flyout, one main window replacing the "Launchers & Panels" editor, a settings page for everything that's hand-edited today, and a setup wizard. The panel's own design is in [../design/](../design/README.md); this is its desktop sibling.
 
-**Status:** 📝 Draft for review (2026-11-25). Nothing here is built. It needs your decisions in [§ Decisions to make](#decisions-to-make) before it becomes a phase.
+**Status:** ✅ Design approved (2026-11-25), decisions made ([§ Decisions](#decisions)). Nothing here is built yet: it's **Phase 8** in the [roadmap](../07-roadmap.md), after Phase 7.
 
 ## Mockups
 
@@ -10,12 +10,12 @@ Open [mockups/index.html](mockups/index.html) in a browser (no build; works from
 
 | Page | Shows |
 |---|---|
-| [01-tray.html](mockups/01-tray.html) | Tray icon states, the new left-click **status flyout**, the right-click menu, Windows notifications |
+| [01-tray.html](mockups/01-tray.html) | Tray icon states, the new left-click **status flyout**, the right-click menu, Windows notifications (including "An update is ready") |
 | [02-overview.html](mockups/02-overview.html) | **Overview**: this PC, both PCs on the KVM, the Pi link, what's on the panel now, quick actions with feedback; disconnected state |
 | [03-launchers.html](mockups/03-launchers.html) | **Launchers**: "On the panel" and "Under More" groups, a preview of the panel's tiles, the details pane |
 | [04-panels.html](mockups/04-panels.html) | **Panels**: profiles, "when it shows", a **live preview of the panel** you click to edit, the button editor with a picker for every action type, multi-step actions |
 | [05-integrations.html](mockups/05-integrations.html) | **Integrations**: Slack and Claude Code with live health, settings that apply at once |
-| [06-settings.html](mockups/06-settings.html) | **Settings**: connection, this PC, hotkey, KVM devices, startup and tray, advanced; **About & logs** with an in-window log viewer |
+| [06-settings.html](mockups/06-settings.html) | **Settings**: connection, this PC, hotkey, KVM devices, startup and tray, advanced; **About & logs** with an in-window log viewer and the **update** card |
 | [07-setup.html](mockups/07-setup.html) | **Setup wizard** (install from the downloaded package), its failure state, and uninstall |
 | [08-dialogs.html](mockups/08-dialogs.html) | Key recorder (chords and sequences), icon picker, app picker, find KVM devices, unsaved-changes prompt |
 
@@ -65,6 +65,7 @@ flowchart LR
 
 - **Tray left-click:** status flyout (both PCs, switch button, volume, what's on the panel, Slack and Claude Code at a glance).
 - **Tray right-click:** Switch KVM (with its hotkey), Open DeskDashboard Agent, Release stuck keys, Send test report, Open log, Exit.
+- **Tray double-click:** opens the window.
 - **Window** (one instance; 1080×720 default, 800×560 minimum): a left navigation pane with Overview, Launchers, Panels, Integrations, Settings, and About & logs in the footer.
 
 ## Visual system
@@ -95,15 +96,27 @@ flowchart LR
 - **Windows notifications** (not balloons), each with one action: switch failed ("Try again"), Pi unreachable for over a minute ("Open agent"), hotkey taken ("Choose another"), config problem ("Open settings"). They're never repeated within 10 minutes.
 - **Accessibility.** Every status uses an icon and a word, not colour alone. Full keyboard navigation; the panel preview has a list alternative. Contrast meets WCAG AA in both themes.
 
-## Decisions to make
+## Decisions
 
-| # | Question | Recommendation |
+Made by you on 2026-11-25.
+
+| # | Question | Decision |
 |---|---|---|
-| 1 | **UI toolkit.** WinForms can't reach this look (no Mica, no Fluent controls, dark mode is experimental). | **Avalonia 12**, the panel's toolkit: Fluent theme in light and dark, Mica on Windows 11, single-file publish, and the agent can render the **panel's real views** (context panel, launcher tiles) for its previews. Costs: a larger exe (roughly +25 MB), and the tray flyout is a borderless window we position ourselves. Alternative: WPF on .NET 10 with its built-in Fluent theme (smaller, more native, but no shared views). |
-| 2 | Keep the global hotkey's default (`Ctrl+Alt+Win+K`)? | Yes, but make it editable in Settings |
-| 3 | Should the agent offer to update itself when the Pi has a newer package? | Later: show "Update available" in About once the Pi reports its package version |
-| 4 | Tray double-click: nothing, or open the window? | Open the window (switching stays deliberate) |
+| 1 | UI toolkit (WinForms can't reach this look: no Mica, no Fluent controls, dark mode is experimental) | **Avalonia 12**, the panel's toolkit: Fluent theme in light and dark, Mica on Windows 11, single-file publish, and the agent renders the **panel's real views** (context panel, launcher tiles) for its previews. Accepted costs: a larger exe (roughly +25 MB); the tray flyout is a borderless window the agent positions itself |
+| 2 | The global hotkey | **Keep the default `Ctrl+Alt+Win+K`, editable** in Settings with the recorder |
+| 3 | Self-update when the Pi has a newer agent | **Offer to update, and do it** on a click (see [§ Self-update](#self-update)) |
+| 4 | Tray double-click | **Opens the window** (switching stays a deliberate button, menu item or the hotkey) |
 
-## If it goes ahead
+## Self-update
 
-A phase of its own (after Phase 7), roughly: shell and navigation, Overview and tray flyout, Settings (with devices and hotkey), Launchers, Panels (the largest: action editors, preview, recorder), Integrations, setup wizard; the agent's non-UI code (`AgentCore`, collectors, stores) stays as it is behind view models.
+The Pi already builds each PC's agent package for the admin site's KVM page (`AgentPackage`). The agent offers to update itself from it:
+
+1. **The Pi says which version it carries.** On connect, the hub sends the agent package's version with the KVM state; the agent compares it with its own.
+2. **The agent offers.** A newer version shows as a Windows notification ("An update is ready · Update now"), an InfoBar on Overview, and a card in About & logs. "Later" hides it until the next version or the next day. Nothing installs without a click.
+3. **One click updates.** The agent downloads its package from the Pi with its own token (a new agent-authorised endpoint; today the download needs the admin cookie), checks the version and hash, starts the new exe's installer, and exits. The installer replaces the old copy in place (as `KvmAgent install` already does, keeping `appsettings.json`, launchers, panels and integrations), restarts the agent, and the new agent reports "Updated to 0.2.0" once.
+4. **If it fails,** the old agent keeps running and says why ("The download was incomplete. Try again"). An update never leaves the PC without a working agent.
+5. **A newer Pi is the only source.** No internet download, no background installs; an agent newer than the Pi's package is left alone.
+
+## As a phase
+
+**Phase 8** (after Phase 7), roughly: shell and navigation, Overview and tray flyout, Settings (with devices and hotkey), Launchers, Panels (the largest: action editors, preview, recorder), Integrations, setup wizard, self-update; the agent's non-UI code (`AgentCore`, collectors, stores) stays as it is behind view models.

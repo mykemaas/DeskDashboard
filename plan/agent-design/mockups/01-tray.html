@@ -97,7 +97,7 @@
   <ul class="notes">
     <li>The switch item names its target and shows the hotkey. Seven items instead of nine; "Open config folder" moves to About &amp; logs.</li>
     <li><b>Release stuck keys</b> and <b>Send test report</b> answer with a short toast ("Released Ctrl and Alt" / "Test report reached the Pi in 82 ms"). <b>Open log</b> opens About &amp; logs at the log viewer, not a folder.</li>
-    <li>Double-click opens the window; it no longer switches the KVM.</li>
+    <li><b>Double-click opens the window</b>; it no longer switches the KVM.</li>
   </ul>
 
   <h2>D. Windows notifications</h2>
@@ -109,11 +109,13 @@
       ${toast('Can\'t reach the panel', 'Reports haven\'t got through for 2 minutes. The agent keeps trying.', ['Open agent'])}
       ${toast('The hotkey is taken', 'Another app already uses Ctrl+Alt+Win+K. Pick a different one to switch from the keyboard.', ['Choose another', 'Dismiss'])}
       ${toast('Settings need a look', 'This PC\'s settings are missing the KVM devices, so the panel can\'t tell when you switch.', ['Open settings'])}
+      ${toast('An update is ready', 'The panel has DeskDashboard Agent 0.2.0 (you have 0.1.0). It takes about 10 seconds; your launchers and panels stay.', ['Update now', 'Later'])}
     </div>`);
   </script>
   <ul class="notes">
     <li>Each replaces something that's only in the log today. One action, plain words, never repeated within 10 minutes.</li>
     <li>Successful switches stay silent: the panel and the tray icon already show them.</li>
+    <li><b>An update is ready</b> appears when the Pi carries a newer agent. "Later" waits for the next version or the next day; nothing installs without a click (<a class="link" href="06-settings.html">06</a>).</li>
   </ul>
 </div>
 </body>

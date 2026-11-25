@@ -24,7 +24,7 @@
 
       <div class="section">This PC</div>
       <div class="set">${AG.ic('monitor', 'lg')}<div class="t"><b>Name on the panel</b><small>Id <code>home</code> · KVM port 1 · colour set on the admin site</small></div><div class="tb" style="width:200px"><span class="v" data-pc-name>Home</span></div><span style="width:20px;height:20px;border-radius:50%;background:var(--accent)"></span></div>
-      <div class="set">${AG.ic('keyboard2', 'lg')}<div class="t"><b>Switch hotkey</b><small>Switches the KVM from either PC's keyboard</small></div><div class="tb" style="width:220px;height:auto;padding:4px 8px"><div class="keys"><kbd>Ctrl</kbd><span class="sep">+</span><kbd>Alt</kbd><span class="sep">+</span><kbd>Win</kbd><span class="sep">+</span><kbd>K</kbd></div></div><span class="pill ok">Registered</span></div>
+      <div class="set">${AG.ic('keyboard2', 'lg')}<div class="t"><b>Switch hotkey</b><small>Switches the KVM from either PC's keyboard · default <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Win</kbd>+<kbd>K</kbd> · <a class="link">Reset</a></small></div><div class="tb" style="width:270px;height:auto;padding:4px 8px"><div class="keys"><kbd>Ctrl</kbd><span class="sep">+</span><kbd>Alt</kbd><span class="sep">+</span><kbd>Win</kbd><span class="sep">+</span><kbd>K</kbd></div></div><span class="pill ok">Registered</span></div>
       <div class="exp"><div class="set">${AG.ic('usb', 'lg')}<div class="t"><b>KVM devices</b><small>The USB devices that move with the KVM. When they're here, this PC has the keyboard.</small></div><span class="btn">Find devices…</span><span class="chev">⌃</span></div>
         <div class="inner" style="padding:0">
           <div class="list" style="border:0;border-radius:0;background:transparent">
@@ -40,11 +40,11 @@
       <div class="section">Advanced</div>
       <div class="exp"><div class="set">${AG.ic('sliders', 'lg')}<div class="t"><b>Timing</b><small>Heartbeat 15 s · USB poll 5 s · debounce 1000 ms</small></div><span class="chev">⌄</span></div></div>
       <div class="set">${AG.ic('trash', 'lg')}<div class="t"><b>Uninstall the agent</b><small>Removes the agent and its sign-in task. Keeps your launchers and panels unless you choose otherwise.</small></div><span class="btn danger">Uninstall…</span></div>`;
-    AG.put(`<div class="stage">${AG.win({ page: 'settings', body, height: 1100 })}</div>`);
+    AG.put(`<div class="stage">${AG.win({ page: 'settings', body, height: 1260 })}</div>`);
   </script>
   <ol class="notes">
     <li><b>Connection</b> shows its status beside the address. The token is masked; "Import from a downloaded package" sets all three in one go (the same package the setup wizard uses).</li>
-    <li><b>Hotkey</b> uses the recorder and shows whether Windows let the agent register it ("Taken by another app" in red otherwise).</li>
+    <li><b>Hotkey</b>: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Win</kbd>+<kbd>K</kbd> by default, changed with the recorder (click the field), with <b>Reset</b> back to the default. It shows whether Windows let the agent register it ("Taken by another app" in red otherwise).</li>
     <li><b>KVM devices</b> list what each device counts as and whether it's present right now, which makes a wrong match obvious. <b>Find devices…</b> is a guided version of <code>KvmAgent discover</code> (<a class="link" href="08-dialogs.html">08</a>).</li>
     <li><b>Uninstall</b> exists in the UI (CLI only today).</li>
   </ol>
@@ -64,13 +64,15 @@
       <div class="card row" style="gap:16px;margin-bottom:16px"><span class="appicon" style="background:var(--accent);color:var(--on-accent);width:48px;height:48px;border-radius:10px">${AG.ic('monitor', 'xl')}</span>
         <div class="grow"><b style="font-size:16px">DeskDashboard Agent</b><div class="small muted">Version 0.1.0 (f3f8f3b) · installed in %LOCALAPPDATA%\\Programs\\DeskDashboard\\KvmAgent</div></div>
         <span class="btn">${AG.ic('copy')} Copy diagnostics</span><span class="btn">${AG.ic('folder')} Open config folder</span></div>
+      <div class="infobar info" style="margin:-8px 0 16px">${AG.ic('download')}<div class="t"><b>Update ready: 0.2.0</b>The panel has a newer agent. Takes about 10 seconds; the agent restarts and keeps your launchers, panels and settings. <a class="link">What's new</a></div><span class="btn accent">Update now</span><span class="btn subtle">Later</span></div>
       <div class="row" style="margin-bottom:8px"><b class="grow">Log</b><div class="seg"><span class="on">All</span><span>Warnings</span><span>Errors</span></div><div class="tb" style="width:200px">${AG.ic('search')}<span class="ph">Search</span></div><span class="btn">${AG.ic('external')} Open file</span></div>
       <div class="card" style="padding:8px 0;font-family:'Cascadia Mono',Consolas,monospace;font-size:12.5px;line-height:22px">
         ${log.map(([t, l, m]) => `<div style="display:grid;grid-template-columns:76px 40px 1fr;padding:0 16px;${l === 'WRN' ? 'background:var(--warn-bg)' : ''}"><span class="faint">${t}</span><span style="color:${l === 'WRN' ? 'var(--warn)' : 'var(--text-3)'}">${l}</span><span>${m}</span></div>`).join('')}
       </div><div class="small faint" style="margin-top:6px">Today's log, newest first · kvmagent-20261125.log · updates live</div>`;
-    AG.put(`<div class="stage">${AG.win({ page: 'about', body: about, height: 640 })}</div>`);
+    AG.put(`<div class="stage">${AG.win({ page: 'about', body: about, height: 720 })}</div>`);
   </script>
   <ul class="notes">
+    <li><b>Update ready</b> shows when the Pi carries a newer agent (also as a notification and on Overview). <b>Update now</b> downloads it from the Pi with this PC's token, installs it in place and restarts; if anything fails, the old agent keeps running and says why. After the restart: "Updated to 0.2.0" once.</li>
     <li>The log is readable in the window, filtered and searchable, and updates live. "Copy diagnostics" puts version, settings (token masked), connection state and the last 200 log lines on the clipboard, for bug reports.</li>
   </ul>
 </div>
