@@ -89,10 +89,21 @@ public static class TestHang
 {
     public const string FlagFile = "/tmp/deskdash-allow-test-hang";
 
+    /// <summary>True for a request from this machine while the flag file exists.</summary>
+    public static bool Allowed(HttpContext http) =>
+        http.Connection.RemoteIpAddress is { } remote && IPAddress.IsLoopback(remote) && File.Exists(FlagFile);
+
+    /// <summary><c>POST /api/v1/debug/screen/{off|on}</c>: the dark-screen half of the watchdog test, same guard.</summary>
+    public static IResult Screen(string action, HttpContext http, ScreenPowerService screen)
+    {
+        if (!Allowed(http)) return Results.NotFound();
+        if (action == "off") screen.TurnOffNow(); else if (action == "on") screen.Wake("test hook"); else return Results.NotFound();
+        return Results.Ok(new { state = screen.Current.State.ToString() });
+    }
+
     public static IResult Handle(int seconds, HttpContext http, ILogger logger)
     {
-        var remote = http.Connection.RemoteIpAddress;
-        if (remote is null || !IPAddress.IsLoopback(remote) || !File.Exists(FlagFile))
+        if (!Allowed(http))
             return Results.NotFound();
         seconds = Math.Clamp(seconds, 1, 120);
         logger.LogWarning("Test hang: blocking the UI thread for {Seconds} s (requested locally)", seconds);

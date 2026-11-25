@@ -208,6 +208,9 @@ ExecStart=/opt/deskdashboard/DeskDashboard.App --drm
 Restart=always
 RestartSec=3
 TimeoutStopSec=15
+# Phase 7: the app pings while its UI thread and renderer are alive; a hang restarts it
+WatchdogSec=30
+WatchdogSignal=SIGKILL
 # Allow binding port 80 for the admin site without running as root
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 TTYPath=/dev/tty1

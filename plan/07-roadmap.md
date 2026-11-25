@@ -184,14 +184,16 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 
 ---
 
-## Phase 7: Hardening and CI
+## Phase 7: Hardening and CI ✅ (2026-11-25)
 
-- [ ] systemd watchdog integration
-- [ ] GitHub Actions: build and test *(no release builds: you, 2026-11-25)*
-- [ ] ~~Optional read-only overlay FS, plus an `update.sh` that handles it~~ Dropped (2026-11-25)
-- [ ] Avalonia.Headless snapshot tests for each widget; bUnit tests for the admin pages
-- [ ] Admin site: rate-limited login *(built in Phase 2; add a test)*, ~~optional HTTPS~~ not while LAN-only
-- [ ] Idle CPU is ~6.5 % of one core whether the screen is on or dark (budget 5 %; Phase 0's bare app was 0.3 %): find the background work (carried from Phase 6)
+- [x] systemd watchdog integration (UI thread and render loop probes; `WatchdogSec=30`, SIGKILL; ~35 s from hang to picture)
+- [x] GitHub Actions: build and test *(no release builds: you, 2026-11-25)*
+- [x] ~~Optional read-only overlay FS, plus an `update.sh` that handles it~~ Dropped (2026-11-25)
+- [x] Avalonia.Headless snapshot tests (Home page widgets, day and night); bUnit tests for the admin Screen and Layout pages
+- [x] Admin site: rate-limited login *(built in Phase 2; test added)*, ~~optional HTTPS~~ not while LAN-only
+- [x] Idle CPU: **2.3 %** at steady state; the 6–7 % seen in Phase 6 was JIT warm-up in the first ~20 min (no change needed)
+
+**Exit criteria:** a hung UI restarts by itself; CI green on a push; idle CPU under 5 %. **Passed 2026-11-25** ([phase-7](phases/phase-7-hardening-ci.md)).
 
 ---
 

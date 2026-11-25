@@ -77,13 +77,13 @@ Back up `settings.json` from the admin site's **System → Export** page.
 
 - `Restart=always` in systemd. Unhandled exceptions are logged, the process exits, and systemd restarts it within 3 s.
 - Widget-level isolation: exceptions in a widget or service are caught and shown on that widget's card. A widget can't crash the app.
-- Optional: the systemd watchdog (`WatchdogSec=30`). The app pings it through `sd_notify` from the UI thread, so a frozen UI triggers a restart. Use the `Microsoft.Extensions.Hosting.Systemd` package (`UseSystemd()`).
+- **The systemd watchdog** (built in Phase 7): `WatchdogSec=30`, `WatchdogSignal=SIGKILL`. The app's `WatchdogService` pings `WATCHDOG=1` every 15 s only while the UI thread answers and, with the screen on, a frame renders; a withheld ping is logged with the reason. A hang is restarted in ~35 s. Test it on the Pi: `touch /tmp/deskdash-allow-test-hang && curl -X POST localhost/api/v1/debug/hang-ui/60`, then `rm` the flag.
 - Optional: enable the Pi hardware watchdog (`dtparam=watchdog=on`, plus `RuntimeWatchdogSec=15` in `/etc/systemd/system.conf`).
 
-## CI (Phase 5)
+## CI (built in Phase 7)
 
-GitHub Actions, on every push and PR:
+GitHub Actions ([.github/workflows/](../.github/workflows/)):
 
-- `dotnet build` and `dotnet test` (including Avalonia.Headless view tests)
-- Publish artifacts: `deskdashboard-linux-arm64.tar.gz` and `KvmAgent-win-x64.zip`
-- On tags: create a GitHub Release with both artifacts. A future `update.sh` on the Pi can pull the latest release.
+- **CI** (Linux, every push and PR): build (the App build includes the theme check) and test Core, Widgets, App, Snapshot and Admin. Failed snapshot renders are uploaded to compare.
+- **Agent** (Windows): the agent and the status line relay, only when their code or what they share changes (the repo is private; Windows minutes count double).
+- No release builds: `deploy.ps1` from the dev PC deploys (decided in Phase 7).

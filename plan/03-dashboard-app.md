@@ -182,7 +182,7 @@ The full design system (tokens, type scale, night palette, motion, and component
 
 ## Performance budget (Pi 4)
 
-- Idle CPU under 5%. The UI only redraws on change: the clock ticks once per second, or once per minute when seconds are hidden.
+- Idle CPU under 5%. The UI only redraws on change: the clock ticks once per second, or once per minute when seconds are hidden. **Measured (Phase 7):** 2.3 % of one core at steady state; 6–7 % in the first ~20 min after start (JIT warm-up).
 - Memory under 250 MB working set, including the Blazor admin site. Measured in Phase 2: ~300 MB RSS, but only ~120 MB is heap and GPU buffers; the rest is mapped library pages the kernel can drop (see phase-2 Results).
 - Avoid continuous animations. Run anything animated, like a weather icon, at a low frame rate or not at all.
 - Startup from service start to first frame under 5 s. Self-contained ReadyToRun publishing helps.

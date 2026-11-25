@@ -210,6 +210,9 @@ The rules in full: [plan/04-widgets.md § Screen power](../plan/04-widgets.md#sc
 
 ## 8. Day to day
 
+If the app ever hangs, systemd's watchdog restarts it in about 35 s (the log says "Watchdog timeout" and why the app stopped pinging).
+
+
 ```bash
 journalctl -u deskdashboard -f              # live log (the deploy user can read it without sudo)
 journalctl -u deskdashboard -b -e           # this boot, jump to the end
