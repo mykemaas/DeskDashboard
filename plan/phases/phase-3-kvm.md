@@ -1,6 +1,6 @@
 # Phase 3: KVM detection, agent, and control
 
-**Status:** 📝 Planned · **Roadmap:** [07-roadmap.md § Phase 3](../07-roadmap.md)
+**Status:** 🚧 In progress (started 2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 3](../07-roadmap.md)
 
 ## Goal
 
@@ -40,17 +40,19 @@ The Pi side (3.2–3.6) can be built and tested on the dev PC with the fake swit
 
 ## Tasks
 
-### 3.1 `DeskDashboard.Contracts`
+### 3.1 `DeskDashboard.Contracts` ✅
 
 **Why:** the Pi and the agent must agree on the wire format, and the agent shouldn't reference the Pi's assemblies.
 
 **Steps:**
-- [ ] New `src/DeskDashboard.Contracts` (`net10.0`, no dependencies): `KvmReport`, `ReportReason`, `MachinePowerState`, `KvmStateDto` (what `/kvm/state` and the hub broadcast), `SwitchResult` (`Confirmed`, `AlreadySelected`, `Unconfirmed`, `Refused` + reason).
-- [ ] Hub method names as constants and two interfaces: `IAgentHub` (agent → Pi: `Report(KvmReport)`, `Toggle()`) and `IAgentClient` (Pi → agent: `State(KvmStateDto)`; later phases add commands).
-- [ ] `ContractsJsonContext` (System.Text.Json source generation, camelCase, enums as strings).
-- [ ] Round-trip tests.
+- [x] New `src/DeskDashboard.Contracts` (`net10.0`, no dependencies): `KvmReport`, `ReportReason`, `MachinePowerState`, `KvmStateDto` (what `/kvm/state` and the hub broadcast), `SwitchResult` (`Confirmed`, `AlreadySelected`, `Unconfirmed`, `Refused` + reason).
+- [x] Hub method names as constants and two interfaces: `IAgentHub` (agent → Pi: `Report(KvmReport)`, `Toggle()`) and `IAgentClient` (Pi → agent: `State(KvmStateDto)`; later phases add commands).
+- [x] `ContractsJsonContext` (System.Text.Json source generation, camelCase, enums as strings).
+- [x] Round-trip tests.
 
 **Done when:** both the App and the agent can reference it, and JSON round-trips.
+
+**As built:** [src/DeskDashboard.Contracts](../../src/DeskDashboard.Contracts) (`Kvm.cs`, `AgentHub.cs` with `KvmRoutes`, `ContractsJsonContext`). `MachinePowerState` starts at `Offline` (the default). `KvmReport.InputPresent` (keyboard or mouse) is computed, not sent. 9 tests in `ContractsTests`.
 
 ### 3.2 `KvmStateService` (Pi)
 

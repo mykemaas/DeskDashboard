@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The wire format between the Pi and the PC agents (plan/01-architecture.md § Contracts). No dependencies, so the
+       Windows agent can reference it without pulling in the Pi's assemblies. -->
+  <PropertyGroup>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+</Project>

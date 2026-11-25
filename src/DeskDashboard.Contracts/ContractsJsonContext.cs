@@ -1,0 +1,14 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DeskDashboard.Contracts;
+
+/// <summary>
+/// Source-generated JSON for everything on the wire: camelCase, enums as strings (so a new enum value on one side is
+/// readable in logs and fails clearly on the other). Use <see cref="Default"/>'s options for HTTP and the hub.
+/// </summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(KvmReport))]
+[JsonSerializable(typeof(KvmStateDto))]
+[JsonSerializable(typeof(SwitchResult))]
+public sealed partial class ContractsJsonContext : JsonSerializerContext;

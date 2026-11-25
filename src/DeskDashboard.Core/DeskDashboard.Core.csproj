@@ -10,6 +10,9 @@
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\DeskDashboard.Contracts\DeskDashboard.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <AvaloniaResource Include="Styles\**" />
     <InternalsVisibleTo Include="DeskDashboard.Core.Tests" />
   </ItemGroup>
