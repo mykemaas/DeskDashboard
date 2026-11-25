@@ -61,6 +61,10 @@ public partial class MainView : UserControl
         ScreenPower.Options = services.GetService(typeof(Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Screen.ScreenOptions>))
             as Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Screen.ScreenOptions>;
         ScreenPower.Blackout = services.GetService(typeof(DeskDashboard.App.Screen.ScreenBlackout)) as DeskDashboard.App.Screen.ScreenBlackout;
+        ScreenPower.Log = PagesHost.Log;
+        ScreenPower.KickFlip = DeskDashboard.App.Screen.Dpms.KickFlip;
+        var app = services.GetService(typeof(DeskDashboard.Core.Diagnostics.IAppControl)) as DeskDashboard.Core.Diagnostics.IAppControl;
+        ScreenPower.RenderingStuck = () => app?.RestartApp();
         ScreenPower.TurnedOff = () =>
         {
             Overlay.Service?.Close();

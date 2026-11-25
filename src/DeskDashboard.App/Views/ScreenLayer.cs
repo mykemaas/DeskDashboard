@@ -20,6 +20,8 @@ public sealed class ScreenLayer : Panel
 {
     private readonly Border _black = new() { Background = Brushes.Black, IsVisible = false, IsHitTestVisible = false };
     private readonly Border _catcher = new() { Background = Brushes.Transparent, IsVisible = false };
+    // Shown for one frame after a wake: a full-screen change, so the whole panel is redrawn and flipped.
+    private readonly Border _repaint = new() { Background = Brushes.Black, Opacity = 0.01, IsVisible = false, IsHitTestVisible = false };
     private readonly Border _toast;
     private readonly TextBlock _toastText = new() { FontSize = 16, FontWeight = (FontWeight)550, VerticalAlignment = VerticalAlignment.Center };
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -56,7 +58,51 @@ public sealed class ScreenLayer : Panel
 
         Children.Add(_toast);
         Children.Add(_black);
+        Children.Add(_repaint);
         Children.Add(_catcher);
+    }
+
+    /// <summary>For the log (MainView sets it).</summary>
+    public Action<string>? Log { get; set; }
+
+    /// <summary>Releases Avalonia's render thread from a page flip lost while DPMS was off (see <see cref="Dpms.KickFlip"/>).</summary>
+    public Func<(bool Ok, string Message)>? KickFlip { get; set; }
+
+    /// <summary>Last resort when rendering stays stuck after a wake: restart the app.</summary>
+    public Action? RenderingStuck { get; set; }
+
+    private void OnWoke(object? sender, EventArgs e) => CheckRendering(0);
+
+    /// <summary>
+    /// After DPMS comes back on: is the render loop alive? An animation frame only arrives if it is. If none comes,
+    /// kick the lost page flip, and check again; if it's still stuck, restart. When it's alive, repaint everything,
+    /// so a frame drawn while the panel was dark (and never shown) can't leave the old picture on screen.
+    /// </summary>
+    private void CheckRendering(int attempt)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top) return;
+        var alive = false;
+        top.RequestAnimationFrame(_ =>
+        {
+            alive = true;
+            _repaint.IsVisible = true;
+            top.RequestAnimationFrame(_ => _repaint.IsVisible = false);
+        });
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (alive) return;
+            if (attempt == 0)
+            {
+                var (ok, message) = KickFlip?.Invoke() ?? (false, "no kick available");
+                Log?.Invoke($"Rendering stuck after the screen woke; {message}");
+                CheckRendering(1);
+            }
+            else
+            {
+                Log?.Invoke("Rendering still stuck after the kick: restarting the app");
+                RenderingStuck?.Invoke();
+            }
+        }, TimeSpan.FromMilliseconds(600));
     }
 
     public IOptionsMonitor<ScreenOptions>? Options { get; set; }
@@ -81,9 +127,9 @@ public sealed class ScreenLayer : Panel
         get => _blackout;
         set
         {
-            if (_blackout is not null) _blackout.Changed -= OnBlackout;
+            if (_blackout is not null) { _blackout.Changed -= OnBlackout; _blackout.Woke -= OnWoke; }
             _blackout = value;
-            if (_blackout is not null) _blackout.Changed += OnBlackout;
+            if (_blackout is not null) { _blackout.Changed += OnBlackout; _blackout.Woke += OnWoke; }
             _black.IsVisible = _blackout?.IsBlack == true;
         }
     }

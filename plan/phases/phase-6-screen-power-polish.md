@@ -136,12 +136,14 @@ flowchart TD
 |---|---|
 | Both PCs asleep → screen dark | |
 | PC wakes → screen on | |
-| Tap while dark → picture | |
+| Tap while dark → picture | Immediate (DPMS on), with the right time after 2 min dark; the stuck render loop is detected and kicked within 0.6 s |
 | Idle CPU, screen on / off | On, no admin page open (deployed 2026-11-25): 17 % of one core over the first 30 s, falling to 8 % three minutes after start, almost all on the UI thread; 316 MB RSS, 62 °C, `throttled=0x0`. Re-measure at steady state, and with the screen off |
 | Night palette: day too bright at night? | |
 | Night palette: text-3 visible? | |
 
 ## Notes and surprises
+
+- **Found by you on the Pi (2026-11-25): after Screen off and a tap, the panel came back frozen on the info sheet** while touch acted on Home underneath. Cause, from Avalonia 12.1.6's source (`DrmOutput.RenderSession.Dispose`): it ignores `drmModePageFlip`'s result and then `poll`s the DRM fd with no timeout for the flip event. A frame drawn while DPMS is off (here, closing the sheet; normally any clock minute tick) has its flip rejected, so the render thread waits forever. Phase 0's spike never drew anything while dark, so it didn't show. Fix: after DPMS on, the screen layer asks for an animation frame; if none comes within 600 ms it flips the CRTC to the buffer it's already showing, on Avalonia's own fd (`Dpms.KickFlip`), whose event releases the wait; then it repaints the whole panel for one frame. If rendering is still stuck it restarts the app. DPMS off also waits 300 ms so the frame that closes overlays is shown first. **Checked on the panel:** dark for 2 min, clock ticked, tap → "flip kicked on fd 329 (crtc 102, fb 724)", right time, buttons responsive, no restart.
 
 - **Configuration merges arrays by index.** A layout saved over `Dashboard` with fewer pages would keep the shipped extras, so the admin site saves `CustomLayout` instead (see Decisions). Anything else saved as a list over a shipped list has the same trap (KVM machines were safe only because the count matched).
 - **Configuration turns JSON `true` into "True":** the layout draft normalises booleans so the options form matches.

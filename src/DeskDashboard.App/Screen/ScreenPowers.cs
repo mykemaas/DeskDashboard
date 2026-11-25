@@ -15,6 +15,11 @@ public sealed class ScreenBlackout
     /// <summary>Raised on any thread.</summary>
     public event EventHandler<bool>? Changed;
 
+    /// <summary>Raised on the UI thread right after DPMS turned the panel back on (the screen layer checks rendering).</summary>
+    public event EventHandler? Woke;
+
+    public void NotifyWoke() => Woke?.Invoke(this, EventArgs.Empty);
+
     public void Set(bool black)
     {
         if (_black == black) return;
@@ -45,25 +50,39 @@ public sealed class DrmDpmsScreenPower(string card, ScreenBlackout blackout, ILo
 
     public string Name => _failed ? "Black overlay (DPMS failed)" : "DPMS";
 
+    private int _sequence;
+
     public Task SetOnAsync(bool on)
     {
-        // On the UI thread, beside Avalonia's own use of the DRM fd.
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!_failed)
-            {
-                var (ok, message) = Dpms.Set(card, on ? Dpms.On : Dpms.Off);
-                if (ok)
-                {
-                    logger.LogInformation("{Message}", message);
-                    return;
-                }
-                _failed = true;
-                logger.LogError("DPMS failed, using the black overlay from now on: {Message}", message);
-            }
-            blackout.Set(!on);
-        });
+        var sequence = Interlocked.Increment(ref _sequence);
+        // On the UI thread, beside Avalonia's own use of the DRM fd. Going dark waits 300 ms, so the frame that closes
+        // overlays and shows Home is on screen before the output stops (a frame drawn while dark loses its page flip;
+        // ScreenLayer recovers from that, but there's no need to cause it). A wake in the meantime cancels it.
+        if (on) Dispatcher.UIThread.Post(() => Apply(true));
+        else Dispatcher.UIThread.Post(() => DispatcherTimer.RunOnce(
+            () => { if (sequence == Volatile.Read(ref _sequence)) Apply(false); }, TimeSpan.FromMilliseconds(300)));
         return Task.CompletedTask;
+    }
+
+    private bool _isOff;
+
+    private void Apply(bool on)
+    {
+        if (!_failed)
+        {
+            if (on && !_isOff) return; // the off was cancelled before it happened
+            var (ok, message) = Dpms.Set(card, on ? Dpms.On : Dpms.Off);
+            if (ok)
+            {
+                _isOff = !on;
+                logger.LogInformation("{Message}", message);
+                if (on) blackout.NotifyWoke();
+                return;
+            }
+            _failed = true;
+            logger.LogError("DPMS failed, using the black overlay from now on: {Message}", message);
+        }
+        blackout.Set(!on);
     }
 }
 
