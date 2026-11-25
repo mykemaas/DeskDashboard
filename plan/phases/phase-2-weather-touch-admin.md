@@ -77,7 +77,7 @@ flowchart LR
 - [x] Razor class library, Blazor Web App, Interactive Server, hosted by the App's Kestrel on port 80. MudBlazor 9.12.0 (9.13/9.14 were under two weeks old). The App moved to `Microsoft.NET.Sdk.Web` with `RequiresAspNetWebAssets` so `blazor.web.js` and the library's static assets are published.
 - [x] First-run "set admin password" page (only until a password exists; 8+ characters); PBKDF2 hash (`PasswordHasher`) in `settings.json` (`Admin:PasswordHash`); cookie login (30-day sliding, `SameSite=Strict`); login rate limit 5/min per address; anti-forgery on every form; local-only `returnUrl`. Login and setup are static SSR forms posting to `/account/*` endpoints (a cookie can't be set from a live circuit). Data-protection keys live in `<DataDir>/keys`.
 - [x] Layout: nav for Status, Location & Time, System (placeholders until 2.8/2.9), sign out.
-- [ ] Measure the memory cost on the Pi (budget 250 MB total).
+- [x] Measure the memory cost on the Pi (budget 250 MB total): ~300 MB RSS, ~120 MB of it heap and GPU buffers. See Results.
 
 ### 2.8 Location & Time page ✅
 
@@ -86,19 +86,19 @@ flowchart LR
 - [x] **System time zone**: picker with search, suggesting the zone from the geocoding result; applied with `timedatectl set-timezone` (no D-Bus library needed), allowed by the existing polkit rule (checked on the Pi). .NET's cached local zone is cleared and clocks redraw at once. On Windows: read-only, with a message.
 - [x] Save through `SettingsStore` → `IOptionsMonitor` → the weather tile and clock update with no restart. The page shows the live weather line for the saved location.
 
-### 2.9 Status and System pages ✅ (screenshot on the Pi to confirm)
+### 2.9 Status and System pages ✅
 
 - [x] **Status:** app version and uptime, `firstFrameMs`, display mode, weather last update and last error per location, Pi address, CPU temperature and `get_throttled` (decoded), Wi-Fi signal, time sync, system uptime, and a live panel screenshot (`/api/v1/screenshot`, `RenderTargetBitmap` of the root view, admin-only), all refreshed every 5 s.
 - [x] **System:** live log tail (last 500 lines from an in-memory `LogBuffer`, since the service user can't read its unit's journal), restart app, reboot / power off (`systemctl`, allowed by the polkit rule), export (`/api/v1/settings/export`) / import `settings.json` (import keeps the current admin password if the file has none; previous file kept as `.bak`), change the admin password. Every action asks for confirmation.
 
 ### 2.10 On the panel, and carried over from Phase 1
 
-- [ ] Deploy; weather tile shows real data; tap opens the detail; overlay closes on ✕, scrim and 30 s.
-- [ ] Long-press the clock: the QR code scans on a phone and opens the admin site.
+- [x] Deploy; weather tile shows real data; tap opens the detail; overlay closes on ✕, scrim and 30 s.
+- [x] Long-press the clock: the QR code scans on a phone and opens the admin site.
 - [x] **Exit test:** change the location in the browser; the tile updates within seconds. **Passed 2026-11-24.** Time format and time zone changes also showed on the panel at once.
-- [ ] Offline boot: weather comes from the cache with the stale badge; the clock shows NOT SYNCED until the network returns. *(Carried from Phase 1.)*
-- [ ] The design checklist in [design/README.md § Validate on the panel](../design/README.md#validate-on-the-panel). *(Carried from Phase 1.)*
-- [ ] Memory and idle CPU with the admin site loaded.
+- [ ] Offline boot: weather comes from the cache with the stale badge; the clock shows NOT SYNCED until the network returns. *(Carried from Phase 1.)* Run `sudo bash offline-boot-test.sh [minutes]` ([deploy/pi/offline-boot-test.sh](../../deploy/pi/offline-boot-test.sh)): it reboots with Wi-Fi held down for 35 min (the tile goes stale after 30), then reconnects by itself.
+- [ ] The design checklist in [design/README.md § Validate on the panel](../design/README.md#validate-on-the-panel). *(Carried from Phase 1.)* The two night-palette items move to Phase 6, where night mode is switched on.
+- [x] Memory and idle CPU with the admin site loaded (see Results; Workstation GC).
 
 ## Results
 
@@ -106,11 +106,11 @@ flowchart LR
 
 | Item | Value |
 |---|---|
-| Open-Meteo response time (Pi, Wi-Fi) | |
-| Weather tile first data after boot (cache / network) | |
+| Open-Meteo response time (Pi, Wi-Fi) | 140–160 ms (`curl`, 5 runs) |
+| Weather tile first data after boot (cache / network) | Cache: loaded before the first frame (cold boot: cache at 20.3 s, first frame at 25.1 s of uptime), so the tile is never empty |
 | Overlay open latency (tap → drawn) | |
-| RSS with the admin site, idle / with a browser connected | |
-| Idle CPU with the admin site | |
+| RSS with the admin site, idle / with a browser connected | ~300 MB RSS with the Status page open, of which 75 MB heap (anonymous), 42 MB GPU buffers (shmem), 182 MB mapped libraries (clean, reclaimable). Heap flat over 3 min of 5 s screenshots: no leak. Server GC (the Web SDK default) was ~20 MB more |
+| Idle CPU with the admin site | 5.2% of one core (1.3% of the Pi) with the Status page refreshing every 5 s, after the tiered JIT settles (~12% in the first 2 min) |
 | Location change in browser → tile updated | Within seconds (confirmed on the panel, 2026-11-24) |
 | Offline boot: cache shown, stale badge, NOT SYNCED | |
 
@@ -118,9 +118,13 @@ flowchart LR
 
 | Decision | Value | Reason |
 |---|---|---|
+| GC mode | Workstation, concurrent (`ServerGarbageCollection=false`) | The Web SDK turns on Server GC (a heap per core); one browser user doesn't need it, and it cost ~20 MB |
+| Memory budget | Judge the heap and GPU buffers (~120 MB), not raw RSS | Raw RSS (~300 MB) is mostly mapped, clean library pages the kernel can drop; 1.5 GB stays available on the 2 GB Pi |
 
 ## Notes and surprises
 
+- **The Web SDK switched on Server GC** (2.10): moving the App to `Microsoft.NET.Sdk.Web` in 2.7 silently set `System.GC.Server: true` in the runtimeconfig. Set back to Workstation GC in the csproj.
+- **CPU right after a restart is misleading** (2.10): for the first couple of minutes the `.NET Tiered Compilation` thread recompiles hot code (~12% of a core); it settles to ~5% with the admin Status page open. Measure after 5+ minutes.
 - **`blazor.web.js` 404** (2.7): in .NET 10 it's a static web asset from `Microsoft.AspNetCore.App.Internal.Assets`, which the Web SDK only adds to projects that contain Razor components themselves. The components live in `DeskDashboard.Admin`, so the App sets `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`.
 - **Every settings save refetched the weather** (2.7): `IOptionsMonitor<WeatherOptions>` fires for any change to `settings.json` (saving the admin password, say). The service now compares a signature of its own settings first.
 

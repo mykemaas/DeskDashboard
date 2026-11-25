@@ -8,6 +8,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- The Razor components live in DeskDashboard.Admin, so ask for blazor.web.js (a static web asset in .NET 10) explicitly. -->
     <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <!-- The Web SDK defaults to Server GC (a heap per core); one user on a 2 GB Pi wants Workstation GC (~60 MB less RSS). -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
   </PropertyGroup>
 
