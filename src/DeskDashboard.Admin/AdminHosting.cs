@@ -70,26 +70,7 @@ public static class AdminHosting
         app.MapStaticAssets();
         app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
-        var account = app.MapGroup("/account");
-
-        account.MapPost("/setup", async ([FromForm] string password, [FromForm] string confirm, AdminAccount admin, HttpContext http) =>
-        {
-            var error = await admin.SetInitialPasswordAsync(password, confirm, http.RequestAborted);
-            if (error is not null)
-                return Results.Redirect($"/setup?error={Uri.EscapeDataString(error)}");
-            await SignInAsync(http);
-            return Results.Redirect("/");
-        });
-
-        account.MapPost("/login", async ([FromForm] string password, [FromForm] string? returnUrl, AdminAccount admin, HttpContext http) =>
-        {
-            if (!await admin.HasPasswordAsync(http.RequestAborted))
-                return Results.Redirect("/setup");
-            if (!await admin.VerifyAsync(password, http.RequestAborted))
-                return Results.Redirect($"/login?error=1{(returnUrl is { Length: > 0 } ? "&returnUrl=" + Uri.EscapeDataString(returnUrl) : "")}");
-            await SignInAsync(http);
-            return Results.LocalRedirect(IsLocal(returnUrl) ? returnUrl! : "/");
-        }).RequireRateLimiting(LoginLimiter);
+        app.MapAdminAccount();
 
         // The agent's appsettings.json for one PC (admin KVM page). Admin cookie only: it contains the PC's token.
         app.MapGet("/admin/kvm/agent-config/{machineId}", (string machineId, IOptionsMonitor<KvmOptions> kvm, ISystemStatus system) =>
@@ -120,12 +101,39 @@ public static class AdminHosting
             return Results.File(zip, "application/zip", Kvm.AgentPackage.FileName(machine));
         }).RequireAuthorization();
 
+
+        return app;
+    }
+
+    /// <summary>The account endpoints: first-run setup, login (rate-limited), logout. Separate so they can be tested alone.</summary>
+    public static IEndpointRouteBuilder MapAdminAccount(this IEndpointRouteBuilder app)
+    {
+        var account = app.MapGroup("/account");
+
+        account.MapPost("/setup", async ([FromForm] string password, [FromForm] string confirm, AdminAccount admin, HttpContext http) =>
+        {
+            var error = await admin.SetInitialPasswordAsync(password, confirm, http.RequestAborted);
+            if (error is not null)
+                return Results.Redirect($"/setup?error={Uri.EscapeDataString(error)}");
+            await SignInAsync(http);
+            return Results.Redirect("/");
+        });
+
+        account.MapPost("/login", async ([FromForm] string password, [FromForm] string? returnUrl, AdminAccount admin, HttpContext http) =>
+        {
+            if (!await admin.HasPasswordAsync(http.RequestAborted))
+                return Results.Redirect("/setup");
+            if (!await admin.VerifyAsync(password, http.RequestAborted))
+                return Results.Redirect($"/login?error=1{(returnUrl is { Length: > 0 } ? "&returnUrl=" + Uri.EscapeDataString(returnUrl) : "")}");
+            await SignInAsync(http);
+            return Results.LocalRedirect(IsLocal(returnUrl) ? returnUrl! : "/");
+        }).RequireRateLimiting(LoginLimiter);
+
         account.MapPost("/logout", async (HttpContext http) =>
         {
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");
         });
-
         return app;
     }
 

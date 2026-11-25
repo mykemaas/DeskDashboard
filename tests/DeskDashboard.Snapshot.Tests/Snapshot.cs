@@ -57,7 +57,7 @@ public static class Snapshot
         var baseline = Path.Combine(dir, $"{name}.png");
         var actual = Path.Combine(AppContext.BaseDirectory, "snapshots-actual", $"{name}.png");
         Directory.CreateDirectory(Path.GetDirectoryName(actual)!);
-        frame.Save(actual);
+        frame.Save(actual, PngBitmapEncoderOptions.Default);
 
         if (Environment.GetEnvironmentVariable("DD_UPDATE_SNAPSHOTS") == "1" || !File.Exists(baseline))
         {

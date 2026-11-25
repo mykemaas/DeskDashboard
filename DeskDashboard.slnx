@@ -13,6 +13,7 @@
     <Project Path="src/DeskDashboard.Widgets/DeskDashboard.Widgets.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DeskDashboard.Admin.Tests/DeskDashboard.Admin.Tests.csproj" />
     <Project Path="tests/DeskDashboard.App.Tests/DeskDashboard.App.Tests.csproj" />
     <Project Path="tests/DeskDashboard.Core.Tests/DeskDashboard.Core.Tests.csproj" />
     <Project Path="tests/DeskDashboard.KvmAgent.Tests/DeskDashboard.KvmAgent.Tests.csproj" />
