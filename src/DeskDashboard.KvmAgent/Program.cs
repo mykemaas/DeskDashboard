@@ -9,6 +9,8 @@ using DeskDashboard.KvmAgent.Launchers;
 using DeskDashboard.KvmAgent.Panels;
 using Microsoft.Extensions.Logging;
 
+using DeskDashboard.KvmAgent.Ui;
+
 namespace DeskDashboard.KvmAgent;
 
 /// <summary>
@@ -36,7 +38,7 @@ public static class Program
         {
             return command switch
             {
-                "run" => Run(configPath),
+                "run" => Run(configPath, open: args.Contains("--open"), snapshot: Opt("--snapshot")),
                 "list" => List(),
                 "discover" => Discover(int.Parse(Opt("--rounds") ?? "1"), int.Parse(Opt("--settle") ?? "4")),
                 "test" => Test(configPath).GetAwaiter().GetResult(),
@@ -100,7 +102,7 @@ public static class Program
 
     // ---- run -------------------------------------------------------------------------------------------------
 
-    private static int Run(string? configPath)
+    private static int Run(string? configPath, bool open = false, string? snapshot = null)
     {
         using var single = new Mutex(initiallyOwned: true, MutexName, out var first);
         if (!first) return 0; // already running for this user
@@ -161,21 +163,21 @@ public static class Program
         using var window = new AgentWindow(core, logger);
         window.Start();
 
-        TrayIcon? tray = null;
         LauncherEditorForm? editor = null;
-        void OpenEditor()
+        void OpenEditor(string page)
         {
-            if (editor is { IsDisposed: false }) { editor.WindowState = FormWindowState.Normal; editor.Activate(); return; }
-            editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName, panels, actions, integrations);
-            editor.Show();
+            if (editor is not { IsDisposed: false })
+            {
+                editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName, panels, actions, integrations);
+                editor.Show();
+            }
+            editor.WindowState = FormWindowState.Normal;
+            editor.SelectPage(page);
+            editor.Activate();
         }
-        void RefreshTray()
-        {
-            if (tray is null || !window.IsHandleCreated) return;
-            var reachable = pi.IsConnected || (core.LastSent is not null && !core.Unsent);
-            var (state, tooltip) = TrayStatus.From(options.MachineId, pi.LastState, reachable);
-            window.BeginInvoke(() => tray.Update(state, tooltip));
-        }
+        // The new UI (Phase 8.2) reads its state through this host and is told when anything changes.
+        var ui = new AgentUiHost(options);
+        void RefreshTray() => ui.RaiseChanged();
 
         var hotkey = Hotkey.Parse(options.ToggleHotkey);
 
@@ -185,29 +187,54 @@ public static class Program
             if (released.Count > 0) logger.LogInformation("Released stuck keys ({Why}): {Keys}", why, string.Join(", ", released));
         }
 
-        void Toggle() => _ = Task.Run(async () =>
+        async Task<string> SwitchAsync()
         {
             try
             {
                 // Switch only once the hotkey's keys are up, so this PC sees their key-ups before the keyboard moves away.
                 var waited = await KeyboardState.WaitForReleaseAsync(hotkey?.Key ?? Keys.None, TimeSpan.FromSeconds(3));
                 ReleaseStuckKeys("before switching"); // anything still down after 3 s
-                logger.LogInformation("Hotkey: asking the Pi to switch the KVM (keys released after {Ms:0} ms)", waited.TotalMilliseconds);
+                logger.LogInformation("Switch: asking the Pi to switch the KVM (keys released after {Ms:0} ms)", waited.TotalMilliseconds);
                 var r = await pi.ToggleAsync(CancellationToken.None);
                 logger.LogInformation("Toggle: {Outcome} {Machine}{Message}", r?.Outcome, r?.MachineId, r?.Message is { } m ? $" ({m})" : "");
-                if (r is { Outcome: not (SwitchOutcome.Confirmed or SwitchOutcome.AlreadySelected) } && tray is not null)
-                    window.BeginInvoke(() => tray.ShowBalloon(r.Message ?? r.Outcome.ToString(), warning: true));
+                return r switch
+                {
+                    null => "The panel didn't answer.",
+                    { Outcome: SwitchOutcome.Confirmed or SwitchOutcome.AlreadySelected } => $"Switched ({r.Outcome}).",
+                    _ => r.Message ?? $"The KVM didn't switch ({r.Outcome}).",
+                };
             }
             catch (Exception ex)
             {
                 logger.LogWarning("Toggle failed: {Error}", ex.Message);
-                if (tray is not null) window.BeginInvoke(() => tray.ShowBalloon("Couldn't reach the Pi to switch the KVM.", warning: true));
+                return "Couldn't reach the Pi to switch the KVM.";
             }
-        });
+        }
+        void Toggle() => _ = Task.Run(SwitchAsync);
 
-        if (options.ShowTrayIcon)
-            tray = new TrayIcon(Toggle, () => _ = Task.Run(() => core.ReportNowAsync(ReportReason.Heartbeat, CancellationToken.None)),
-                () => ReleaseStuckKeys("tray menu"), OpenEditor, Path.GetDirectoryName(path)!, FileLoggerProvider.DefaultDirectory);
+        ui.Status = () => AgentStatus.From(options.MachineId, options.DisplayName, pi.LastState,
+            pi.IsConnected || (core.LastSent is not null && !core.Unsent), pi.IsConnected, pi.LastContact,
+            audio?.Current, panelService.Active, slack.Summary, claude.Current(), options.ToggleHotkey, DateTimeOffset.Now);
+        ui.Switch = SwitchAsync;
+        ui.SendTest = async () =>
+        {
+            var started = DateTimeOffset.Now;
+            try
+            {
+                await core.ReportNowAsync(ReportReason.Heartbeat, CancellationToken.None);
+                return core.Unsent ? "The test report didn't get through; the agent keeps retrying." : $"Test report reached the Pi in {(DateTimeOffset.Now - started).TotalMilliseconds:0} ms.";
+            }
+            catch (Exception ex) { return $"Test report failed: {ex.Message}"; }
+        };
+        ui.ReleaseKeys = () =>
+        {
+            var released = KeyboardState.ReleaseStuckModifiers();
+            return released.Count == 0 ? "No keys were stuck." : $"Released {string.Join(", ", released)}.";
+        };
+        ui.SetVolume = v => audio?.SetVolumeAsync(v) ?? Task.CompletedTask;
+        ui.OpenEditor = OpenEditor;
+        ui.ConfigFolder = Path.GetDirectoryName(path)!;
+        panelService.ActiveChanged += (_, _) => RefreshTray();
 
         // The keyboard just came back from the other PC: keys held while it left never got their key-up here.
         core.InputArrived += (_, _) => _ = Task.Run(async () =>
@@ -248,8 +275,10 @@ public static class Program
             catch (Exception ex) { logger.LogError(ex, "Startup detection failed"); }
         });
 
-        Application.Run(new ApplicationContext());
-        tray?.Dispose();
+        // Avalonia owns this thread's message loop from here; it also services the hidden window, the hook and the old editor.
+        ui.OpenOnStart = open || snapshot is not null;
+        ui.SnapshotPath = snapshot;
+        AgentApp.Run(ui, []);
         core.DisposeAsync().AsTask().GetAwaiter().GetResult();
         pi.DisposeAsync().AsTask().GetAwaiter().GetResult();
         coreAudio?.Dispose();

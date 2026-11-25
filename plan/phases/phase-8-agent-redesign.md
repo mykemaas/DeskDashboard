@@ -1,0 +1,95 @@
+# Phase 8: Agent redesign
+
+**Status:** 🚧 In progress (started 2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 8](../07-roadmap.md) · **Design:** [agent-design/](../agent-design/README.md)
+
+## Goal
+
+The Windows agent's UI rebuilt on Avalonia 12 to the approved design: a status flyout and shorter menu in the tray, one main window (Overview, Launchers, Panels, Integrations, Settings, About & logs), a setup wizard, Windows notifications, and self-update from the Pi. The agent's non-UI code (`AgentCore`, collectors, stores, actions) stays as it is, behind view models.
+
+**Exit criteria (from the roadmap):** on both PCs, the agent installs with the wizard, every setting that was hand-edited is editable in the window, and an update published on the Pi is offered and installed with one click.
+
+## Prerequisites
+
+- The design and its decisions ([agent-design/README.md](../agent-design/README.md) § Decisions): Avalonia 12; hotkey default `Ctrl+Alt+Win+K`, editable; self-update offered and done on a click; tray double-click opens the window.
+- Phase 7's CI: the Windows job builds and tests the agent on every agent change.
+
+## Decisions before starting (2026-11-25)
+
+| Decision | Value | Reason |
+|---|---|---|
+| Order | **Shell first, pages one by one.** The new tray, flyout and window come first; pages not yet ported open the existing WinForms editor from the new window until they're replaced; WinForms is removed last | The agent keeps working on both PCs after every step |
+| The hidden message window | Plain Win32 (`CreateWindowEx(HWND_MESSAGE)` + a `WndProc`), not WinForms | Avalonia's message loop on the UI thread dispatches to any window there; USB, power, display-state and hotkey messages keep arriving without WinForms |
+| Tray | Avalonia `TrayIcon` + `NativeMenu`; double-click detected from two clicks within the system double-click time; the flyout is a borderless, topmost window placed above the tray's corner of the work area, closed on deactivation | `TrayIcon` only reports single clicks |
+| Notifications | Windows toasts through the Community Toolkit's compat layer (unpackaged apps; it registers the app's identity itself) | One action per toast, per the design |
+| Shared look | Agent theme from the agent design's tokens (Fluent light/dark, accent = this PC's colour); panel previews reuse the panel's views from `DeskDashboard.Widgets` where practical | Design principle 3 |
+| Self-update source | The Pi only: the hub reports the agent package version; a new agent-token endpoint serves this PC's package | Design § Self-update |
+
+## Task order
+
+```mermaid
+flowchart TD
+    U1["8.1 Pi: package version + agent download endpoint"] --> U2["8.9 Self-update in the agent"]
+    S["8.2 Avalonia shell: message window, tray, flyout, window, Overview"] --> ST["8.3 Settings + hotkey + Find devices"]
+    S --> L["8.4 Launchers"]
+    S --> P["8.5 Panels"]
+    S --> I["8.6 Integrations"]
+    S --> A["8.7 About & logs"]
+    S --> W["8.8 Setup wizard + uninstall"]
+    S --> N["8.9 Notifications + self-update"]
+    U1 --> N
+    ST & L & P & I & A & W & N --> R["8.10 Remove WinForms"]
+    R --> X["8.11 On both PCs: exit test"]
+```
+
+## Tasks
+
+### 8.1 Pi: agent package version and download for agents
+- [ ] The Pi's agent package version (from `agent/version.txt`, written by `deploy.ps1`) sent to agents with the KVM state on connect (`AgentPackageVersion`).
+- [ ] `GET /api/v1/agent/package`: this PC's package zip, authorised by the agent's own token (the machine id comes from the token), with a SHA-256 header.
+- [ ] Tests: version on connect; download with a token gets that PC's config; without one, 401.
+
+### 8.2 Avalonia shell
+- [ ] Agent on Avalonia 12 (Desktop, Fluent): `App`, theme from the agent design tokens (light/dark, accent = this PC's machine accent from the Pi, default by port).
+- [ ] Win32 message-only window replacing `AgentWindow`'s WinForms form (USB arrival/removal, power, display state, hotkey).
+- [ ] Tray: icon states (selected, other, switching, unknown, offline), menu (Switch to …, Open, Release stuck keys, Send test report, Open log, Exit), **left-click flyout**, **double-click opens the window**.
+- [ ] Main window: navigation pane, Overview (both PCs, Pi link, active panel, volume, Slack, Claude Code, quick actions with inline results). Pages not built yet open the existing editor.
+- [ ] Tests: tray state mapping, double-click detection, Overview view model from fake state.
+
+### 8.3 Settings
+- [ ] Connection (address, token masked, Replace…, Import package), This PC (name), hotkey (recorder, Reset to default, registration status), KVM devices (list with present-now, **Find devices** wizard), startup and tray, advanced timing, Uninstall…; writes appsettings.json safely (backup, validation, live apply where possible).
+
+### 8.4 Launchers · 8.5 Panels · 8.6 Integrations · 8.7 About & logs
+- [ ] As designed ([mockups](../agent-design/mockups/index.html) 03–06), each replacing its WinForms page; the shared dialogs (key recorder with sequences and Win combos, icon picker, app picker) built once.
+
+### 8.8 Setup wizard and uninstall
+- [ ] Replaces the install message boxes; live steps; failure guidance; Uninstall dialog.
+
+### 8.9 Notifications and self-update
+- [ ] Toasts: switch failed, Pi unreachable > 1 min, hotkey taken, settings need a look, update ready (never repeated within 10 min).
+- [ ] Update: offer when the Pi's version is newer; Update now → download, verify hash, run the new exe's installer, exit; "Updated to x" once after.
+
+### 8.10 Remove WinForms
+- [ ] `UseWindowsForms` off; the old editor and `TrayIcon` deleted; exe size recorded.
+
+### 8.11 On both PCs: exit test
+- [ ] Install with the wizard on Home and Work; edit every former hand-edited setting in the window; publish an update on the Pi and install it with one click on each.
+
+## Results
+
+| Item | Value |
+|---|---|
+| Agent exe size before / after | |
+| Agent start time before / after | |
+
+## Notes and surprises
+
+## Docs to update when done
+
+| Doc | What changes |
+|---|---|
+| [05-kvm-agent.md](../05-kvm-agent.md) | UI as built; self-update |
+| [agent-design/README.md](../agent-design/README.md) | Status: built; differences from the mockups |
+| [docs/agent-install.md](../../docs/agent-install.md) | The wizard, Settings, updates |
+| [10-web-admin.md](../10-web-admin.md) | Package version and the agent download endpoint |
+| [08-risks-and-open-questions.md](../08-risks-and-open-questions.md) | Decisions |
+| [07-roadmap.md](../07-roadmap.md) | Tick Phase 8 |

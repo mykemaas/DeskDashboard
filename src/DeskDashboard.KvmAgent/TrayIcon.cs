@@ -22,13 +22,13 @@ public static class TrayStatus
 }
 
 /// <summary>The optional tray icon: a coloured monitor glyph and a menu. Call <see cref="Update"/> on the UI thread.</summary>
-internal sealed class TrayIcon : IDisposable
+internal sealed class LegacyTrayIcon : IDisposable
 {
     private readonly NotifyIcon _icon;
     private readonly Dictionary<TrayState, Icon> _icons = [];
     private TrayState? _shown;
 
-    public TrayIcon(Action switchKvm, Action sendTest, Action releaseKeys, Action openEditor, string configFolder, string logFolder)
+    public LegacyTrayIcon(Action switchKvm, Action sendTest, Action releaseKeys, Action openEditor, string configFolder, string logFolder)
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Switch KVM", null, (_, _) => switchKvm());
@@ -60,7 +60,7 @@ internal sealed class TrayIcon : IDisposable
         _icon.ShowBalloonTip(3000, "DeskDashboard KVM", text, warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
 
     /// <summary>A monitor outline in the state's colour; filled when this PC is selected.</summary>
-    private static Icon Draw(TrayState state)
+    internal static Icon Draw(TrayState state)
     {
         var color = state switch
         {

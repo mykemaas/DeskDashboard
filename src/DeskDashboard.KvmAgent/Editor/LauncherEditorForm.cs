@@ -153,6 +153,14 @@ internal sealed class LauncherEditorForm : Form
         return outer;
     }
 
+    /// <summary>Selects a page: "launchers", "panels" or "integrations" (the new window opens these until they're ported).</summary>
+    public void SelectPage(string page) => _nav.SelectedItem = page switch
+    {
+        "panels" when _panels is not null => "Panels",
+        "integrations" when _integrations is not null => "Integrations",
+        _ => "Launchers",
+    };
+
     /// <summary>Opens on the Panels page ("KvmAgent editor panels").</summary>
     public void ShowPanelsPage()
     {

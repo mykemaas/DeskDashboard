@@ -1,0 +1,538 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+using Application = Avalonia.Application;
+using Button = Avalonia.Controls.Button;
+using Control = Avalonia.Controls.Control;
+using ListBox = Avalonia.Controls.ListBox;
+using UserControl = Avalonia.Controls.UserControl;
+using Screen = Avalonia.Platform.Screen;
+using Orientation = Avalonia.Layout.Orientation;
+using HorizontalAlignment = Avalonia.Layout.HorizontalAlignment;
+using Brushes = Avalonia.Media.Brushes;
+using Color = Avalonia.Media.Color;
+using ToolTip = Avalonia.Controls.ToolTip;
+
+namespace DeskDashboard.KvmAgent.Ui;
+
+/// <summary>What the UI needs from the running agent (Program wires it). Callable from the UI thread.</summary>
+public interface IAgentUiHost
+{
+    AgentStatus Status();
+
+    /// <summary>Raised (any thread) when anything the UI shows may have changed.</summary>
+    event EventHandler? Changed;
+
+    /// <summary>This PC's panel colour ("#4FC3F7"), the window's accent.</summary>
+    string Accent { get; }
+
+    Task<string> SwitchAsync();
+    Task<string> SendTestReportAsync();
+    string ReleaseStuckKeys();
+    Task SetVolumeAsync(int volume);
+    void OpenLog();
+    void OpenConfigFolder();
+
+    /// <summary>The existing editor (WinForms) on a page: "launchers", "panels", "integrations". Until those pages are ported.</summary>
+    void OpenEditor(string page);
+
+    /// <summary>Open the window as soon as the app starts (<c>run --open</c>).</summary>
+    bool OpenOnStart { get; }
+
+    /// <summary>Development: render the opened window to this PNG after 3 s (<c>run --snapshot</c>).</summary>
+    string? SnapshotPath { get; }
+
+    /// <summary>The tray icon for a look (a .ico stream; drawn by the old tray code until 8.10).</summary>
+    Stream TrayIcon(TrayLook look);
+
+    void Exit();
+}
+
+/// <summary>
+/// The agent's Avalonia application (Phase 8.2): Fluent theme following Windows' light/dark setting, accent = this PC's
+/// panel colour, no main window until asked (the agent lives in the tray).
+/// </summary>
+public sealed class AgentApp(IAgentUiHost host) : Application
+{
+    private AgentTray? _tray;
+
+    public override void Initialize()
+    {
+        RequestedThemeVariant = ThemeVariant.Default;
+        Styles.Add(new FluentTheme());
+        // The agent design's tokens (plan/agent-design § Visual system). Accent: this PC's panel colour; darker in the
+        // light theme for contrast (the panel's own values are for a dark background).
+        var work = host.Accent.Equals("#FFB74D", StringComparison.OrdinalIgnoreCase);
+        var accentDark = Color.Parse(work ? "#FFB74D" : "#4FC3F7");
+        var accentLight = Color.Parse(work ? "#A35F00" : "#0F7FB8");
+        Resources["SystemAccentColor"] = accentDark;
+        Resources.ThemeDictionaries[ThemeVariant.Light] = Tokens("#F3F3F3", "#F9F9F9", "#FFFFFF", "#F6F6F6", "#E5E5E5", accentLight, "#FFFFFF");
+        Resources.ThemeDictionaries[ThemeVariant.Dark] = Tokens("#202020", "#272727", "#2B2B2B", "#323232", "#3A3A3A", accentDark, "#000000");
+    }
+
+    private static ResourceDictionary Tokens(string mica, string layer, string card, string card2, string stroke, Color accent, string onAccent) => new()
+    {
+        ["AgentMicaBrush"] = new SolidColorBrush(Color.Parse(mica)),
+        ["AgentLayerBrush"] = new SolidColorBrush(Color.Parse(layer)),
+        ["AgentCardBrush"] = new SolidColorBrush(Color.Parse(card)),
+        ["AgentCard2Brush"] = new SolidColorBrush(Color.Parse(card2)),
+        ["AgentStrokeBrush"] = new SolidColorBrush(Color.Parse(stroke)),
+        ["AgentAccentBrush"] = new SolidColorBrush(accent),
+        ["AgentOnAccentBrush"] = new SolidColorBrush(Color.Parse(onAccent)),
+    };
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        _tray = new AgentTray(this, host);
+        if (host.OpenOnStart) _tray.OpenWindow();
+        if (host.SnapshotPath is { } png)
+            DispatcherTimer.RunOnce(() => _tray.Snapshot(png), TimeSpan.FromSeconds(3));
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Starts Avalonia on this (STA, main) thread and runs until <see cref="Shutdown"/>.</summary>
+    public static int Run(IAgentUiHost host, string[] args) =>
+        AppBuilder.Configure(() => new AgentApp(host)).UsePlatformDetect().LogToTrace()
+            .StartWithClassicDesktopLifetime(args, ShutdownMode.OnExplicitShutdown);
+
+    public static void Shutdown() => Dispatcher.UIThread.Post(() =>
+        (Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown());
+}
+
+/// <summary>Tray icon, menu, left-click flyout, double-click window (agent design 01).</summary>
+internal sealed class AgentTray
+{
+    private readonly IAgentUiHost _host;
+    private readonly TrayIcon _icon;
+    private readonly NativeMenuItem _switch = new("Switch KVM");
+    private readonly ClickSorter _clicks;
+    private readonly Dictionary<TrayLook, WindowIcon> _icons = [];
+    private MainWindow? _window;
+    private TrayFlyout? _flyout;
+    private DateTimeOffset _flyoutClosedAt;
+
+    public AgentTray(Application app, IAgentUiHost host)
+    {
+        _host = host;
+        _switch.Click += async (_, _) => await host.SwitchAsync();
+        var menu = new NativeMenu
+        {
+            _switch,
+            Item("Open DeskDashboard Agent", () => OpenWindow()),
+            new NativeMenuItemSeparator(),
+            Item("Release stuck keys", () => host.ReleaseStuckKeys()),
+            Item("Send test report", () => _ = host.SendTestReportAsync()),
+            Item("Open log", host.OpenLog),
+            new NativeMenuItemSeparator(),
+            Item("Exit", host.Exit),
+        };
+        _icon = new TrayIcon { Menu = menu, IsVisible = true, ToolTipText = "DeskDashboard" };
+        _clicks = new ClickSorter(TimeSpan.FromMilliseconds(Native.DoubleClickMs()));
+        _clicks.Single += (_, _) => Dispatcher.UIThread.Post(ToggleFlyout);
+        _clicks.Double += (_, _) => Dispatcher.UIThread.Post(() => { _flyout?.Hide(); OpenWindow(); });
+        _icon.Clicked += (_, _) => _clicks.Click();
+        TrayIcon.SetIcons(app, [_icon]);
+        host.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
+        Refresh();
+    }
+
+    private static NativeMenuItem Item(string header, Action click)
+    {
+        var item = new NativeMenuItem(header);
+        item.Click += (_, _) => click();
+        return item;
+    }
+
+    private void Refresh()
+    {
+        var s = _host.Status();
+        if (!_icons.TryGetValue(s.Tray, out var icon)) _icons[s.Tray] = icon = new WindowIcon(_host.TrayIcon(s.Tray));
+        _icon.Icon = icon;
+        _icon.ToolTipText = s.Tooltip;
+        _switch.Header = s.OtherPc is { } o ? $"Switch to {o.Name}    ({s.Hotkey})" : "Switch KVM";
+        _switch.IsEnabled = s.CanSwitch;
+        _flyout?.Update(s);
+        _window?.Update(s);
+    }
+
+    private void ToggleFlyout()
+    {
+        if (_flyout is { IsVisible: true }) { _flyout.Hide(); return; }
+        if (DateTimeOffset.UtcNow - _flyoutClosedAt < TimeSpan.FromMilliseconds(300)) return; // the click that closed it
+        if (_flyout is null)
+        {
+            _flyout = new TrayFlyout(_host, OpenWindow);
+            _flyout.Hidden += (_, _) => _flyoutClosedAt = DateTimeOffset.UtcNow;
+        }
+        _flyout.Update(_host.Status());
+        _flyout.ShowNearTray();
+    }
+
+    /// <summary>Development: the main window's content as a PNG (only the agent's own window, never the screen).</summary>
+    public void Snapshot(string path)
+    {
+        if (_window is not { } w) return;
+        var size = new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height);
+        using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96, 96));
+        bitmap.Render(w);
+        bitmap.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+    }
+
+    public void OpenWindow(string page = "overview")
+    {
+        if (_window is null)
+        {
+            _window = new MainWindow(_host);
+            _window.Closed += (_, _) => _window = null;
+            _window.Show();
+        }
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Update(_host.Status());
+        _window.Navigate(page);
+        _window.Activate();
+    }
+}
+
+/// <summary>The left-click status flyout (agent design 01 § B): both PCs, Switch, volume, at a glance.</summary>
+internal sealed class TrayFlyout : Window
+{
+    private readonly IAgentUiHost _host;
+    private readonly TextBlock _sub = Ui.Caption("");
+    private readonly Border _thisCard = new();
+    private readonly Border _otherCard = new();
+    private readonly Button _switch;
+    private readonly TextBlock _switchResult = Ui.Caption("");
+    private readonly Slider _volume = new() { Minimum = 0, Maximum = 100, Width = 230 };
+    private readonly TextBlock _volumeText = new() { Width = 30, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _glance = new() { Spacing = 2 };
+    private bool _updating;
+
+    public event EventHandler? Hidden;
+
+    public TrayFlyout(IAgentUiHost host, Action<string> openWindow)
+    {
+        _host = host;
+        WindowDecorations = WindowDecorations.BorderOnly;
+        CanResize = false;
+        ShowInTaskbar = false;
+        Topmost = true;
+        Width = 380;
+        this.Bind(BackgroundProperty, this.GetResourceObservable("AgentCardBrush"));
+        SizeToContent = SizeToContent.Height;
+        Title = "DeskDashboard";
+        _switch = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Height = 36, Classes = { "accent" } };
+        _switch.Click += async (_, _) => _switchResult.Text = await host.SwitchAsync();
+        _volume.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != RangeBase.ValueProperty || _updating) return;
+            _volumeText.Text = ((int)_volume.Value).ToString();
+            _ = host.SetVolumeAsync((int)_volume.Value);
+        };
+        var open = Ui.IconButton("Open the agent", "↗", () => { Hide(); openWindow("overview"); });
+        var settings = Ui.IconButton("Settings", "⚙", () => { Hide(); openWindow("settings"); });
+        Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 12,
+            Children =
+            {
+                new DockPanel { Children = { Dock(new StackPanel { Orientation = Orientation.Horizontal, Children = { open, settings } }, Avalonia.Controls.Dock.Right),
+                    new StackPanel { Children = { new TextBlock { Text = "DeskDashboard", FontWeight = FontWeight.SemiBold }, _sub } } } },
+                new UniformGrid { Columns = 2, ColumnSpacing = 8, Children = { _thisCard, _otherCard } },
+                new StackPanel { Spacing = 6, Children = { _switch, _switchResult } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = "🔊", VerticalAlignment = VerticalAlignment.Center }, _volume, _volumeText } },
+                new Separator(),
+                _glance,
+            },
+        };
+        Deactivated += (_, _) => Hide();
+        KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) Hide(); };
+    }
+
+    private static Control Dock(Control c, Avalonia.Controls.Dock d) { DockPanel.SetDock(c, d); return c; }
+
+    public new void Hide()
+    {
+        if (!IsVisible) return;
+        base.Hide();
+        Hidden?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Update(AgentStatus s)
+    {
+        _sub.Text = s.Connection;
+        _thisCard.Child = null; _otherCard.Child = null;
+        Ui.FillPcCard(_thisCard, s.ThisPc, filled: s.ThisPc.HasKeyboard);
+        if (s.OtherPc is { } o) Ui.FillPcCard(_otherCard, o, filled: o.HasKeyboard);
+        _switch.Content = s.OtherPc is { } t ? $"Switch to {t.Name}" : "Switch KVM";
+        _switch.IsEnabled = s.CanSwitch;
+        _switchResult.Text = $"or press {s.Hotkey}";
+        _updating = true;
+        _volume.IsEnabled = s.Audio is not null;
+        _volume.Value = s.Audio?.Volume ?? 0;
+        _volumeText.Text = s.Audio is { } a ? (a.Muted ? "Muted" : a.Volume.ToString()) : "—";
+        _updating = false;
+        _glance.Children.Clear();
+        foreach (var (label, value) in new[] { ("On the panel", s.PanelLine), ("Slack", s.SlackLine), ("Claude Code", s.ClaudeLine) })
+            _glance.Children.Add(new DockPanel { Margin = new Thickness(0, 4), Children = { Dock(Ui.Caption(value), Avalonia.Controls.Dock.Right), new TextBlock { Text = label } } });
+    }
+
+    /// <summary>Above the tray: the bottom-right corner of the work area of the screen the cursor is on.</summary>
+    public void ShowNearTray()
+    {
+        Show();
+        var screen = Screens.ScreenFromPoint(Native.CursorPosition()) ?? Screens.Primary;
+        if (screen is not null)
+        {
+            var area = screen.WorkingArea;
+            var scale = screen.Scaling;
+            var size = new PixelSize((int)(Bounds.Width * scale), (int)(Bounds.Height * scale));
+            Position = new PixelPoint(area.Right - size.Width - (int)(12 * scale), area.Bottom - size.Height - (int)(12 * scale));
+        }
+        Activate();
+    }
+}
+
+/// <summary>The main window (agent design 02): navigation, and the pages as they're built.</summary>
+internal sealed class MainWindow : Window
+{
+    private readonly IAgentUiHost _host;
+    private readonly ListBox _nav = new() { Width = 220, Margin = new Thickness(8) };
+    private readonly ContentControl _page = new() { Margin = new Thickness(28, 20, 28, 20) };
+    private readonly OverviewPage _overview;
+    private static readonly (string Id, string Label)[] Pages =
+    [
+        ("overview", "Overview"), ("launchers", "Launchers"), ("panels", "Panels"),
+        ("integrations", "Integrations"), ("settings", "Settings"), ("about", "About & logs"),
+    ];
+
+    public MainWindow(IAgentUiHost host)
+    {
+        _host = host;
+        _overview = new OverviewPage(host);
+        Title = "DeskDashboard Agent";
+        Width = 1080; Height = 720; MinWidth = 800; MinHeight = 560;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        this.Bind(BackgroundProperty, this.GetResourceObservable("AgentMicaBrush"));
+        foreach (var (id, label) in Pages) _nav.Items.Add(new ListBoxItem { Content = label, Tag = id, Padding = new Thickness(12, 8) });
+        _nav.SelectionChanged += (_, _) => Show((_nav.SelectedItem as ListBoxItem)?.Tag as string ?? "overview");
+        var content = new Border
+        {
+            CornerRadius = new CornerRadius(8, 0, 0, 0),
+            BorderThickness = new Thickness(1, 1, 0, 0),
+            Child = new ScrollViewer { Content = _page },
+        };
+        content.Bind(Border.BackgroundProperty, content.GetResourceObservable("AgentLayerBrush"));
+        content.Bind(Border.BorderBrushProperty, content.GetResourceObservable("AgentStrokeBrush"));
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+        grid.Children.Add(_nav);
+        Grid.SetColumn(content, 1);
+        grid.Children.Add(content);
+        Content = grid;
+        Navigate("overview");
+    }
+
+    public void Navigate(string page) =>
+        _nav.SelectedItem = _nav.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string?)i.Tag == page) ?? _nav.Items[0];
+
+    public void Update(AgentStatus s) => _overview.Update(s);
+
+    private void Show(string page)
+    {
+        _page.Content = page switch
+        {
+            "overview" => _overview,
+            "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label,
+                "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
+            "settings" => Ui.MovingPage("Settings", "Settings are being built (Phase 8.3). Until then, the agent's settings are in appsettings.json.",
+                "Open config folder", _host.OpenConfigFolder),
+            _ => Ui.MovingPage("About & logs", $"DeskDashboard Agent {AgentCore.Version}. The log viewer arrives in Phase 8.7.", "Open log", _host.OpenLog),
+        };
+        if (page == "overview") _overview.Update(_host.Status());
+    }
+}
+
+/// <summary>Overview (agent design 02): is it working?</summary>
+internal sealed class OverviewPage : UserControl
+{
+    private readonly IAgentUiHost _host;
+    private readonly TextBlock _headline = Ui.Caption("");
+    private readonly Border _thisCard = new(), _otherCard = new();
+    private readonly Button _switch = new() { Classes = { "accent" } };
+    private readonly TextBlock _hotkey = Ui.Caption("");
+    private readonly StackPanel _rows = new() { Spacing = 4 };
+    private readonly TextBlock _result = Ui.Caption("");
+
+    public OverviewPage(IAgentUiHost host)
+    {
+        _host = host;
+        _switch.Click += async (_, _) => _result.Text = await host.SwitchAsync();
+        Content = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = "Overview", FontSize = 28, FontWeight = FontWeight.SemiBold },
+                _headline,
+                Ui.Section("KVM"),
+                new UniformGrid { Columns = 2, ColumnSpacing = 12, Children = { _thisCard, _otherCard } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _switch, _hotkey } },
+                Ui.Section("This PC"),
+                _rows,
+                Ui.Section("Quick actions"),
+                new WrapPanel
+                {
+                    Children =
+                    {
+                        Ui.Button("Send test report", async () => _result.Text = await host.SendTestReportAsync()),
+                        Ui.Button("Release stuck keys", () => _result.Text = host.ReleaseStuckKeys()),
+                        Ui.Button("Open log", host.OpenLog),
+                    },
+                },
+                _result,
+            },
+        };
+    }
+
+    public void Update(AgentStatus s)
+    {
+        _headline.Text = s.Headline;
+        Ui.FillPcCard(_thisCard, s.ThisPc, filled: s.ThisPc.HasKeyboard);
+        if (s.OtherPc is { } o) Ui.FillPcCard(_otherCard, o, filled: o.HasKeyboard);
+        _switch.Content = s.OtherPc is { } t ? $"Switch to {t.Name}" : "Switch KVM";
+        _switch.IsEnabled = s.CanSwitch;
+        _hotkey.Text = $"Hotkey {s.Hotkey}";
+        _rows.Children.Clear();
+        _rows.Children.Add(Ui.Row("Panel", s.Connection, s.Reachable ? ("Connected", StatusTone.Ok) : ("Unreachable", StatusTone.Bad)));
+        _rows.Children.Add(Ui.Row("On the panel now", s.PanelLine, null));
+        _rows.Children.Add(Ui.Row("Volume", s.Audio is { } a ? $"{a.DeviceName ?? "Default device"} · {(a.Muted ? "muted" : $"{a.Volume}")}" : "No volume control", null));
+        _rows.Children.Add(Ui.Row("Slack", s.SlackLine, null));
+        _rows.Children.Add(Ui.Row("Claude Code", s.ClaudeLine, null));
+    }
+}
+
+/// <summary>Small builders for the code-built views.</summary>
+internal static class Ui
+{
+    public static TextBlock Caption(string text) => new() { Text = text, Opacity = 0.75, FontSize = 12, TextWrapping = TextWrapping.Wrap };
+
+    public static TextBlock Section(string text) => new() { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 16, 0, 4) };
+
+    public static Button Button(string text, Action click)
+    {
+        var b = new Button { Content = text, Margin = new Thickness(0, 0, 8, 8) };
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    public static Button Button(string text, Func<Task> click)
+    {
+        var b = new Button { Content = text, Margin = new Thickness(0, 0, 8, 8) };
+        b.Click += async (_, _) => await click();
+        return b;
+    }
+
+    public static Button IconButton(string tip, string glyph, Action click)
+    {
+        var b = new Button { Content = glyph, Width = 32, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        ToolTip.SetTip(b, tip);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    private static Border Card(Control child)
+    {
+        var b = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1), Child = child };
+        b.Bind(Border.BackgroundProperty, b.GetResourceObservable("AgentCardBrush"));
+        b.Bind(Border.BorderBrushProperty, b.GetResourceObservable("AgentStrokeBrush"));
+        return b;
+    }
+
+    public static Control Row(string title, string detail, (string Text, StatusTone Tone)? pill)
+    {
+        var dock = new DockPanel { MinHeight = 44 };
+        if (pill is { } p)
+        {
+            var tag = Pill(p.Text, p.Tone);
+            DockPanel.SetDock(tag, Avalonia.Controls.Dock.Right);
+            dock.Children.Add(tag);
+        }
+        dock.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { new TextBlock { Text = title }, Caption(detail) } });
+        return Card(dock);
+    }
+
+    public static Border Pill(string text, StatusTone tone)
+    {
+        var color = tone switch
+        {
+            StatusTone.Ok => Color.Parse("#6CCB5F"), StatusTone.Warn => Color.Parse("#FCE100"), StatusTone.Bad => Color.Parse("#FF99A4"),
+            StatusTone.Info => Color.Parse("#99EBFF"), _ => Color.Parse("#8B8B8B"),
+        };
+        return new Border
+        {
+            CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(color, 0.18),
+            Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(color) },
+        };
+    }
+
+    /// <summary>A PC card: filled with the accent when it has the keyboard, outlined otherwise (as the panel's KVM buttons).</summary>
+    public static void FillPcCard(Border card, PcStatus pc, bool filled)
+    {
+        card.CornerRadius = new CornerRadius(8);
+        card.Padding = new Thickness(12);
+        card.BorderThickness = new Thickness(1);
+        var name = new TextBlock { Text = pc.Name, FontSize = 18, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 0) };
+        var top = new DockPanel();
+        var tag = pc.IsThisPc ? (Control)new TextBlock { Text = "This PC", FontSize = 12, FontWeight = FontWeight.SemiBold } : Pill(pc.State, pc.Tone);
+        DockPanel.SetDock(tag, Avalonia.Controls.Dock.Right);
+        top.Children.Add(tag);
+        top.Children.Add(new TextBlock { Text = "🖥", FontSize = 18 });
+        card.Child = new StackPanel { Children = { top, name, Caption(pc.HasKeyboard ? "Has the keyboard" : pc.Detail) } };
+        if (filled)
+        {
+            card.Bind(Border.BackgroundProperty, card.GetResourceObservable("AgentAccentBrush"));
+            card.Bind(TextElement.ForegroundProperty, card.GetResourceObservable("AgentOnAccentBrush"));
+            card.BorderBrush = Brushes.Transparent;
+        }
+        else
+        {
+            card.Bind(Border.BackgroundProperty, card.GetResourceObservable("AgentCard2Brush"));
+            card.Bind(Border.BorderBrushProperty, card.GetResourceObservable("AgentStrokeBrush"));
+            card.ClearValue(TextElement.ForegroundProperty);
+        }
+    }
+
+    /// <summary>A page that isn't ported yet: says so and opens the old place.</summary>
+    public static Control MovingPage(string title, string text, string action, Action click) => new StackPanel
+    {
+        Spacing = 12,
+        Children =
+        {
+            new TextBlock { Text = title, FontSize = 28, FontWeight = FontWeight.SemiBold },
+            Card(new StackPanel { Spacing = 12, Children = { new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, Button(action, click) } }),
+        },
+    };
+}
+
+internal static class Native
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetDoubleClickTime();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+    private struct POINT { public int X, Y; }
+
+    public static uint DoubleClickMs() => Math.Clamp(GetDoubleClickTime(), 200u, 900u);
+
+    public static PixelPoint CursorPosition() => GetCursorPos(out var p) ? new PixelPoint(p.X, p.Y) : default;
+}

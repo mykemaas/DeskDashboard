@@ -1,0 +1,60 @@
+using System.Diagnostics;
+
+namespace DeskDashboard.KvmAgent.Ui;
+
+/// <summary>The running agent as the UI sees it: Program sets the delegates; the UI calls them on its thread.</summary>
+internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
+{
+    public Func<AgentStatus> Status { get; set; } = () => AgentStatus.From(options.MachineId, options.DisplayName, null, false, false, null,
+        null, null, null, null, options.ToggleHotkey, DateTimeOffset.Now);
+    public Func<Task<string>> Switch { get; set; } = () => Task.FromResult("Not ready yet.");
+    public Func<Task<string>> SendTest { get; set; } = () => Task.FromResult("Not ready yet.");
+    public Func<string> ReleaseKeys { get; set; } = () => "";
+    public Func<int, Task> SetVolume { get; set; } = _ => Task.CompletedTask;
+    public Action<string> OpenEditor { get; set; } = _ => { };
+    public string ConfigFolder { get; set; } = "";
+
+    /// <summary><c>run --open</c>: open the window at start. <c>run --snapshot file.png</c>: also render it to a PNG after 3 s (development).</summary>
+    public bool OpenOnStart { get; set; }
+    public string? SnapshotPath { get; set; }
+
+    public event EventHandler? Changed;
+
+    public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>This PC's colour on the panel: port 1 (Home) blue, port 2 (Work) amber, as the panel's KVM buttons.</summary>
+    public string Accent => Status().ThisPc.Id.Equals("work", StringComparison.OrdinalIgnoreCase) ? "#FFB74D" : "#4FC3F7";
+
+    AgentStatus IAgentUiHost.Status() => Status();
+    Task<string> IAgentUiHost.SwitchAsync() => Switch();
+    Task<string> IAgentUiHost.SendTestReportAsync() => SendTest();
+    string IAgentUiHost.ReleaseStuckKeys() => ReleaseKeys();
+    Task IAgentUiHost.SetVolumeAsync(int volume) => SetVolume(volume);
+    void IAgentUiHost.OpenEditor(string page) => OpenEditor(page);
+
+    public void OpenLog() => Open(FileLoggerProvider.DefaultDirectory);
+
+    public void OpenConfigFolder() => Open(ConfigFolder);
+
+    public Stream TrayIcon(TrayLook look)
+    {
+        using var icon = LegacyTrayIcon.Draw(look switch
+        {
+            TrayLook.Selected or TrayLook.Switching => TrayState.Selected,
+            TrayLook.Other => TrayState.NotSelected,
+            TrayLook.Unknown => TrayState.Unknown,
+            _ => TrayState.PiUnreachable,
+        });
+        var stream = new MemoryStream();
+        icon.Save(stream);
+        stream.Position = 0;
+        return stream;
+    }
+
+    public void Exit() => AgentApp.Shutdown();
+
+    private static void Open(string folder)
+    {
+        if (Directory.Exists(folder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+    }
+}
