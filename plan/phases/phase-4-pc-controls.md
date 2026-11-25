@@ -64,17 +64,21 @@ flowchart TD
 
 **On Home (2026-11-25):** reads "Speakers (Stage V2): 24%"; set 25 and back. Home's installed agent updated from the Pi's package: the Pi shows Home's audio, and a change on the PC reached the Pi's state in well under 0.3 s. Commands from the Pi are tested in 4.5; the headset switch in 4.9.
 
-### 4.3 Agent: action model, launchers, icons
+### 4.3 Agent: action model, launchers, icons ✅
 
 **Why:** launchers are the first user of the shared action model; Phase 5's context panels reuse it ([11 § Action types](../11-context-panels.md#action-types-shared-with-launchers)).
 
 **Steps:**
-- [ ] Action model: `Launch` (path or target + arguments + `IfRunning`), `Url`, `Keys` (chords, scan codes), `Text`, `Volume`, `Mute`, `Multi` (a sequence with delays). Executors for all of them; Phase 4's launchers use Launch and Url.
-- [ ] `launchers.json` in the config folder (`%LOCALAPPDATA%\DeskDashboard\KvmAgent\`), watched and reloaded; schema per [05 § Program launchers](../05-kvm-agent.md#program-launchers-separate-for-each-pc), plus `OnPanel` (panel or "More" only).
-- [ ] Launch through `ShellExecute`: exe, `.lnk`, URLs and URI schemes, `shell:AppsFolder\<AUMID>`, folders. `IfRunning`: `Launch` / `Activate` (bring the window forward; see R29) / `Ignore`.
-- [ ] **Unknown ids are refused** (`NotFound`); the Pi never sends paths.
-- [ ] Icons: `IShellItemImageFactory` at 96 px → PNG, hashed (SHA-256, first 16 hex); `"Icon": "path.png"` overrides.
-- [ ] Tests: id lookup and refusal, `IfRunning`, json reload, Multi sequencing (fake executors).
+- [x] Action model: `Launch` (path or target + arguments + `IfRunning`), `Url`, `Keys` (chords, scan codes), `Text`, `Volume`, `Mute`, `Multi` (a sequence with delays). Executors for all of them; Phase 4's launchers use Launch and Url.
+- [x] `launchers.json` in the config folder (`%LOCALAPPDATA%\DeskDashboard\KvmAgent\`), watched and reloaded; schema per [05 § Program launchers](../05-kvm-agent.md#program-launchers-separate-for-each-pc), plus `OnPanel` (panel or "More" only).
+- [x] Launch through `ShellExecute`: exe, `.lnk`, URLs and URI schemes, `shell:AppsFolder\<AUMID>`, folders. `IfRunning`: `Launch` / `Activate` (bring the window forward; see R29) / `Ignore`.
+- [x] **Unknown ids are refused** (`NotFound`); the Pi never sends paths.
+- [x] Icons: `IShellItemImageFactory` at 96 px → PNG, hashed (SHA-256, first 16 hex); `"Icon": "path.png"` overrides.
+- [x] Tests: id lookup and refusal, `IfRunning`, json reload, Multi sequencing (fake executors).
+
+**As built:** `Actions/` ([AgentAction.cs](../../src/DeskDashboard.KvmAgent/Actions/AgentAction.cs): the JSON shape is an object whose type key carries the value, plus options; `KeyChord` parsing; [ActionRunner.cs](../../src/DeskDashboard.KvmAgent/Actions/ActionRunner.cs): every action ends in a `CommandResult`, Multi stops at the first failure, Chat is Enter → text → Enter; [InputSender.cs](../../src/DeskDashboard.KvmAgent/Actions/InputSender.cs): `SendInput`, virtual keys or scan codes, Unicode text). `Launchers/` ([LauncherStore.cs](../../src/DeskDashboard.KvmAgent/Launchers/LauncherStore.cs): launchers.json next to the config, watched, a bad edit keeps the last good list; [ShellLauncher.cs](../../src/DeskDashboard.KvmAgent/Launchers/ShellLauncher.cs): unknown id → NotFound, missing file → Refused, `IfRunning` for exe and .lnk targets, Activate falls back to launching if Windows refuses focus (R29), `IShellOps` seam; [IconExtractor.cs](../../src/DeskDashboard.KvmAgent/Launchers/IconExtractor.cs): `IShellItemImageFactory` at 96 px with alpha; [LauncherPublisher.cs](../../src/DeskDashboard.KvmAgent/Launchers/LauncherPublisher.cs): icons before the list, all icons on reconnect, new ones on change). The icon id is a hash of the target, icon override and the files' size and date, not of the PNG: the shell's rendering isn't byte-for-byte repeatable, so PNG hashes gave the Pi a new file after every restart. Shell work runs on an STA thread. CLI: `launchers [--icons folder]`, `launch <id>`. 40 tests (actions, runner, store, launcher rules, publisher).
+
+**On Home (2026-11-25, in a temp folder, Home's real config untouched):** icons for an exe (Notepad), a Store app (Calculator), a folder and even a URL (the browser's icon), correct orientation and transparency; launching Notepad twice with `Activate` brought the first window forward; a missing exe was refused and an unknown id got NotFound. Through the Pi: `GET /api/v1/pc/home` showed the audio and the five launchers, and the four icons were cached in `/var/lib/deskdashboard/icons`.
 
 ### 4.4 Agent: "Launchers & Panels…" editor
 
@@ -152,6 +156,7 @@ flowchart TD
 
 ## Notes and surprises
 
+- **`KvmAgent.exe --config x` showed the help and exited** (4.3): the command was taken as the first argument that isn't an option, so the config path became the "command". Now the command is `args[0]` unless it's an option.
 - **The installer couldn't find its own files in some folders** (found by you): PowerShell treats `[` `]` in paths as wildcards, so from a folder like `agent [work]` `Test-Path` said KvmAgent.exe wasn't there. Every path in `install-agent.ps1` is now `-LiteralPath`; checked from folders with brackets and with spaces.
 
 ## Exit criteria

@@ -14,8 +14,8 @@ public interface IAgentCommands
 }
 
 /// <summary>The agent's command handlers: volume through <see cref="AudioService"/> (null when the PC has no audio
-/// output), launchers from 4.3 on.</summary>
-public sealed class AgentCommandHandler(AudioService? audio) : IAgentCommands
+/// output), launchers through the shared action model.</summary>
+public sealed class AgentCommandHandler(AudioService? audio, DeskDashboard.KvmAgent.Actions.ActionRunner actions) : IAgentCommands
 {
     private static readonly CommandResult NoAudio = new(CommandOutcome.Failed, "This PC has no audio output device.");
 
@@ -25,5 +25,5 @@ public sealed class AgentCommandHandler(AudioService? audio) : IAgentCommands
     public Task<CommandResult> ToggleMuteAsync() => audio?.ToggleMuteAsync() ?? Task.FromResult(NoAudio);
 
     public Task<CommandResult> LaunchAsync(string launcherId) =>
-        Task.FromResult(new CommandResult(CommandOutcome.NotFound, $"No launcher '{launcherId}' on this PC."));
+        actions.RunAsync(DeskDashboard.KvmAgent.Actions.AgentAction.Launch(launcherId));
 }

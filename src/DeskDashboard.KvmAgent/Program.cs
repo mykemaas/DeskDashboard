@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using DeskDashboard.Contracts;
+using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Audio;
+using DeskDashboard.KvmAgent.Launchers;
 using Microsoft.Extensions.Logging;
 
 namespace DeskDashboard.KvmAgent;
@@ -17,7 +19,8 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal))?.ToLowerInvariant() ?? "run";
+        // The command is the first argument unless that's an option ("KvmAgent.exe --config x" runs the agent).
+        var command = args.Length > 0 && !args[0].StartsWith("--", StringComparison.Ordinal) ? args[0].ToLowerInvariant() : "run";
         string? Opt(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
         var configPath = Opt("--config");
 
@@ -32,7 +35,9 @@ public static class Program
                 "test" => Test(configPath).GetAwaiter().GetResult(),
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
                 "release-keys" => ReleaseKeys(),
-                "volume" => Volume(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal))),
+                "launchers" => ListLaunchers(configPath, Opt("--icons")),
+                "launch" => LaunchOne(configPath, Positional(args)),
+                "volume" => Volume(Positional(args)),
                 _ => Help(),
             };
         }
@@ -42,6 +47,10 @@ public static class Program
             return 1;
         }
     }
+
+    /// <summary>The value after the command ("launch zoom"), if it isn't an option.</summary>
+    private static string? Positional(string[] args) =>
+        args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal) ? args[1] : null;
 
     private static int Help()
     {
@@ -56,6 +65,9 @@ public static class Program
               KvmAgent.exe toggle          ask the Pi to press the KVM button (then waits for confirmation)
               KvmAgent.exe release-keys    release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down
               KvmAgent.exe volume [n|mute|unmute]   show or set this PC's volume (what the panel controls)
+              KvmAgent.exe launchers       list this PC's launchers (launchers.json next to the config)
+                [--icons folder]           and save their icons there as PNGs
+              KvmAgent.exe launch <id>     run one of them, as the panel would
 
               --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
                                            then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
@@ -97,7 +109,13 @@ public static class Program
         try { coreAudio = Task.Run(() => new CoreAudio()).GetAwaiter().GetResult(); }
         catch (Exception ex) { logger.LogWarning("No volume control: {Error}", ex.Message); }
         using var audio = coreAudio is null ? null : new AudioService(coreAudio, a => pi.PushAsync(nameof(IAgentHub.Audio), a), logger: logger);
-        pi.RegisterCommands(new AgentCommandHandler(audio));
+        // Launchers (Phase 4): the PC's own list next to its config; the Pi only ever sends an id.
+        using var launchers = new LauncherStore(Path.GetDirectoryName(path)!, logger);
+        var shell = new ShellLauncher(launchers, new WindowsShellOps(), logger);
+        var actions = new ActionRunner(shell, new InputSender(), shell, audio);
+        var publisher = new LauncherPublisher(launchers, pi.PushAsync, logger: logger);
+        launchers.Changed += (_, _) => _ = publisher.PublishAsync(allIcons: false);
+        pi.RegisterCommands(new AgentCommandHandler(audio, actions));
         using var window = new AgentWindow(core, logger);
         window.Start();
 
@@ -166,6 +184,7 @@ public static class Program
         pi.Connected += (_, _) => _ = Task.Run(async () =>
         {
             if (audio is not null) await audio.PushNowAsync(force: true);
+            await publisher.PublishAsync(allIcons: true);
             if (!core.Started) return; // StartAsync sends the first report itself
             try { await core.ReportNowAsync(ReportReason.Startup, CancellationToken.None); }
             catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }
@@ -284,6 +303,39 @@ public static class Program
                 Console.WriteLine($"  {m.DisplayName,-8} {(m.Online ? "online " : "offline")} {m.Power,-10} input {(m.KeyboardPresent || m.MousePresent ? "yes" : "no")}");
         }
         return ok ? 0 : 3;
+    }
+
+    private static LauncherStore LauncherStoreFor(string? configPath)
+    {
+        var (_, path, tried) = AgentOptions.Load(configPath);
+        var dir = path is null ? Path.GetDirectoryName(tried[0])! : Path.GetDirectoryName(path)!;
+        return new LauncherStore(dir, watch: false);
+    }
+
+    private static int ListLaunchers(string? configPath, string? iconFolder)
+    {
+        using var store = LauncherStoreFor(configPath);
+        Console.WriteLine($"{store.Path}: {store.Launchers.Count} launcher(s)");
+        foreach (var l in store.Launchers)
+        {
+            var png = Sta.RunAsync(() => IconExtractor.Extract(l)).GetAwaiter().GetResult();
+            if (png is not null && iconFolder is not null)
+            {
+                Directory.CreateDirectory(iconFolder);
+                File.WriteAllBytes(Path.Combine(iconFolder, $"{l.Id}.png"), png);
+            }
+            Console.WriteLine($"  {l.Id,-14} {l.Name,-16} {(l.OnPanel ? "panel" : "more "),-6} icon {(png is null ? "none" : $"{png.Length / 1024.0:0.0} KB {IconExtractor.Key(l)}")}  {l.Target} {l.Arguments}");
+        }
+        return 0;
+    }
+
+    private static int LaunchOne(string? configPath, string? id)
+    {
+        if (id is null) { Console.WriteLine("Usage: KvmAgent launch <id>"); return 1; }
+        using var store = LauncherStoreFor(configPath);
+        var r = new ShellLauncher(store, new WindowsShellOps()).LaunchAsync(id, CancellationToken.None).GetAwaiter().GetResult();
+        Console.WriteLine($"{r.Outcome}{(r.Message is { } m ? $": {m}" : "")}");
+        return r.Ok ? 0 : 3;
     }
 
     private static int Volume(string? arg) => Task.Run(() =>
