@@ -4,11 +4,23 @@ using DeskDashboard.Contracts;
 using DeskDashboard.Core.Kvm;
 using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Widgets;
+using DeskDashboard.Core.Integrations;
+using Microsoft.Extensions.Options;
 
 namespace DeskDashboard.Widgets.Kvm;
 
 /// <summary>The KVM widget has no per-instance options: the machines come from the <c>Kvm</c> settings.</summary>
 public sealed class KvmWidgetOptions;
+
+/// <summary>
+/// A pill on a KVM button (plan/design/02-components.md § KVM button badges): Slack's unseen count (accent when a DM or
+/// mention is among them, grey otherwise) or Claude Code's session % at 90 % or more (danger). On a filled (selected)
+/// button the accent badge flips to ink with accent text.
+/// </summary>
+public sealed record KvmBadge(string IconKey, string Text, bool Strong, bool Danger, bool OnFilled = false, bool Home = true)
+{
+    public bool Quiet => !Strong && !Danger;
+}
 
 /// <summary>What one KVM button shows (plan/design/02-components.md § KVM button). Pure data, built by <see cref="KvmButtonState.From"/>.</summary>
 public sealed record KvmButtonState(
@@ -23,13 +35,16 @@ public sealed record KvmButtonState(
     string StateLine,
     string DotKey,
     bool ShowKeyboard,
-    bool ShowMouse)
+    bool ShowMouse,
+    IReadOnlyList<KvmBadge>? Badges = null)
 {
+    public IReadOnlyList<KvmBadge> BadgeList => Badges ?? [];
+    public bool HasBadges => Badges is { Count: > 0 };
     public bool ShowRefresh => Switching;
     public bool ShowAlert => Warn && !Switching;
 
     /// <param name="unconfirmedId">The PC a switch to was just tried without confirmation (until the state settles).</param>
-    public static KvmButtonState From(KvmStateDto s, MachineStateDto m, string? unconfirmedId)
+    public static KvmButtonState From(KvmStateDto s, MachineStateDto m, string? unconfirmedId, IReadOnlyList<KvmBadge>? badges = null)
     {
         var isSelected = Same(s.SelectedMachineId, m.Id);
         var switching = Same(s.SwitchingTo, m.Id);
@@ -62,8 +77,10 @@ public sealed record KvmButtonState(
             Offline: !filled && !switching && !m.Online,
             line,
             filled ? (home ? "HomeInkBrush" : "WorkInkBrush") : PowerDotKey(m.Power),
-            ShowKeyboard: filled && s.Confidence == SelectionConfidence.Confirmed && m.KeyboardPresent,
-            ShowMouse: filled && s.Confidence == SelectionConfidence.Confirmed && m.MousePresent);
+            // With a badge, the keyboard and mouse glyphs make room (design/02 § KVM button badges).
+            ShowKeyboard: filled && s.Confidence == SelectionConfidence.Confirmed && m.KeyboardPresent && badges is not { Count: > 0 },
+            ShowMouse: filled && s.Confidence == SelectionConfidence.Confirmed && m.MousePresent && badges is not { Count: > 0 },
+            badges is { Count: > 0 } ? [.. badges.Take(2).Select(b => b with { OnFilled = filled, Home = home })] : null);
     }
 
     internal static string PowerWord(MachinePowerState p) => p switch
@@ -100,14 +117,38 @@ public sealed partial class KvmWidgetViewModel : WidgetViewModel
     private readonly TimeProvider _time;
     private string? _unconfirmedId;
 
-    public KvmWidgetViewModel(KvmWidgetOptions options, IKvmState state, IKvmSwitch? kvmSwitch = null, IOverlayService? overlay = null, TimeProvider? time = null)
+    public KvmWidgetViewModel(KvmWidgetOptions options, IKvmState state, IKvmSwitch? kvmSwitch = null, IOverlayService? overlay = null, TimeProvider? time = null,
+        SlackState? slack = null, ClaudeUsageState? claude = null, IOptionsMonitor<IntegrationOptions>? integrations = null)
     {
         _state = state;
         _switch = kvmSwitch;
         _overlay = overlay;
         _time = time ?? TimeProvider.System;
+        _slack = slack;
+        _claude = claude;
+        _integrations = integrations;
         _state.Changed += OnChanged;
+        if (_slack is not null) _slack.Changed += OnBadgeSourceChanged;
+        if (_claude is not null) _claude.Changed += OnBadgeSourceChanged;
         Refresh(_state.Current);
+    }
+
+    private readonly SlackState? _slack;
+    private readonly ClaudeUsageState? _claude;
+    private readonly IOptionsMonitor<IntegrationOptions>? _integrations;
+
+    private void OnBadgeSourceChanged(object? sender, string machineId) => OnUi(() => Refresh(_state.Current));
+
+    /// <summary>The Slack and Claude Code badges for one PC.</summary>
+    internal IReadOnlyList<KvmBadge> BadgesFor(string machineId)
+    {
+        var list = new List<KvmBadge>();
+        if (_slack?.Summary(machineId) is { Unseen: > 0 } s)
+            list.Add(new KvmBadge("IconHash", s.Unseen > 99 ? "99+" : s.Unseen.ToString(System.Globalization.CultureInfo.InvariantCulture), Strong: s.UnseenMentionsAndDms > 0, Danger: false));
+        var danger = _integrations?.CurrentValue.Claude.DangerPercent ?? 90;
+        if (_claude?.View(machineId, _time.GetUtcNow(), _integrations?.CurrentValue.Claude.SameAccount ?? false) is { Session: { Muted: false } w } && w.UsedPercent >= danger)
+            list.Add(new KvmBadge("IconGauge", $"{w.UsedPercent:0}%", Strong: false, Danger: true));
+        return list;
     }
 
     [ObservableProperty]
@@ -175,7 +216,7 @@ public sealed partial class KvmWidgetViewModel : WidgetViewModel
             SetError("No PCs are configured. Add them on the admin site's KVM page.");
             return;
         }
-        Buttons = s.Machines.Select(m => KvmButtonState.From(s, m, _unconfirmedId)).ToList();
+        Buttons = s.Machines.Select(m => KvmButtonState.From(s, m, _unconfirmedId, BadgesFor(m.Id))).ToList();
         LastUpdated = s.AsOf;
         ErrorMessage = null;
         Status = WidgetStatus.Ok;
@@ -184,6 +225,8 @@ public sealed partial class KvmWidgetViewModel : WidgetViewModel
     public override ValueTask DisposeAsync()
     {
         _state.Changed -= OnChanged;
+        if (_slack is not null) _slack.Changed -= OnBadgeSourceChanged;
+        if (_claude is not null) _claude.Changed -= OnBadgeSourceChanged;
         return base.DisposeAsync();
     }
 }

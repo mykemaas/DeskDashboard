@@ -166,6 +166,8 @@ Logs go to `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`, as rolling files capped
 | `KvmAgent.exe release-keys` | Release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down |
 | `KvmAgent.exe panels [--watch]` | List the context-panel profiles in panels.json; with `--watch`, print the foreground window, the microphone users and the active profile as they change (Phase 5) |
 | `KvmAgent.exe editor [panels]` | Open the Launchers & Panels editor, optionally on the Panels page |
+| `KvmAgent.exe slack` | Check that Slack's notifications can be read (counts only) (Phase 5B) |
+| `KvmAgent.exe claude` | Claude Code's sign-in mode and whether the status line relay is connected (Phase 5B) |
 
 The exe is a WinExe (no console at logon); the commands attach to the parent console. From PowerShell add `| Out-Host` so the prompt waits.
 

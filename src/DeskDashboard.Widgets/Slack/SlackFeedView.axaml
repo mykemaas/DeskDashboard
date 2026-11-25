@@ -1,0 +1,27 @@
+<!-- The Slack feed overlay (plan/12-slack.md § On the panel): every PC's recent notifications, newest first, scrolling.
+     Tap an item to open that conversation in Slack on its PC. The right margin leaves room for the close button. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:slack="using:DeskDashboard.Widgets.Slack"
+             x:Class="DeskDashboard.Widgets.Slack.SlackFeedView"
+             x:DataType="slack:SlackFeedViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="10" Margin="0,0,64,0">
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock Text="Slack" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock Text="Tap one to open it in Slack on that PC" FontSize="14" Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Grid.Row="1" IsVisible="{Binding IsEmpty}" Text="Nothing yet." Foreground="{DynamicResource Text3Brush}" FontSize="16" />
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="slack:SlackItemViewModel">
+            <slack:SlackItemView Tapped="OnItemTapped" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

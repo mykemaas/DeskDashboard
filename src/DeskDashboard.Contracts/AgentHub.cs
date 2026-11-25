@@ -32,6 +32,15 @@ public interface IAgentHub
 
     /// <summary>The PC's active context profile (Phase 5), on connect and on every change; icons it uses come first.</summary>
     Task ActiveProfile(ActiveProfileDto active);
+
+    /// <summary>A new Slack notification on the PC (Phase 5B). The Pi keeps the latest 50 per PC, in memory only.</summary>
+    Task SlackNotification(SlackNotificationDto notification);
+
+    /// <summary>The PC's unseen Slack counts, on connect and on every change.</summary>
+    Task SlackSummary(SlackSummaryDto summary);
+
+    /// <summary>The PC's Claude Code usage (Phase 5B), on connect and on change, at most every 10 s.</summary>
+    Task ClaudeUsage(ClaudeUsageDto usage);
 }
 
 /// <summary>Pi → agent calls over the SignalR hub: state pushes, and commands the PC answers (client results).</summary>
@@ -61,4 +70,10 @@ public interface IAgentClient
     /// <see cref="CommandOutcome.NotForeground"/> otherwise.
     /// </summary>
     Task<CommandResult> InvokeButton(string profileId, string buttonId);
+
+    /// <summary>Opens Slack on the PC: that notification's conversation if it's known, else just Slack (Phase 5B).</summary>
+    Task<CommandResult> OpenSlack(string? notificationId);
+
+    /// <summary>The panel's Slack feed was opened: the PC's unseen count goes to 0.</summary>
+    Task SlackSeen();
 }

@@ -1,0 +1,27 @@
+<!-- Slack widget (plan/12-slack.md § On the panel; mockup 12-slack): header with the unseen count, then the newest items
+     from both PCs. Tapping anywhere opens the feed (WidgetHost passes the tap to the view model). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:slack="using:DeskDashboard.Widgets.Slack"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Slack.SlackWidgetView"
+             x:DataType="slack:SlackWidgetViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="10">
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <ui:LineIcon Width="20" Height="20" Data="{DynamicResource IconHash}" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding Header}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+    </StackPanel>
+    <TextBlock Grid.Row="1" IsVisible="{Binding IsEmpty}" Text="No Slack notifications yet. Each PC's agent sends its own (Integrations in its editor)."
+               TextWrapping="Wrap" Foreground="{DynamicResource Text3Brush}" FontSize="15" />
+    <ItemsControl Grid.Row="1" ItemsSource="{Binding Items}" ClipToBounds="True">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="slack:SlackItemViewModel">
+          <slack:SlackItemView />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Grid>
+</UserControl>

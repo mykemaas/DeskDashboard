@@ -1,0 +1,48 @@
+<!-- Claude Code sessions overlay (plan/13-claude-code-usage.md § Widget): per PC, every active session with its name,
+     model, context and cost, and where the numbers came from. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cc="using:DeskDashboard.Widgets.ClaudeUsage"
+             x:Class="DeskDashboard.Widgets.ClaudeUsage.ClaudeUsageDetailView"
+             x:DataType="cc:ClaudeUsageDetailViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Hidden" Margin="0,0,64,0">
+    <ItemsControl ItemsSource="{Binding Rows}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="20" /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="cc:ClaudeRowViewModel">
+          <StackPanel Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Text="{Binding MachineName}" FontSize="20" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding ModeChip}" FontSize="14" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock FontSize="13" Foreground="{DynamicResource Text3Brush}">
+              <Run Text="Source: " /><Run Text="{Binding Sources}" /><Run Text="  " /><Run Text="{Binding AgeText}" />
+            </TextBlock>
+            <TextBlock Text="No active sessions" IsVisible="{Binding !HasActive}" FontSize="15" Foreground="{DynamicResource Text3Brush}" />
+            <ItemsControl ItemsSource="{Binding Sessions}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="cc:SessionRowViewModel">
+                  <Border Background="{DynamicResource Surface2Brush}" CornerRadius="10" Padding="12,6">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                      <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Text="{Binding Cost}" FontSize="16" FontFeatures="tnum" />
+                      <TextBlock Grid.Row="1" FontSize="13" Foreground="{DynamicResource Text2Brush}">
+                        <Run Text="{Binding Model}" /><Run Text="  " /><Run Text="{Binding Context}" />
+                      </TextBlock>
+                      <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Age}" FontSize="13" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Right" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+</UserControl>

@@ -17,6 +17,8 @@
     <views:PageDots Name="Dots" Count="{Binding Pages.Count}" Current="{Binding CurrentIndex}" />
     <!-- Layer 2: the selected PC's context panel, or its edge tab (the service is set by App) -->
     <views:ContextLayer Name="Context" />
+    <!-- The Slack arrival banner (over the pages and panel, under overlays) -->
+    <views:SlackBanner Name="Banner" />
     <!-- Layer 3: one overlay at a time (the service is set by App) -->
     <ui:OverlayHost Name="Overlay" />
   </Panel>

@@ -4,6 +4,7 @@ using DeskDashboard.Contracts;
 using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Audio;
 using DeskDashboard.KvmAgent.Editor;
+using DeskDashboard.KvmAgent.Integrations;
 using DeskDashboard.KvmAgent.Launchers;
 using DeskDashboard.KvmAgent.Panels;
 using Microsoft.Extensions.Logging;
@@ -48,6 +49,8 @@ public static class Program
                 "launch" => LaunchOne(configPath, Positional(args)),
                 "volume" => Volume(Positional(args)),
                 "panels" => Panels(configPath, args.Contains("--watch")),
+                "slack" => SlackCheck(),
+                "claude" => ClaudeCheck(configPath),
                 _ => Help(),
             };
         }
@@ -85,6 +88,8 @@ public static class Program
               KvmAgent.exe panels          list this PC's context-panel profiles (panels.json next to the config)
                 [--watch]                  and print the active profile, foreground window and microphone users
                                            as they change (Ctrl+C to stop)
+              KvmAgent.exe slack           check that Slack's notifications can be read (counts only, no content)
+              KvmAgent.exe claude          show Claude Code's sign-in mode and whether the status line is connected
 
               --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
                                            then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
@@ -136,7 +141,19 @@ public static class Program
         // Context panels (Phase 5): panels.json beside launchers.json; matching stays on this PC.
         using var panels = new PanelStore(Path.GetDirectoryName(path)!, logger);
         using var panelService = new PanelService(panels, new Win32WindowSystem(), new RegistryMicUsage(), actions, pi.PushAsync, logger);
-        pi.RegisterCommands(new AgentCommandHandler(audio, actions, panelService));
+        // Slack and Claude Code (Phase 5B): integrations.json beside the other files; this PC decides what leaves it.
+        using var integrations = new IntegrationSettingsStore(Path.GetDirectoryName(path)!, logger);
+        var windows = new Win32WindowSystem();
+        using var slack = new SlackCollector(integrations, new WpnDatabaseSource(), windows, pi.PushAsync, logger: logger);
+        using var claude = new ClaudeUsageCollector(integrations, new ClaudeCliAuthProbe(), pi.PushAsync, logger: logger);
+        using var statusPipe = new StatusPipeServer(claude.OnStatusLine, logger);
+        using var otlp = new OtlpReceiver(claude.OnApiRequests, logger: logger);
+        statusPipe.Start();
+        otlp.Start();
+        claude.OtlpProblem = otlp.Problem;
+        slack.Start();
+        claude.Start();
+        pi.RegisterCommands(new AgentCommandHandler(audio, actions, panelService, slack));
         // On the UI thread (it has the message loop the hook needs): re-check at once when the foreground window changes.
         using var foregroundHook = new ForegroundHook(panelService.Poke);
         if (!foregroundHook.Installed) logger.LogWarning("No foreground hook; context panels follow the 500 ms scan only");
@@ -149,7 +166,7 @@ public static class Program
         void OpenEditor()
         {
             if (editor is { IsDisposed: false }) { editor.WindowState = FormWindowState.Normal; editor.Activate(); return; }
-            editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName, panels, actions);
+            editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName, panels, actions, integrations);
             editor.Show();
         }
         void RefreshTray()
@@ -218,6 +235,8 @@ public static class Program
             if (audio is not null) await audio.PushNowAsync(force: true);
             await publisher.PublishAsync(allIcons: true);
             await panelService.PublishAsync();
+            await slack.PublishAllAsync();
+            await claude.PublishAsync();
             if (!core.Started) return; // StartAsync sends the first report itself
             try { await core.ReportNowAsync(ReportReason.Startup, CancellationToken.None); }
             catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }
@@ -379,7 +398,8 @@ public static class Program
         using var panels = new PanelStore(Path.GetDirectoryName(store.Path)!);
         var shell = new ShellLauncher(store, new WindowsShellOps());
         var runner = new ActionRunner(shell, new InputSender(), shell, null);
-        var form = new LauncherEditorForm(store, shell, options?.DisplayName ?? Environment.MachineName, panels, runner);
+        using var integrations = new IntegrationSettingsStore(Path.GetDirectoryName(store.Path)!);
+        var form = new LauncherEditorForm(store, shell, options?.DisplayName ?? Environment.MachineName, panels, runner, integrations);
         if (panelsPage) form.ShowPanelsPage();
         Application.Run(form);
         return 0;
@@ -429,6 +449,41 @@ public static class Program
             if (micText != lastMic) Console.WriteLine($"{DateTime.Now:HH:mm:ss.f}    microphone: {lastMic = micText}");
             Thread.Sleep(250);
         }
+    }
+
+    /// <summary>Reads the notification database like the collector does and prints counts only (never names or text).</summary>
+    private static int SlackCheck()
+    {
+        var source = new WpnDatabaseSource();
+        Console.WriteLine($"Notification database: {source.Path}");
+        try
+        {
+            var latest = source.LatestOrder();
+            var toasts = source.ReadAfter(Math.Max(0, latest - 100_000), 500);
+            var parsed = toasts.Select(t => SlackToastParser.Parse(t.Xml)).ToList();
+            Console.WriteLine($"Slack toasts stored: {toasts.Count}, readable: {parsed.Count(p => p is not null)}, with a deep link: {parsed.Count(p => p?.DeepLink is not null)}");
+            foreach (var g in parsed.Where(p => p is not null).GroupBy(p => p!.Kind)) Console.WriteLine($"  {g.Key}: {g.Count()}");
+            Console.WriteLine($"Newest: {(toasts.Count > 0 ? toasts[^1].At.ToLocalTime().ToString("g") : "none")}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Can't read it: {ex.Message}");
+            return 3;
+        }
+    }
+
+    private static int ClaudeCheck(string? configPath)
+    {
+        var (_, path, tried) = AgentOptions.Load(configPath);
+        var dir = path is null ? Path.GetDirectoryName(tried[0])! : Path.GetDirectoryName(path)!;
+        using var store = new IntegrationSettingsStore(dir, watch: false);
+        var connector = new ClaudeConnector();
+        Console.WriteLine($"Claude Code: {ClaudeCliAuthProbe.FindClaude() ?? "not found"}");
+        Console.WriteLine($"Sign-in (authMethod): {new ClaudeCliAuthProbe().AuthMethodAsync(CancellationToken.None).GetAwaiter().GetResult() ?? "unknown"}");
+        Console.WriteLine($"Connected here: {store.Current.Claude.Connected}; managed settings set the status line: {connector.ManagedStatusLine}");
+        Console.WriteLine($"Relay: {Path.Combine(AppContext.BaseDirectory, ClaudeConnector.RelayFileName)} {(File.Exists(Path.Combine(AppContext.BaseDirectory, ClaudeConnector.RelayFileName)) ? "present" : "MISSING")}");
+        return 0;
     }
 
     /// <summary>The CLI's watch mode never runs buttons; launchers and URLs are refused.</summary>

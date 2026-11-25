@@ -82,6 +82,15 @@ public sealed class PcControlService(
     public Task<CommandResult> InvokeButtonAsync(string? machineId, string profileId, string buttonId, CancellationToken ct = default) =>
         SendAsync(machineId, $"panel {profileId}/{buttonId}", c => c.InvokeButton(profileId, buttonId), ct, log: true);
 
+    public Task<CommandResult> OpenSlackAsync(string machineId, string? notificationId, CancellationToken ct = default) =>
+        SendAsync(machineId, "open Slack", c => c.OpenSlack(notificationId), ct, log: true);
+
+    public async Task SlackSeenAsync()
+    {
+        try { await hub.Clients.All.SlackSeen(); }
+        catch (Exception ex) { logger.LogWarning("Couldn't tell the PCs Slack was seen: {Error}", ex.Message); }
+    }
+
     private async Task<CommandResult> SendAsync(string? machineId, string what, Func<IAgentClient, Task<CommandResult>> call,
         CancellationToken ct, bool log = false)
     {

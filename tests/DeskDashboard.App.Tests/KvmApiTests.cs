@@ -52,6 +52,8 @@ public sealed class KvmApiTests : IAsyncLifetime
         builder.Services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
         builder.Services.AddSingleton<AgentConnections>();
         builder.Services.AddSingleton<DeskDashboard.Core.ContextPanels.ContextPanelState>();
+        builder.Services.AddSingleton<DeskDashboard.Core.Integrations.SlackState>();
+        builder.Services.AddSingleton<DeskDashboard.Core.Integrations.ClaudeUsageState>();
         builder.Services.AddSingleton<DeskDashboard.Core.PcControl.IPcControl>(sp => new PcControlService(
             sp.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<AgentHub, IAgentClient>>(), sp.GetRequiredService<AgentConnections>(),
             sp.GetRequiredService<IKvmState>(), sp.GetRequiredService<DeskDashboard.Core.PcControl.PcControlState>(),
@@ -290,6 +292,8 @@ public sealed class KvmApiTests : IAsyncLifetime
         hub.On<CommandResult>(nameof(IAgentClient.ToggleMute), () => Answer("toggle", CommandResult.Done));
         hub.On<string, CommandResult>(nameof(IAgentClient.Launch), l =>
             Answer($"launch {l}", l == "zoom" ? CommandResult.Done : new CommandResult(CommandOutcome.NotFound, $"No launcher '{l}' on this PC.")));
+        hub.On<string?, CommandResult>(nameof(IAgentClient.OpenSlack), id => Answer($"open slack {id}", CommandResult.Done));
+        hub.On(nameof(IAgentClient.SlackSeen), () => { lock (got) got.Add("slack seen"); });
         hub.On<string, string, CommandResult>(nameof(IAgentClient.InvokeButton), (p, b) =>
             Answer($"panel {p}/{b}", p == "zoom-meeting" ? CommandResult.Done : new CommandResult(CommandOutcome.NotActive, "Not active.")));
         await hub.StartAsync();
@@ -392,6 +396,31 @@ public sealed class KvmApiTests : IAsyncLifetime
 
         await work.StopAsync();
         await WaitUntil(() => panels.Get("work") is null); // offline: no profile
+    }
+
+    [Fact]
+    public async Task Slack_and_Claude_usage_arrive_and_slack_commands_reach_the_PC()
+    {
+        var (work, got) = await FakeAgent(WorkToken, "work", input: true);
+        await using var _w = work;
+        var slack = _app.Services.GetRequiredService<DeskDashboard.Core.Integrations.SlackState>();
+        var claude = _app.Services.GetRequiredService<DeskDashboard.Core.Integrations.ClaudeUsageState>();
+
+        await work.InvokeAsync(nameof(IAgentHub.SlackNotification),
+            new SlackNotificationDto("42", "Acme", "Direct message", "Alex", null, SlackKind.DirectMessage, DateTimeOffset.UtcNow, true));
+        await work.InvokeAsync(nameof(IAgentHub.SlackSummary), new SlackSummaryDto(1, 1));
+        await work.InvokeAsync(nameof(IAgentHub.ClaudeUsage), new ClaudeUsageDto(ClaudeMode.ApiSpend, null, DateTimeOffset.UtcNow, null, null,
+            new SpendReading(3.5m, 50m, "2026-11", true, "budget"), [], "otel"));
+        await Assert.ThrowsAsync<HubException>(() => work.InvokeAsync(nameof(IAgentHub.SlackSummary), new SlackSummaryDto(1, 5)));
+
+        Assert.Equal("Alex", Assert.Single(slack.Feed()).Notification.Sender);
+        Assert.Equal(1, slack.Summary("work").UnseenMentionsAndDms);
+        Assert.Equal(3.5m, claude.Get("work")!.Spend!.UsedUsd);
+
+        Assert.True((await Pc.OpenSlackAsync("work", "42")).Ok);
+        await Pc.SlackSeenAsync();
+        await WaitUntil(() => { lock (got) return got.Contains("slack seen"); });
+        Assert.Contains("open slack 42", got);
     }
 
     [Fact]

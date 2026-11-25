@@ -16,4 +16,7 @@ namespace DeskDashboard.Contracts;
 [JsonSerializable(typeof(IconDto))]
 [JsonSerializable(typeof(CommandResult))]
 [JsonSerializable(typeof(ActiveProfileDto))]
+[JsonSerializable(typeof(SlackNotificationDto))]
+[JsonSerializable(typeof(SlackSummaryDto))]
+[JsonSerializable(typeof(ClaudeUsageDto))]
 public sealed partial class ContractsJsonContext : JsonSerializerContext;

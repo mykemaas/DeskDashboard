@@ -26,6 +26,12 @@ public interface IPcControl
     /// <summary>A context-panel button (Phase 5). The PC checks the profile is still active before acting.</summary>
     Task<CommandResult> InvokeButtonAsync(string? machineId, string profileId, string buttonId, CancellationToken ct = default);
 
+    /// <summary>Opens Slack on that PC, at the notification's conversation when it's known (Phase 5B).</summary>
+    Task<CommandResult> OpenSlackAsync(string machineId, string? notificationId, CancellationToken ct = default);
+
+    /// <summary>The panel's Slack feed was opened: every connected PC resets its unseen count.</summary>
+    Task SlackSeenAsync();
+
     /// <summary>A PC's audio or launchers changed (machine id). Any thread.</summary>
     event EventHandler<string>? Changed;
 }

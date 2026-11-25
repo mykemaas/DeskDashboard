@@ -1,0 +1,70 @@
+<!-- A Claude Code row (plan/design/02-components.md § Claude Code row, § Meter; mockup 11-claude-code): 4 px accent
+     border; header with the PC, a mode chip, "N active" and the reading's age; then two meters (subscription), one
+     (spend) or a line saying what to do. Bars turn warn at 75 % and danger at 90 % (admin settings). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cc="using:DeskDashboard.Widgets.ClaudeUsage"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.ClaudeUsage.ClaudeRowView"
+             x:DataType="cc:ClaudeRowViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.row.home"><Setter Property="BorderBrush" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="Border.row.work"><Setter Property="BorderBrush" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="TextBlock.pc.home"><Setter Property="Foreground" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="TextBlock.pc.work"><Setter Property="Foreground" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="ui|LineIcon.pc.home"><Setter Property="Foreground" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="ui|LineIcon.pc.work"><Setter Property="Foreground" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="TextBlock.value"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+    <Style Selector="TextBlock.value.warn"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="TextBlock.value.danger"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></Style>
+    <Style Selector="ui|MeterBar"><Setter Property="Fill" Value="{DynamicResource Text2Brush}" /></Style>
+    <Style Selector="ui|MeterBar.warn"><Setter Property="Fill" Value="{DynamicResource WarnBrush}" /></Style>
+    <Style Selector="ui|MeterBar.danger"><Setter Property="Fill" Value="{DynamicResource DangerBrush}" /></Style>
+    <Style Selector="StackPanel.meter.muted"><Setter Property="Opacity" Value="0.55" /></Style>
+  </UserControl.Styles>
+  <Border Classes="row" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}"
+          Background="{DynamicResource Surface2Brush}" BorderThickness="4,0,0,0" CornerRadius="14" Padding="14,8,16,10">
+    <Grid RowDefinitions="24,*" RowSpacing="6">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*" ColumnSpacing="10">
+        <ui:LineIcon Classes="pc" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" Width="18" Height="18"
+                     Data="{DynamicResource IconMonitor}" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="1" Classes="pc" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}"
+                   Text="{Binding MachineName}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <Border Grid.Column="2" Background="{DynamicResource Surface3Brush}" CornerRadius="8" Padding="8,1"
+                IsVisible="{Binding ModeChip, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding ModeChip}" FontSize="13" Foreground="{DynamicResource Text2Brush}" />
+        </Border>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasActive}" VerticalAlignment="Center">
+          <Ellipse Width="8" Height="8" Fill="{DynamicResource OkBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding ActiveText}" FontSize="13" Foreground="{DynamicResource Text2Brush}" />
+        </StackPanel>
+        <TextBlock Grid.Column="4" Text="{Binding AgeText}" IsVisible="{Binding HasAge}" FontSize="13" Foreground="{DynamicResource Text3Brush}"
+                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock Grid.Row="1" Text="{Binding Message}" IsVisible="{Binding HasMessage}" FontSize="15" TextWrapping="Wrap"
+                 Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+      <ItemsControl Grid.Row="1" ItemsSource="{Binding Meters}" IsVisible="{Binding HasMeters}" VerticalAlignment="Center">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="22" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="cc:MeterViewModel">
+            <StackPanel Classes="meter" Classes.muted="{Binding Muted}" Spacing="4">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                  <TextBlock Classes="value" Classes.warn="{Binding IsWarn}" Classes.danger="{Binding IsDanger}" Text="{Binding Value}"
+                             FontSize="28" FontFeatures="tnum" />
+                  <TextBlock Text="{Binding Unit}" FontSize="15" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Bottom" Margin="1,0,0,5" />
+                </StackPanel>
+              </Grid>
+              <ui:MeterBar Classes.warn="{Binding IsWarn}" Classes.danger="{Binding IsDanger}" Value="{Binding Percent}" Height="10"
+                           Track="{DynamicResource Surface3Brush}" />
+              <TextBlock Text="{Binding Caption}" FontSize="13" Foreground="{DynamicResource Text3Brush}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Grid>
+  </Border>
+</UserControl>

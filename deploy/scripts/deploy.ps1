@@ -48,8 +48,15 @@ if (-not $SkipBuild) {
                 -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
                 -p:DebugType=None -o (Join-Path $repo "artifacts/agent") -nologo
         }
+        # The Claude Code status line relay (Phase 5B): trimmed and uncompressed, so it starts in ~30 ms.
+        Invoke-Native "Publish ddstatus (win-x64)" {
+            dotnet publish (Join-Path $repo "src/DeskDashboard.StatusRelay") -c Release -r win-x64 --self-contained `
+                -p:PublishSingleFile=true -p:PublishTrimmed=true -p:PublishReadyToRun=true -p:DebugType=None `
+                -o (Join-Path $repo "artifacts/ddstatus") -nologo
+        }
         New-Item -ItemType Directory -Force $agentOut | Out-Null
         Copy-Item (Join-Path $repo "artifacts/agent/KvmAgent.exe") $agentOut
+        Copy-Item (Join-Path $repo "artifacts/ddstatus/ddstatus.exe") $agentOut
         Copy-Item (Join-Path $repo "deploy/agent/README.txt") $agentOut
         $version = (Get-Item (Join-Path $agentOut "KvmAgent.exe")).VersionInfo.ProductVersion
         Set-Content (Join-Path $agentOut "version.txt") "$version`n$((Get-Date).ToString('yyyy-MM-dd HH:mm'))" -NoNewline

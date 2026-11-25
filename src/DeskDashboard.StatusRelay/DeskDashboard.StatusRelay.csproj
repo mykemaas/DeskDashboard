@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ddstatus.exe: Claude Code's statusLine command when DeskDashboard is connected (plan/13-claude-code-usage.md § 1).
+       Reads the status line JSON on stdin and hands it to the KVM agent over a named pipe, fire-and-forget. Published
+       trimmed, self-contained and single-file (no .NET needed on the PC); NativeAOT would start faster but needs the
+       C++ build tools. No dependencies, no reflection: it must start fast and never get in Claude Code's way. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ddstatus</AssemblyName>
+    <RootNamespace>DeskDashboard.StatusRelay</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeskDashboard.KvmAgent.Tests" />
+  </ItemGroup>
+</Project>

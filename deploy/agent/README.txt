@@ -21,11 +21,18 @@ Use
   Tray icon menu       Switch KVM, Launchers & Panels…, Release stuck keys, Send test report, Open config folder,
                        View log, Exit
 
+Slack and Claude Code (tray icon → Launchers & Panels… → Integrations)
+  Slack       shows this PC's Slack DMs and mentions on the panel, read from the notifications Slack shows here.
+              Message text stays on this PC unless you turn previews on.
+  Claude Code Connect adds ddstatus.exe (in this package) as Claude Code's status line, so the panel can show your
+              usage; your own status line keeps running behind it. Disconnect restores your settings
+              (a backup is kept as %USERPROFILE%\.claude\settings.json.ddbak).
+
 Remove
   From a command prompt:  "%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\KvmAgent.exe" uninstall
   (then delete that folder).
 
-Work laptops: if endpoint protection or company policy blocks the agent, ask IT to approve KvmAgent.exe and the
-folder above rather than working around it.
+Work laptops: if endpoint protection or company policy blocks the agent, ask IT to approve KvmAgent.exe (and
+ddstatus.exe) and the folder above rather than working around it.
 
 The appsettings.json in this package contains this PC's token for the Pi. Keep it to this PC.

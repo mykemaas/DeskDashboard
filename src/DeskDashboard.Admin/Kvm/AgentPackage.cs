@@ -11,7 +11,8 @@ namespace DeskDashboard.Admin.Kvm;
 /// </summary>
 public sealed class AgentPackage(IWebHostEnvironment env)
 {
-    private static readonly string[] Files = ["KvmAgent.exe", "README.txt"];
+    /// <summary>ddstatus.exe is the Claude Code status line relay (Phase 5B); a package built before it simply lacks it.</summary>
+    private static readonly string[] Files = ["KvmAgent.exe", "ddstatus.exe", "README.txt"];
 
     public string Directory { get; } = Path.Combine(env.ContentRootPath, "agent");
 
@@ -50,8 +51,10 @@ public sealed class AgentPackage(IWebHostEnvironment env)
         {
             foreach (var name in Files)
             {
-                // The exe is already compressed (single-file compression): storing it is much faster on the Pi.
-                var level = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
+                if (name == "ddstatus.exe" && !File.Exists(Path.Combine(Directory, name))) continue;
+                // KvmAgent.exe is already compressed (single-file compression): storing it is much faster on the Pi.
+                // ddstatus.exe isn't (it must start fast), so it's worth compressing here.
+                var level = name == "KvmAgent.exe" ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
                 await zip.CreateEntryFromFileAsync(Path.Combine(Directory, name), name, level, ct);
             }
             var config = zip.CreateEntry("appsettings.json", CompressionLevel.Optimal);

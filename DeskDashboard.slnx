@@ -9,6 +9,7 @@
     <Project Path="src/DeskDashboard.Contracts/DeskDashboard.Contracts.csproj" />
     <Project Path="src/DeskDashboard.Core/DeskDashboard.Core.csproj" />
     <Project Path="src/DeskDashboard.KvmAgent/DeskDashboard.KvmAgent.csproj" />
+    <Project Path="src/DeskDashboard.StatusRelay/DeskDashboard.StatusRelay.csproj" />
     <Project Path="src/DeskDashboard.Widgets/DeskDashboard.Widgets.csproj" />
   </Folder>
   <Folder Name="/tests/">

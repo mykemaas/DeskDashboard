@@ -12,7 +12,7 @@ Detailed, working plans for each roadmap phase. The roadmap ([../07-roadmap.md](
 | 3: KVM detection, agent, control | [phase-3-kvm.md](phase-3-kvm.md) | ✅ Done | 2026-11-25 | 2026-11-25 |
 | 4: PC Controls | [phase-4-pc-controls.md](phase-4-pc-controls.md) | ✅ Done (headset check outstanding) | 2026-11-25 | 2026-11-25 |
 | 5: Context panels | [phase-5-context-panels.md](phase-5-context-panels.md) | ✅ Done (Teams spike and test carried) | 2026-11-25 | 2026-11-25 |
-| 5B: Slack and Claude Code usage | | ⏳ | | |
+| 5B: Slack and Claude Code usage | [phase-5b-slack-claude.md](phase-5b-slack-claude.md) | 🚧 In progress | 2026-11-25 | |
 | 6: Screen power, multi-page, polish | | ⏳ | | |
 | 7: Hardening and CI | | ⏳ | | |
 

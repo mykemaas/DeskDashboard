@@ -9,6 +9,8 @@ Each PC has its own Slack: typically the work workspace on Work and personal wor
 
 ## Where notifications come from
 
+**As built (Phase 5B):** source A reads **Windows' notification database** (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`, read-only) instead of using the notification listener, which needs package identity (a signed sparse MSIX, so admin or Developer Mode). The toasts there are the same ones the listener would see, and their `launch` value is a full `slack://channel?…` deep link, so "Open in Slack" works with source A too. The format is undocumented: if a Windows update changes it, the panel says "Can't read Windows' notifications" for that PC. Source B isn't built. Settings are in `integrations.json` on each PC (the editor's Integrations page). See [phase-5b](phases/phase-5b-slack-claude.md).
+
 The agent on each PC collects Slack notifications from one of two sources, chosen in its editor:
 
 | | A: Windows notifications (default) | B: Slack API (optional) |

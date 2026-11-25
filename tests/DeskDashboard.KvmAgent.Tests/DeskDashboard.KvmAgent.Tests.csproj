@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DeskDashboard.KvmAgent\DeskDashboard.KvmAgent.csproj" />
+    <ProjectReference Include="..\..\src\DeskDashboard.StatusRelay\DeskDashboard.StatusRelay.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

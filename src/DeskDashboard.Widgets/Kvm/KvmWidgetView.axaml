@@ -94,6 +94,40 @@
     <Style Selector="Border.kvm.offline">
       <Setter Property="Opacity" Value="0.55" />
     </Style>
+    <!-- Badges (design/02 § KVM button badges): 28 px pills. Last, so they win over the button's text colours. -->
+    <Style Selector="Border.badge">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Padding" Value="9,0,11,0" />
+      <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+    </Style>
+    <Style Selector="Border.badge ui|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+    </Style>
+    <Style Selector="Border.badge.danger TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Border.badge.danger ui|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="Border.badge.strong.home"><Setter Property="Background" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="Border.badge.strong.work"><Setter Property="Background" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="Border.badge.strong.home TextBlock"><Setter Property="Foreground" Value="{DynamicResource HomeInkBrush}" /></Style>
+    <Style Selector="Border.badge.strong.home ui|LineIcon"><Setter Property="Foreground" Value="{DynamicResource HomeInkBrush}" /></Style>
+    <Style Selector="Border.badge.strong.work TextBlock"><Setter Property="Foreground" Value="{DynamicResource WorkInkBrush}" /></Style>
+    <Style Selector="Border.badge.strong.work ui|LineIcon"><Setter Property="Foreground" Value="{DynamicResource WorkInkBrush}" /></Style>
+    <!-- On a filled (selected) button: ink pill, accent text -->
+    <Style Selector="Border.badge.filled.home"><Setter Property="Background" Value="{DynamicResource HomeInkBrush}" /></Style>
+    <Style Selector="Border.badge.filled.work"><Setter Property="Background" Value="{DynamicResource WorkInkBrush}" /></Style>
+    <Style Selector="Border.badge.filled.home TextBlock"><Setter Property="Foreground" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="Border.badge.filled.home ui|LineIcon"><Setter Property="Foreground" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="Border.badge.filled.work TextBlock"><Setter Property="Foreground" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="Border.badge.filled.work ui|LineIcon"><Setter Property="Foreground" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="Border.badge.filled.danger TextBlock"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></Style>
+    <Style Selector="Border.badge.filled.danger ui|LineIcon"><Setter Property="Foreground" Value="{DynamicResource DangerBrush}" /></Style>
   </UserControl.Styles>
 
   <ItemsControl ItemsSource="{Binding Buttons}">
@@ -118,13 +152,31 @@
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                 <TextBlock Name="NameText" Text="{Binding Name}" FontSize="{DynamicResource FontSizeTitle}" FontWeight="SemiBold"
                            LetterSpacing="0.3" TextTrimming="CharacterEllipsis" />
-                <StackPanel Orientation="Horizontal" Spacing="6">
+                <!-- A grid, not a horizontal StackPanel, so the line is cut short with an ellipsis next to badges -->
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                   <Ellipse Width="9" Height="9" VerticalAlignment="Center"
                            Fill="{Binding DotKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
-                  <TextBlock Name="Sub" Text="{Binding StateLine}" FontSize="{DynamicResource FontSizeCaption}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                  <TextBlock Grid.Column="1" Name="Sub" Text="{Binding StateLine}" FontSize="{DynamicResource FontSizeCaption}" TextTrimming="CharacterEllipsis" />
+                </Grid>
               </StackPanel>
               <StackPanel Name="Right" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <ItemsControl ItemsSource="{Binding BadgeList}" IsVisible="{Binding HasBadges}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="kvm:KvmBadge">
+                      <Border Classes="badge" Classes.strong="{Binding Strong}" Classes.danger="{Binding Danger}" Classes.filled="{Binding OnFilled}"
+                              Classes.home="{Binding Home}" Classes.work="{Binding !Home}">
+                        <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                          <ui:LineIcon Width="16" Height="16" StrokeThickness="2.5" VerticalAlignment="Center"
+                                       Data="{Binding IconKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+                          <TextBlock Text="{Binding Text}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" FontFeatures="tnum" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconKeyboard}" IsVisible="{Binding ShowKeyboard}" />
                 <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconMouse}" IsVisible="{Binding ShowMouse}" />
                 <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconRefresh}" IsVisible="{Binding ShowRefresh}" />

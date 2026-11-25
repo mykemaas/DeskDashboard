@@ -1,0 +1,125 @@
+@page "/integrations"
+@using DeskDashboard.Contracts
+@using DeskDashboard.Core.Integrations
+@using DeskDashboard.Core.Kvm
+@using DeskDashboard.Core.Settings
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject SlackState Slack
+@inject ClaudeUsageState Claude
+@inject IKvmState Kvm
+@inject SettingsStore Store
+@inject IOptionsMonitor<IntegrationOptions> Options
+@inject ISnackbar Snackbar
+
+<PageTitle>Integrations · DeskDashboard</PageTitle>
+<MudText Typo="Typo.h4" GutterBottom="true">Integrations</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Slack and Claude Code are collected on each PC, and each PC decides what leaves it (tray icon → Launchers &amp; Panels… → Integrations).
+    These settings only change how the panel shows them. Slack notifications are kept in memory only.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Slack on the panel</MudText>
+            <MudSwitch T="bool" @bind-Value="_banners" Color="Color.Primary" Label="Banner when a DM or mention arrives" />
+            <MudSwitch T="bool" @bind-Value="_dmsOnly" Color="Color.Primary" Disabled="!_banners" Label="Banners for direct messages only" />
+            <MudNumericField T="int" @bind-Value="_bannerSeconds" Label="Banner shows for (seconds)" Min="2" Max="30" Disabled="!_banners" Style="max-width:220px" />
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">Badges on the KVM buttons always count. No banners while a context panel is showing.</MudText>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Claude Code on the panel</MudText>
+            <MudSwitch T="bool" @bind-Value="_sameAccount" Color="Color.Primary" Label="Home and Work use the same Claude account (share the limit meters)" />
+            <MudStack Row="true" Spacing="3">
+                <MudNumericField T="int" @bind-Value="_warn" Label="Warn at %" Min="1" Max="100" Style="max-width:140px" />
+                <MudNumericField T="int" @bind-Value="_danger" Label="Danger at %" Min="1" Max="100" Style="max-width:140px" />
+            </MudStack>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">At the danger level, the PC's KVM button gets a badge with the session %.</MudText>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3 mb-4" OnClick="SaveAsync">Save</MudButton>
+
+@foreach (var m in Kvm.Current.Machines)
+{
+    var machine = m;
+    var summary = Slack.Summary(machine.Id);
+    var usage = Claude.Get(machine.Id);
+    <MudPaper Outlined="true" Class="pa-4 mb-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-2">
+            <MudText Typo="Typo.h6">@machine.DisplayName</MudText>
+            <MudChip T="string" Size="Size.Small" Color="@(machine.Online ? Color.Success : Color.Default)">@(machine.Online ? "Online" : "Offline")</MudChip>
+        </MudStack>
+        <MudSimpleTable Dense="true" Elevation="0">
+            <tbody>
+                <tr>
+                    <td style="width:160px"><b>Slack</b></td>
+                    <td>
+                        @if (summary.Status is { } status) { <span>@status</span> }
+                        else { <span>@summary.Unseen unseen (@summary.UnseenMentionsAndDms DMs or mentions) · @Slack.Feed().Count(i => string.Equals(i.MachineId, machine.Id, StringComparison.OrdinalIgnoreCase)) recent</span> }
+                    </td>
+                </tr>
+                <tr>
+                    <td><b>Claude Code</b></td>
+                    <td>
+                        @if (usage is null) { <span>No reading yet (the agent sends one once it's updated and connected).</span> }
+                        else
+                        {
+                            <span>@Mode(usage.Mode) · source @usage.Sources · as of @usage.AsOf.ToLocalTime().ToString("g")</span>
+                            @if (usage.Session is { } s) { <span> · session @s.UsedPercent.ToString("0")%</span> }
+                            @if (usage.Week is { } w) { <span> · week @w.UsedPercent.ToString("0")%</span> }
+                            @if (usage.Spend is { } sp) { <span> · spend $@sp.UsedUsd.ToString("0.00")@(sp.LimitUsd is { } l ? $" of ${l:0.00}" : "")@(sp.IsEstimate ? " (est.)" : "")</span> }
+                            @if (usage.Status is { } st) { <div class="text-secondary">@st</div> }
+                        }
+                    </td>
+                </tr>
+            </tbody>
+        </MudSimpleTable>
+    </MudPaper>
+}
+
+@code {
+    private bool _banners, _dmsOnly, _sameAccount;
+    private int _bannerSeconds, _warn, _danger;
+
+    protected override void OnInitialized()
+    {
+        var o = Options.CurrentValue;
+        (_banners, _dmsOnly, _bannerSeconds) = (o.Slack.Banners, o.Slack.DmsOnly, o.Slack.BannerSeconds);
+        (_sameAccount, _warn, _danger) = (o.Claude.SameAccount, o.Claude.WarnPercent, o.Claude.DangerPercent);
+        Slack.Changed += OnChanged;
+        Claude.Changed += OnChanged;
+    }
+
+    private static string Mode(ClaudeMode m) => m switch
+    {
+        ClaudeMode.Subscription => "Subscription",
+        ClaudeMode.GatewaySpend => "Gateway spend limit",
+        ClaudeMode.ApiSpend => "API key",
+        ClaudeMode.CloudSpend => "Cloud",
+        ClaudeMode.NotSignedIn => "Not signed in",
+        _ => "Not connected",
+    };
+
+    private void OnChanged(object? sender, string machineId) => InvokeAsync(StateHasChanged);
+
+    private async Task SaveAsync()
+    {
+        if (_warn >= _danger) { Snackbar.Add("The warn level must be below the danger level.", Severity.Warning); return; }
+        var result = await Store.SaveSectionAsync(IntegrationOptions.SectionName, new IntegrationOptions
+        {
+            Slack = new SlackDisplayOptions { Banners = _banners, DmsOnly = _dmsOnly, BannerSeconds = Math.Clamp(_bannerSeconds, 2, 30) },
+            Claude = new ClaudeDisplayOptions { SameAccount = _sameAccount, WarnPercent = _warn, DangerPercent = _danger },
+        });
+        Snackbar.Add(result.Saved ? "Saved." : "Couldn't save.", result.Saved ? Severity.Success : Severity.Error);
+    }
+
+    public void Dispose()
+    {
+        Slack.Changed -= OnChanged;
+        Claude.Changed -= OnChanged;
+    }
+}

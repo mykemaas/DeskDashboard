@@ -1,0 +1,17 @@
+<!-- Claude Code usage (plan/13-claude-code-usage.md § Widget): one row per PC, sharing the height. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cc="using:DeskDashboard.Widgets.ClaudeUsage"
+             x:Class="DeskDashboard.Widgets.ClaudeUsage.ClaudeUsageWidgetView"
+             x:DataType="cc:ClaudeUsageWidgetViewModel">
+  <ItemsControl ItemsSource="{Binding Rows}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate><UniformGrid Columns="1" RowSpacing="10" /></ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="cc:ClaudeRowViewModel">
+        <cc:ClaudeRowView />
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

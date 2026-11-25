@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using DeskDashboard.Contracts;
 using DeskDashboard.Core.ContextPanels;
+using DeskDashboard.Core.Integrations;
 using DeskDashboard.Core.Kvm;
 using DeskDashboard.Core.PcControl;
 using Microsoft.AspNetCore.Authentication;
@@ -121,7 +122,8 @@ public static class KvmApi
 
 /// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
 [Authorize(Policy = KvmApi.AgentPolicy)]
-public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, ContextPanelState panels, AgentConnections connections, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, ContextPanelState panels, SlackState slack,
+    ClaudeUsageState claude, AgentConnections connections, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
 {
     private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
 
@@ -164,6 +166,12 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcContro
     public Task Icon(IconDto icon) => Check(pc.AddIcon(icon));
 
     public Task ActiveProfile(ActiveProfileDto active) => Check(panels.Set(MachineId, active));
+
+    public Task SlackNotification(SlackNotificationDto notification) => Check(slack.Add(MachineId, notification));
+
+    public Task SlackSummary(SlackSummaryDto summary) => Check(slack.SetSummary(MachineId, summary));
+
+    public Task ClaudeUsage(ClaudeUsageDto usage) => Check(claude.Set(MachineId, usage));
 
     private static Task Check(string? error) => error is null ? Task.CompletedTask : throw new HubException(error);
 

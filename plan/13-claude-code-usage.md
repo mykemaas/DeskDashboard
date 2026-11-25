@@ -41,8 +41,8 @@ flowchart LR
 ### 1. Statusline relay (main source)
 
 - When you turn it on in the agent editor (**Claude Code → Connect**), the agent sets `statusLine` in `%USERPROFILE%\.claude\settings.json` to a tiny relay, `ddstatus.exe`.
-  - The relay is published with NativeAOT so it starts in about 10 ms. A status line runs often.
-  - **Your existing status line keeps working.** If one was configured, the agent saves its command, and the relay runs it with the same stdin and prints its output. Disconnecting puts the original setting back.
+  - The relay is a trimmed single-file exe that starts in about 30 ms (NativeAOT would be ~10 ms but needs the C++ build tools). A status line runs often.
+  - **Your existing status line keeps working.** If one was configured, the agent saves it, and the new command runs it *after* the relay in the same shell: `"…/ddstatus.exe" --tee | (your command)`; the relay passes stdin through. Disconnecting puts the original setting back. *(As built, Phase 5B; the plan had the relay start the command itself, which means guessing Claude Code's shell.)*
   - The relay sends the JSON to the agent over a named pipe (`\\.\pipe\DeskDashboard.ClaudeStatus`), fire-and-forget, so a missing agent never slows Claude Code down.
 - The agent keeps the latest reading per session and for the account:
   - **Limits** (`five_hour`, `seven_day`, `spend_limit`) are account-wide, so the newest reading from any session wins.

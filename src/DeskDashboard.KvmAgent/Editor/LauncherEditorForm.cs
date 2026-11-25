@@ -31,12 +31,14 @@ internal sealed class LauncherEditorForm : Form
     private readonly Panel _props = new() { Dock = DockStyle.Fill, Padding = new Padding(14) };
     private readonly PanelStore? _panelStore;
     private readonly PanelsPage? _panels;
+    private readonly IntegrationsPage? _integrations;
     private Control _launchersPage = null!;
     private ListBox _nav = null!;
     private bool _loading;
     private bool _dirty;
 
-    public LauncherEditorForm(LauncherStore store, ShellLauncher shell, string machineName, PanelStore? panels = null, ActionRunner? runner = null)
+    public LauncherEditorForm(LauncherStore store, ShellLauncher shell, string machineName, PanelStore? panels = null, ActionRunner? runner = null,
+        DeskDashboard.KvmAgent.Integrations.IntegrationSettingsStore? integrations = null)
     {
         _store = store;
         _shell = shell;
@@ -47,6 +49,11 @@ internal sealed class LauncherEditorForm : Form
             _panels = new PanelsPage(panels, runner) { Visible = false };
             _panels.Status += (text, warn) => SetStatus(text, warn);
             panels.Changed += OnPanelStoreChanged;
+        }
+        if (integrations is not null)
+        {
+            _integrations = new IntegrationsPage(integrations) { Visible = false };
+            _integrations.Status += (text, warn) => SetStatus(text, warn);
         }
         Text = $"Launchers & Panels ({machineName})";
         Size = new Size(1240, 720);
@@ -78,7 +85,9 @@ internal sealed class LauncherEditorForm : Form
         _launchersPage = body;
 
         var nav = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, BorderStyle = BorderStyle.None, ItemHeight = 28, DrawMode = DrawMode.OwnerDrawFixed };
-        nav.Items.AddRange(_panels is null ? ["Launchers"] : ["Launchers", "Panels"]);
+        nav.Items.Add("Launchers");
+        if (_panels is not null) nav.Items.Add("Panels");
+        if (_integrations is not null) nav.Items.Add("Integrations");
         nav.SelectedIndex = 0;
         nav.DrawItem += (_, e) =>
         {
@@ -86,12 +95,13 @@ internal sealed class LauncherEditorForm : Form
             e.DrawBackground();
             TextRenderer.DrawText(e.Graphics, nav.Items[e.Index].ToString(), e.Font, e.Bounds, e.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
         };
-        nav.SelectedIndexChanged += (_, _) => ShowPage(nav.SelectedIndex == 1);
+        nav.SelectedIndexChanged += (_, _) => ShowPage(nav.SelectedItem as string ?? "Launchers");
         _nav = nav;
         outer.Controls.Add(nav, 0, 0);
         var host = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
         host.Controls.Add(body);
         if (_panels is not null) host.Controls.Add(_panels);
+        if (_integrations is not null) host.Controls.Add(_integrations);
         outer.Controls.Add(host, 1, 0);
 
         var center = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
@@ -146,14 +156,17 @@ internal sealed class LauncherEditorForm : Form
     /// <summary>Opens on the Panels page ("KvmAgent editor panels").</summary>
     public void ShowPanelsPage()
     {
-        if (_panels is not null) _nav.SelectedIndex = 1;
+        if (_panels is not null) _nav.SelectedItem = "Panels";
     }
 
-    private void ShowPage(bool panels)
+    private void ShowPage(string page)
     {
-        panels &= _panels is not null;
-        _launchersPage.Visible = !panels;
+        var panels = page == "Panels" && _panels is not null;
+        var integrations = page == "Integrations" && _integrations is not null;
+        _launchersPage.Visible = !panels && !integrations;
         if (_panels is not null) _panels.Visible = panels;
+        if (_integrations is not null) _integrations.Visible = integrations;
+        if (integrations) { SetStatus("Slack and Claude Code on this PC: changes save as you make them"); return; }
         if (!panels) { SetStatus(_store.Path); return; }
         if (_panelStore!.LastError is { } error) SetStatus($"{PanelStore.FileName} wasn't loaded: {error}", warn: true);
         else SetStatus(_panelStore.Path);

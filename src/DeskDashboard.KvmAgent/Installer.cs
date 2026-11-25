@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using DeskDashboard.KvmAgent.Integrations;
 
 namespace DeskDashboard.KvmAgent;
 
@@ -48,6 +49,18 @@ public static class Installer
         {
             File.Copy(source, InstalledExe, overwrite: true);
             steps.Add($"Copied the agent to {InstalledExe}");
+            // The Claude Code status line relay (Phase 5B), when the package has it. Claude Code may be running it right
+            // now, so retry briefly; an old copy keeps working if it can't be replaced.
+            var relay = Path.Combine(Path.GetDirectoryName(source)!, ClaudeConnector.RelayFileName);
+            if (File.Exists(relay))
+            {
+                for (var attempt = 0; ; attempt++)
+                {
+                    try { File.Copy(relay, Path.Combine(InstallDir, ClaudeConnector.RelayFileName), overwrite: true); break; }
+                    catch (IOException) when (attempt < 10) { Thread.Sleep(100); }
+                    catch (IOException) { steps.Add("Couldn't update ddstatus.exe (in use); the old one keeps working"); break; }
+                }
+            }
         }
         if (configPath is not null && !string.Equals(Path.GetFullPath(configPath), Path.GetFullPath(InstalledConfig), StringComparison.OrdinalIgnoreCase))
         {

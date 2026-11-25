@@ -47,6 +47,8 @@ public sealed class ContextPanelTests
             Sent.Add($"{m} {p}/{b}");
             return Task.FromResult(Result);
         }
+        public Task<CommandResult> OpenSlackAsync(string m, string? id, CancellationToken ct = default) => Task.FromResult(CommandResult.Done);
+        public Task SlackSeenAsync() => Task.CompletedTask;
     }
 
     private sealed class Options(ContextPanelOptions value) : IOptionsMonitor<ContextPanelOptions>

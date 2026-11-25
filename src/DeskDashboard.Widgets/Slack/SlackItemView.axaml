@@ -1,0 +1,45 @@
+<!-- A Slack item (plan/design/02-components.md § Slack item): 4 px left border in the PC's accent, a 32 px round kind
+     icon, sender in bold and the conversation, the preview (or "Preview off on Work" in italic), the PC tag and age.
+     Seen items at 70 %. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:slack="using:DeskDashboard.Widgets.Slack"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Slack.SlackItemView"
+             x:DataType="slack:SlackItemViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.item.home"><Setter Property="BorderBrush" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="Border.item.work"><Setter Property="BorderBrush" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="TextBlock.tag.home"><Setter Property="Foreground" Value="{DynamicResource HomeBrush}" /></Style>
+    <Style Selector="TextBlock.tag.work"><Setter Property="Foreground" Value="{DynamicResource WorkBrush}" /></Style>
+    <Style Selector="Border.item.seen"><Setter Property="Opacity" Value="0.7" /></Style>
+    <Style Selector="TextBlock.result"><Setter Property="Foreground" Value="{DynamicResource OkBrush}" /></Style>
+    <Style Selector="TextBlock.result.failed"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+  </UserControl.Styles>
+  <Border Classes="item" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" Classes.seen="{Binding Seen}"
+          MinHeight="50" Background="{DynamicResource Surface2Brush}" BorderThickness="4,0,0,0" CornerRadius="12" Padding="10,6,14,6">
+    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <Border Grid.Column="0" Width="32" Height="32" CornerRadius="16" Background="{DynamicResource Surface3Brush}" VerticalAlignment="Center">
+        <ui:LineIcon Width="18" Height="18" Foreground="{DynamicResource Text2Brush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                     Data="{Binding KindIcon, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+      </Border>
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="{Binding Sender}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+          <TextBlock Text="{Binding Conversation}" FontSize="15" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis" MaxWidth="220" />
+        </StackPanel>
+        <TextBlock Text="{Binding PreviewText}" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text2Brush}"
+                   IsVisible="{Binding HasPreview}" />
+        <TextBlock Text="{Binding PreviewText}" FontSize="14" FontStyle="Italic" Foreground="{DynamicResource Text3Brush}"
+                   IsVisible="{Binding !HasPreview}" />
+      </StackPanel>
+      <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
+        <TextBlock Classes="tag" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" Text="{Binding MachineName}"
+                   FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Right" />
+        <TextBlock Text="{Binding Age}" FontSize="13" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Right" />
+        <TextBlock Classes="result" Classes.failed="{Binding Failed}" Text="{Binding Result}" FontSize="13" HorizontalAlignment="Right"
+                   IsVisible="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

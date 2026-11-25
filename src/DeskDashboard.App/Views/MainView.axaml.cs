@@ -34,6 +34,21 @@ public partial class MainView : UserControl
         }
     }
 
+    /// <summary>Connects the Slack banner to the app's services; tapping it opens the Slack feed.</summary>
+    public void ConnectSlackBanner(IServiceProvider services)
+    {
+        var slack = services.GetService(typeof(DeskDashboard.Core.Integrations.SlackState)) as DeskDashboard.Core.Integrations.SlackState;
+        var kvm = services.GetService(typeof(DeskDashboard.Core.Kvm.IKvmState)) as DeskDashboard.Core.Kvm.IKvmState;
+        var pc = services.GetService(typeof(DeskDashboard.Core.PcControl.IPcControl)) as DeskDashboard.Core.PcControl.IPcControl;
+        if (slack is null || kvm is null || pc is null) return;
+        Banner.Options = services.GetService(typeof(Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Integrations.IntegrationOptions>))
+            as Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Integrations.IntegrationOptions>;
+        Banner.Kvm = kvm;
+        Banner.ContextPanel = Context.Panel;
+        Banner.OpenFeed = () => Overlay.Service?.Show(new DeskDashboard.Widgets.Slack.SlackFeedViewModel(slack, kvm, pc));
+        Banner.Slack = slack;
+    }
+
     /// <summary>Connects the context layer to the app's context-panel view model.</summary>
     public ContextPanelViewModel? ContextPanel
     {

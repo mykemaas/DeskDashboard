@@ -154,14 +154,14 @@ flowchart LR
 
 Needs the agent command channel (Phase 4). The huddle panel also needs context panels (Phase 5).
 
-- [ ] Spike: Windows notification listener from the tray agent (sparse MSIX package identity, consent prompt); confirm Slack toasts give sender, conversation and text
-- [ ] Agent: Slack collector (source A), unseen count reset on Slack foreground, `ShowPreview` off by default; *(optional)* source B through a personal Slack app with a DPAPI-protected user token
-- [ ] Pi: `SlackService` (in memory only, the latest 50 per PC); KVM button badges; arrival banner with the quiet rules; Slack widget and feed overlay; **Open in Slack** on the right PC
-- [ ] Slack huddle profile in the starter templates ([11](11-context-panels.md#slack-huddle-profile)); 🔬 verify the huddle shortcuts
-- [ ] Agent: `ddstatus.exe` status line relay (NativeAOT; wraps and restores the user's own `statusLine`; settings backup), named pipe to the agent
-- [ ] Agent: localhost OTLP/HTTP JSON receiver for `claude_code.api_request` cost; `claude auth status` mode detection; monthly budget setting; optional Usage and Cost Analytics API with a DPAPI-protected key
-- [ ] Pi: `ClaudeUsageService` (merges readings, handles resets and staleness, "same account" option); `claude-usage` widget, detail overlay, KVM button badge at 90% or more
-- [ ] Work page (page 3) layout; admin Integrations page for Slack and Claude Code
+- [x] ~~Spike: Windows notification listener~~ **Replaced** by reading Windows' notification database (no package identity or admin; you chose it, 2026-11-25); Slack toasts give workspace, sender or channel, text and a deep link
+- [x] Agent: Slack collector (source A), unseen count reset on Slack foreground, `ShowPreview` off by default; *(optional, not built)* source B through a personal Slack app with a DPAPI-protected user token
+- [x] Pi: Slack state (in memory only, the latest 50 per PC); KVM button badges; arrival banner with the quiet rules; Slack widget and feed overlay; **Open in Slack** on the right PC
+- [x] Slack huddle profile in the starter templates (Phase 5) ([11](11-context-panels.md#slack-huddle-profile)); 🔬 verify the huddle shortcuts
+- [x] Agent: `ddstatus.exe` status line relay (trimmed single-file, ~32 ms; wraps and restores the user's own `statusLine`; settings backup), named pipe to the agent
+- [x] Agent: localhost OTLP/HTTP JSON receiver for `claude_code.api_request` cost; `claude auth status` mode detection; monthly budget setting; *(optional, not built)* Usage and Cost Analytics API with a DPAPI-protected key
+- [x] Pi: Claude usage state (merges readings, handles resets and staleness, "same account" option); `claude-usage` widget, detail overlay, KVM button badge at 90% or more
+- [x] Work page (page 3) layout; admin Integrations page for Slack and Claude Code
 - [ ] Spike: does `rate_limits` appear in the status line for Team and Enterprise seats?
 
 **Exit criteria:** a Slack DM to Work while Home is selected shows a badge on Work and a banner, without the preview. Opening Slack on Work clears the badge. Running Claude Code on Home (subscription) shows its session and weekly meters with the right reset times. Work (API key) shows its estimated month-to-date spend against the budget.
