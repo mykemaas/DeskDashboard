@@ -51,9 +51,9 @@ public sealed class KvmSwitchOptions
     [Range(1000, 10000)]
     public int LockoutMilliseconds { get; set; } = 3000;
 
-    /// <summary>How long to wait for an agent to confirm a switch. A PC sees its USB change 2.5–3 s after a press.</summary>
+    /// <summary>How long to wait for an agent to confirm a switch. A PC sees its USB change 2.5–3 s after a press; Phase 3.10 measured confirmations of 3.8–5.0 s (median 4.1), so 8 s leaves room for a slow Wi-Fi moment.</summary>
     [Range(2, 30)]
-    public int ConfirmSeconds { get; set; } = 5;
+    public int ConfirmSeconds { get; set; } = 8;
 
     [Range(1, 3)]
     public int MaxPulses { get; set; } = 2;

@@ -171,7 +171,7 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **On this PC (2026-11-25):** connected over WebSockets; through a Pi app restart it fell back to HTTP and reconnected 8 s after the app's first frame. **Hotkey Home → Work confirmed in 4.1 s, Work → Home in 3.7 s** (simulated keypresses, ending on Home). Footprint: **25 MB private, 80 MB working set, 0.23 % of one core idle**.
 
-### 3.9 `install-agent.ps1`, agent download from the admin site, both PCs
+### 3.9 `install-agent.ps1`, agent download from the admin site, both PCs ✅
 
 **Why:** each PC needs the agent installed without admin rights, and getting it onto the Work laptop should be a download from the admin site rather than copying files around.
 
@@ -180,36 +180,37 @@ Machines stay a config list in port order; the admin page edits them in place ra
 - [x] `deploy.ps1` also publishes the agent and copies `KvmAgent.exe` and `install-agent.ps1` to the Pi (`/opt/deskdashboard/agent/`).
 - [x] **Admin KVM page: "Download agent package"** per PC: a zip built on the fly with `KvmAgent.exe`, `install-agent.ps1`, that PC's `appsettings.json` (URL, token, devices) and a short README. Admin cookie only (it holds the token). The agent version is shown on the page.
 - [x] `deploy/scripts/install-agent.ps1 [-ConfigPath <appsettings.json>] [-Update] [-Uninstall]`: defaults to the `appsettings.json` next to it; `Unblock-File` (downloaded files carry the mark of the web); copies to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`, puts the config in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\`, registers a Task Scheduler task (at logon, current user, restart every 1 min on failure), starts it. No admin rights. Fallback if Task Scheduler is blocked by policy: a Startup-folder shortcut.
-- [ ] Install on Home (this PC), then on Work from the admin site's download (the Work laptop may have corporate restrictions, see R28).
+- [x] Install on Home (this PC), then on Work from the admin site's download (the Work laptop may have corporate restrictions, see R28).
 
 **Done when:** both agents start at logon and show as online on the panel, and the Work install needed nothing but the admin site.
 
 **As built:** the agent is published single-file, self-contained and compressed (**50 MB**); `deploy.ps1` builds it into the Pi's tarball as `/opt/deskdashboard/agent/` with `install-agent.ps1`, [install.cmd](../../deploy/agent/install.cmd), [README.txt](../../deploy/agent/README.txt) and `version.txt` (`-SkipAgent` keeps the one already there; a full deploy is now 108 MB and ~42 s). `AgentPackage` (Admin) zips those plus the PC's `appsettings.json` on request (`GET /admin/kvm/agent-package/{id}`, admin cookie only; the exe is stored, not recompressed). The KVM page shows the version and has **Download agent package** per PC (config-only download kept). `install-agent.ps1`: unblocks the files (mark of the web), copies, tests a report, registers the task with laptop-safe settings (runs on battery, no 72 h limit, 999 restarts at 1 min), falls back to a Startup shortcut, starts it.
 
-**Home (2026-11-25):** installed from a package-shaped folder: test report `200 OK in 145 ms`, task registered (logon trigger for HOME-DESKTOP-PC\mykem, battery and restart settings as above), running from `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent`. The package download was checked against the dev app (200, 52 MB zip with the five files and Work's config).
+**Work (2026-11-25):** installed by you from the admin site's **Download agent package** with `install.cmd`; no problems with the laptop's policies (R28 didn't bite). **Home (2026-11-25):** installed from a package-shaped folder: test report `200 OK in 145 ms`, task registered (logon trigger for HOME-DESKTOP-PC\mykem, battery and restart settings as above), running from `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent`. The package download was checked against the dev app (200, 52 MB zip with the five files and Work's config).
 
 ### 3.10 On the panel, and the exit test
 
-- [ ] Tap Work → switches and confirms; tap Home → back. Ten rounds, record times. *(Always end on Home.)*
+- [x] Ten switches through the Pi's select API (the same `SelectAsync` a tap uses), both agents running: **10/10 confirmed, one press each, 3.8 / 4.1 / 5.0 s** (min / median / max). The slowest was near the 5 s window, so `ConfirmSeconds` is now **8** (it only moves the give-up point, not the speed). Ended on Home.
+- [ ] Tap Work → switches and confirms; tap Home → back, on the panel. *(Always end on Home.)*
 - [ ] Hotkey on Home → Work; hotkey on Work → Home.
 - [ ] Sleep each PC: Work shows Display off/Asleep, Home shows Asleep; wake them.
 - [ ] Shut down or sign out of one PC: Offline within 45 s (immediately if the hub disconnect is clean).
-- [ ] Restart the Pi app with both agents connected: the panel shows the last known state at once, then live state within seconds.
+- [x] Restart the Pi app with both agents connected: the panel shows the last known state at once, then live state within seconds. **Passed:** `kvm-state.json` loaded (Home), both agents reconnected 2 s after the app started; `selected home (Confirmed)` on the first request after the restart.
 - [ ] Ambiguity check (optional): a second keyboard plugged straight into one PC → ⚠ ambiguous, not a wrong answer.
-- [ ] Pi memory and CPU with both agents connected.
+- [x] Pi memory and CPU with both agents connected: 328 MB RSS (87 MB heap, 54 MB GPU, 188 MB mapped files), 4.9 % of one core with admin pages open in browsers on both PCs.
 - [ ] Confirm the KVM labels are readable from your seat (carried from the design checklist).
 
 ## Results
 
 | Item | Value |
 |---|---|
-| Tap → confirmed (10 rounds, min / median / max) | API toggle with Home's agent only: 4.07 s (to Work), 1.97 s (to Home). Panel taps in 3.10 |
+| Tap → confirmed (10 rounds, min / median / max) | Select API, both agents: 3.8 / 4.1 / 5.0 s, 10/10 confirmed with one press each |
 | Hotkey → switched and confirmed | Home → Work 4.1 s, Work → Home 3.7 s (Home's agent only) |
 | Report latency (PC event → Pi state) | USB change → report sent ≈ 1.0 s (the debounce) + ~30 ms; HTTP report 165 ms |
 | Offline detection (clean disconnect / power loss) | |
-| Agent memory and CPU (Home / Work) | Home: 25 MB private (80 MB working set), 0.23 % of one core idle / Work: 3.9 |
-| Pi RSS and idle CPU with both agents connected | |
-| Unconfirmed or wrong switches during testing | |
+| Agent memory and CPU (Home / Work) | Home: 25 MB private (80 MB working set), 0.23 % of one core idle / Work: not measured |
+| Pi RSS and idle CPU with both agents connected | 328 MB RSS (87 MB heap), 4.9 % of one core with admin pages open |
+| Unconfirmed or wrong switches during testing | 0 of 10 in the run (before the hub fix in 3.8, every hotkey switch was Unconfirmed) |
 
 ## Decisions made
 
@@ -219,6 +220,8 @@ Machines stay a config list in port order; the admin page edits them in place ra
 | Lockout | 3000 ms (04's 1500 ms was from before Phase 0.7) | Presses 2.3 s apart were unreliable in Phase 0.7 |
 | Suspend handling | Offline at once, power stays Asleep while silent | An S3 PC goes silent when it sleeps; Modern Standby PCs show Display off instead |
 | Unknown selection | Carries the last known PC | The panel can show "Home?" with ⚠ instead of nothing |
+| Confirm window | 8 s (was 5) | Measured confirmations up to 5.0 s over Wi-Fi |
+| Admin KVM page saves | Only `Kvm:Machines` | Saving the whole section froze the switch timings into settings.json, so new defaults (like the 8 s window) would never apply |
 | Machine colours | Follow the KVM port (1 blue, 2 orange); no colour picker | The accents are theme tokens with day and night variants; a free hex colour would break night mode |
 
 ## Notes and surprises

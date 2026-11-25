@@ -233,17 +233,13 @@
             Snackbar.Add("Two PCs can't use the same KVM port.", Severity.Warning);
             return false;
         }
-        var current = Options.CurrentValue;
-        var updated = new KvmOptions
+        // Only the PC list: writing the whole section would freeze the switch timings and other defaults into
+        // settings.json, so later changes to their defaults would never take effect.
+        var machines = _edit.Select(m => new KvmMachine
         {
-            StaleAfterSeconds = current.StaleAfterSeconds,
-            Switch = current.Switch,
-            Machines = _edit.Select(m => new KvmMachine
-            {
-                Id = m.Id, DisplayName = m.DisplayName.Trim(), Port = m.Port, Accent = m.Accent, Token = m.Token,
-            }).ToList(),
-        };
-        var result = await Store.SaveSectionAsync(KvmOptions.SectionName, updated);
+            Id = m.Id, DisplayName = m.DisplayName.Trim(), Port = m.Port, Accent = m.Accent, Token = m.Token,
+        }).ToList();
+        var result = await Store.SaveSectionAsync($"{KvmOptions.SectionName}:{nameof(KvmOptions.Machines)}", machines);
         if (!result.Saved) Snackbar.Add(string.Join(" ", result.Errors.Select(e => e.ErrorMessage)), Severity.Error);
         return result.Saved;
     }

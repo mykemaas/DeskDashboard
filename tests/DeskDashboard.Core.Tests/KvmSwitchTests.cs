@@ -118,7 +118,7 @@ public sealed class KvmSwitchTests : IDisposable
 
         Assert.Equal(SwitchOutcome.Unconfirmed, result.Outcome);
         Assert.Equal(1, _driver.Pulses);
-        Assert.Contains("5 s", result.Message);
+        Assert.Contains("8 s", result.Message);
         Assert.Null(_state.Current.SwitchingTo);
     }
 
