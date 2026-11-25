@@ -461,7 +461,9 @@ public static class Program
             var latest = source.LatestOrder();
             var toasts = source.ReadAfter(Math.Max(0, latest - 100_000), 500);
             var parsed = toasts.Select(t => SlackToastParser.Parse(t.Xml)).ToList();
-            Console.WriteLine($"Slack toasts stored: {toasts.Count}, readable: {parsed.Count(p => p is not null)}, with a deep link: {parsed.Count(p => p?.DeepLink is not null)}");
+            Console.WriteLine($"Slack toasts stored: {toasts.Count}, readable: {parsed.Count(p => p is not null)}, with a deep link: {parsed.Count(p => p?.DeepLink is not null)}, with message text: {parsed.Count(p => p?.Text.Length > 0)}");
+            if (parsed.Count > 0 && parsed.All(p => p is null || p.Text.Length == 0))
+                Console.WriteLine("  None carry message text: Slack is probably set to hide it in notifications (Slack → Preferences → Notifications → \"Include a preview of the message in each notification\").");
             foreach (var g in parsed.Where(p => p is not null).GroupBy(p => p!.Kind)) Console.WriteLine($"  {g.Key}: {g.Count()}");
             Console.WriteLine($"Newest: {(toasts.Count > 0 ? toasts[^1].At.ToLocalTime().ToString("g") : "none")}");
             return 0;

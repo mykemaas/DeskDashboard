@@ -150,7 +150,8 @@ public sealed class SlackCollector : IDisposable
     private readonly ILogger _logger;
     private readonly TimeProvider _time;
     private readonly object _gate = new();
-    private readonly List<(SlackNotificationDto Dto, string? Link)> _recent = [];
+    /// <summary>The last few toasts as read, so a settings change (previews, kinds) can resend them as they now should be.</summary>
+    private readonly List<(RawToast Raw, ParsedToast Parsed)> _recent = [];
     private ITimer? _timer;
     private long _lastOrder = -1;
     private int _unseen;
@@ -168,7 +169,8 @@ public sealed class SlackCollector : IDisposable
         _openUrl = openUrl ?? OpenWithShell;
         _logger = logger ?? NullLogger.Instance;
         _time = time ?? TimeProvider.System;
-        _settings.Changed += (_, _) => _ = PushSummaryAsync(force: true);
+        // Previews or kinds changed: resend the recent ones (the Pi replaces what it has), and the summary.
+        _settings.Changed += (_, _) => _ = PublishAllAsync();
     }
 
     public SlackSummaryDto Summary
@@ -236,16 +238,25 @@ public sealed class SlackCollector : IDisposable
     /// <summary>Parses and keeps a toast; returns the notification if its kind is one you chose.</summary>
     private SlackNotificationDto? Remember(RawToast t, SlackSettings settings)
     {
-        if (SlackToastParser.Parse(t.Xml) is not { } p || !settings.Kinds.Contains(p.Kind)) return null;
-        var preview = settings.ShowPreview && p.Text.Length > 0 ? Clip(p.Text, SlackNotificationDto.MaxPreview) : null;
-        var dto = new SlackNotificationDto(t.Order.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Clip(p.Workspace, 80), Clip(p.Conversation, 80), Clip(p.Sender, 80), preview, p.Kind, t.At, p.DeepLink is not null);
+        if (SlackToastParser.Parse(t.Xml) is not { } p) return null;
         lock (_gate)
         {
-            _recent.Add((dto, p.DeepLink));
+            _recent.Add((t, p));
             if (_recent.Count > Recent) _recent.RemoveAt(0);
         }
-        return dto;
+        return Build(t, p, settings);
+    }
+
+    /// <summary>
+    /// What the Pi gets for a toast under the current settings, or null if its kind isn't wanted. With previews on, a
+    /// toast without text (Slack itself set to hide message text) gets an empty preview, so the panel can say so.
+    /// </summary>
+    private static SlackNotificationDto? Build(RawToast t, ParsedToast p, SlackSettings settings)
+    {
+        if (!settings.Kinds.Contains(p.Kind)) return null;
+        var preview = settings.ShowPreview ? Clip(p.Text, SlackNotificationDto.MaxPreview) : null;
+        return new SlackNotificationDto(t.Order.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Clip(p.Workspace, 80), Clip(p.Conversation, 80), Clip(p.Sender, 80), preview, p.Kind, t.At, p.DeepLink is not null);
     }
 
     private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
@@ -275,8 +286,9 @@ public sealed class SlackCollector : IDisposable
     /// <summary>After a hub (re)connect: the summary and the recent notifications again (the Pi keeps them in memory only).</summary>
     public async Task PublishAllAsync()
     {
+        var settings = _settings.Current.Slack;
         List<SlackNotificationDto> recent;
-        lock (_gate) recent = [.. _recent.Select(r => r.Dto)];
+        lock (_gate) recent = settings.Enabled ? [.. _recent.Select(r => Build(r.Raw, r.Parsed, settings)).OfType<SlackNotificationDto>()] : [];
         foreach (var n in recent) await _push(nameof(IAgentHub.SlackNotification), n);
         await PushSummaryAsync(force: true);
     }
@@ -296,7 +308,7 @@ public sealed class SlackCollector : IDisposable
     public CommandResult Open(string? notificationId)
     {
         string? link;
-        lock (_gate) link = _recent.FirstOrDefault(r => r.Dto.Id == notificationId).Link;
+        lock (_gate) link = _recent.FirstOrDefault(r => r.Raw.Order.ToString(System.Globalization.CultureInfo.InvariantCulture) == notificationId).Parsed?.DeepLink;
         var ok = _openUrl(link ?? "slack://open");
         if (ok) ClearUnseen();
         return ok ? CommandResult.Done : new CommandResult(CommandOutcome.Failed, "Couldn't open Slack on this PC.");

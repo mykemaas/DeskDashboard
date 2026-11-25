@@ -84,6 +84,11 @@ public sealed class ClaudeUsageCollector : IDisposable
     private readonly string _ledgerPath;
     private readonly object _gate = new();
     private readonly Dictionary<string, StatusReading> _sessions = [];
+
+    /// <summary>Sessions seen only through telemetry (VS Code, the desktop app, headless runs: no status line).</summary>
+    private readonly Dictionary<string, (string? Model, DateTimeOffset At, decimal Cost)> _otelSessions = [];
+    private bool _loggedStatusLine;
+    private bool _loggedOtel;
     private readonly ITimer _pushTimer;
     private ITimer? _tick;
     private StatusReading? _limits;
@@ -138,6 +143,12 @@ public sealed class ClaudeUsageCollector : IDisposable
     {
         if (StatusReading.Parse(json, _time.GetUtcNow()) is not { } r) return;
         bool newSession;
+        if (!_loggedStatusLine)
+        {
+            _loggedStatusLine = true;
+            _logger.LogInformation("Claude Code status line readings are arriving (limits: {Limits})",
+                r.FiveHour is not null || r.SevenDay is not null ? "yes" : r.Spend is not null ? "spend limit" : "not in this reading");
+        }
         lock (_gate)
         {
             newSession = !_sessions.ContainsKey(r.SessionKey);
@@ -157,8 +168,18 @@ public sealed class ClaudeUsageCollector : IDisposable
     /// <summary>Costs from the OTLP receiver.</summary>
     public void OnApiRequests(IReadOnlyList<ApiRequestCost> costs)
     {
+        if (!_loggedOtel)
+        {
+            _loggedOtel = true;
+            _logger.LogInformation("Claude Code telemetry is arriving ({Count} request(s) in the first batch)", costs.Count);
+        }
         lock (_gate)
         {
+            foreach (var c in costs.Where(c => c.SessionKey is not null))
+            {
+                var before = _otelSessions.GetValueOrDefault(c.SessionKey!);
+                _otelSessions[c.SessionKey!] = (c.Model ?? before.Model, c.At > before.At ? c.At : before.At, before.Cost + c.CostUsd);
+            }
             RollMonth();
             var days = new Dictionary<string, decimal>(_ledger.OtelDays);
             var total = _ledger.OtelTotal;
@@ -183,6 +204,7 @@ public sealed class ClaudeUsageCollector : IDisposable
         {
             RollMonth();
             foreach (var old in _sessions.Where(s => now - s.Value.At > ActiveFor).Select(s => s.Key).ToList()) _sessions.Remove(old);
+            foreach (var old in _otelSessions.Where(s => now - s.Value.At > ActiveFor).Select(s => s.Key).ToList()) _otelSessions.Remove(old);
             var limits = _limits;
             var mode = settings.Mode ?? (_authKnown ? MapAuth(_authMethod, limits) : limits?.FiveHour is not null ? ClaudeMode.Subscription : ClaudeMode.NotConnected);
             if (mode is ClaudeMode.Subscription && limits is { Spend: not null, FiveHour: null, SevenDay: null }) mode = ClaudeMode.GatewaySpend;
@@ -195,15 +217,24 @@ public sealed class ClaudeUsageCollector : IDisposable
                     _ledger.HasOtel ? _ledger.OtelTotal : _ledger.StatusLineTotal,
                     settings.MonthlyBudgetUsd, _ledger.Month, true, settings.MonthlyBudgetUsd is null ? "none" : "budget",
                     TodayUsd: _ledger.HasOtel ? _ledger.OtelDays.GetValueOrDefault(now.ToLocalTime().ToString("yyyy-MM-dd")) : null),
+                // A subscription without limit readings (no terminal session): this month's usage at API prices, as a guide.
+                ClaudeMode.Subscription when limits?.FiveHour is null && limits?.SevenDay is null && _ledger.HasOtel => new SpendReading(
+                    _ledger.OtelTotal, null, _ledger.Month, true, "api-value",
+                    TodayUsd: _ledger.OtelDays.GetValueOrDefault(now.ToLocalTime().ToString("yyyy-MM-dd"))),
                 _ => null,
             };
-            var sessions = _sessions.Values.OrderByDescending(s => s.At).Take(ClaudeUsageDto.MaxSessions)
-                .Select(s => new ClaudeSessionDto(s.SessionKey, Clip(s.Name, 80), Clip(s.Model, 64) ?? "Claude", s.ContextPercent, s.CostUsd, s.At)).ToList();
+            var sessions = _sessions.Values
+                .Select(s => new ClaudeSessionDto(s.SessionKey, Clip(s.Name, 80), Clip(s.Model, 64) ?? "Claude", s.ContextPercent, s.CostUsd, s.At))
+                .Concat(_otelSessions.Where(o => !_sessions.ContainsKey(o.Key))
+                    .Select(o => new ClaudeSessionDto(o.Key, null, Clip(o.Value.Model, 64) ?? "Claude", null, o.Value.Cost, o.Value.At)))
+                .OrderByDescending(s => s.LastActivity).Take(ClaudeUsageDto.MaxSessions).ToList();
             var sources = string.Join("+", new[] { limits is not null || _sessions.Count > 0 ? "statusline" : null, _ledger.HasOtel ? "otel" : null }.Where(x => x is not null));
             var status = mode switch
             {
                 ClaudeMode.NotConnected => "Connect Claude Code in the agent's editor (Integrations).",
                 ClaudeMode.NotSignedIn => "Claude Code isn't signed in on this PC.",
+                ClaudeMode.Subscription when limits?.FiveHour is null && limits?.SevenDay is null =>
+                    "Session and week limits come from a terminal claude session's status line; VS Code and the desktop app don't show one.",
                 _ when OtlpProblem is not null && mode is ClaudeMode.ApiSpend or ClaudeMode.CloudSpend && !_ledger.HasOtel => OtlpProblem,
                 _ => null,
             };

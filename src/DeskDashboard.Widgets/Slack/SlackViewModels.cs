@@ -25,8 +25,15 @@ public sealed partial class SlackItemViewModel(SlackItem item, string machineNam
     public bool HomeAccent { get; } = homeAccent;
     public string Sender => Item.Notification.Sender.Length > 0 ? Item.Notification.Sender : Item.Notification.Conversation;
     public string Conversation => Item.Notification.Sender.Length > 0 ? Item.Notification.Conversation : Item.Notification.Workspace;
-    public bool HasPreview => Item.Notification.Preview is not null;
-    public string PreviewText => Item.Notification.Preview ?? $"Preview off on {MachineName}";
+    public bool HasPreview => Item.Notification.Preview is { Length: > 0 };
+
+    /// <summary>The text; or why there's none: previews are off on that PC, or Slack's own notification had no text.</summary>
+    public string PreviewText => Item.Notification.Preview switch
+    {
+        null => $"Preview off on {MachineName}",
+        "" => "No message text in Slack's notification",
+        var p => p,
+    };
     public string Age { get; } = age;
     public bool Seen => Item.Seen;
 

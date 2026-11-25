@@ -31,14 +31,15 @@ public static class Program
         return 0;
     }
 
-    internal static bool Send(byte[] json, TimeSpan timeout)
+    internal static bool Send(byte[] json, TimeSpan timeout, string? pipeName = null)
     {
+        var name = pipeName ?? PipeName;
         if (json.Length is 0 or > 1024 * 1024) return false;
         try
         {
             // No agent at all: don't spend the timeout waiting for a pipe that doesn't exist.
-            if (OperatingSystem.IsWindows() && !File.Exists(@"\\.\pipe\" + PipeName)) return false;
-            using var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            if (OperatingSystem.IsWindows() && !File.Exists(@"\\.\pipe\" + name)) return false;
+            using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect((int)timeout.TotalMilliseconds);
             pipe.Write(json);
             pipe.Flush();

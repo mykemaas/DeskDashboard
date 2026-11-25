@@ -89,7 +89,7 @@ public sealed record StatusReading(
 /// The named pipe <c>ddstatus.exe</c> writes to (<c>DeskDashboard.ClaudeStatus.&lt;user&gt;</c>, current user only).
 /// Several instances listen at once, so there's always one waiting: the relay doesn't wait for a busy pipe.
 /// </summary>
-public sealed class StatusPipeServer(Action<byte[]> received, ILogger? logger = null) : IDisposable
+public sealed class StatusPipeServer(Action<byte[]> received, ILogger? logger = null, string? pipeName = null) : IDisposable
 {
     public const int Instances = 4;
     public static string PipeName => "DeskDashboard.ClaudeStatus." + Environment.UserName;
@@ -108,7 +108,7 @@ public sealed class StatusPipeServer(Action<byte[]> received, ILogger? logger = 
         {
             try
             {
-                await using var server = new NamedPipeServerStream(PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
+                await using var server = new NamedPipeServerStream(pipeName ?? PipeName, PipeDirection.In, NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(_stop.Token);
                 using var ms = new MemoryStream();

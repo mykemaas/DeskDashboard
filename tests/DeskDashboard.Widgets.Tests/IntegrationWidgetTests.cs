@@ -79,6 +79,38 @@ public sealed class IntegrationWidgetTests
         Assert.NotNull(slack.Find("home", "old"));
     }
 
+    [Fact]
+    public void A_resent_notification_with_a_preview_replaces_the_old_one_without_a_banner()
+    {
+        var slack = new SlackState();
+        var banners = 0;
+        slack.Arrived += (_, _) => banners++;
+        slack.Add("work", N("1", SlackKind.DirectMessage));
+        slack.Add("work", N("1", SlackKind.DirectMessage) with { Preview = "lunch?" });
+        Assert.Equal("lunch?", Assert.Single(slack.Feed()).Notification.Preview);
+        Assert.Equal(1, banners);
+
+        var item = new SlackItemViewModel(new SlackItem("work", N("2", SlackKind.DirectMessage) with { Preview = "" }, false), "Work", false, "now");
+        Assert.Equal("No message text in Slack's notification", item.PreviewText);
+    }
+
+    [Fact]
+    public void A_subscription_without_limits_shows_the_telemetry_value_and_why()
+    {
+        var at = DateTimeOffset.UtcNow;
+        var view = new ClaudeUsageView("home", new ClaudeUsageDto(ClaudeMode.Subscription, null, at, null, null,
+            new SpendReading(4.2m, null, at.ToString("yyyy-MM"), true, "api-value", TodayUsd: 1m), [], "otel",
+            "Session and week limits come from a terminal claude session's status line; VS Code and the desktop app don't show one."), null, null, TimeSpan.Zero);
+        var row = ClaudeRows.Build(M("home", 1), view, new ClaudeDisplayOptions(), at, TimeZoneInfo.Utc);
+        var m = Assert.Single(row.Meters);
+        Assert.Equal(("Usage est.", "$4.20", " at API prices"), (m.Label, m.Value, m.Unit));
+        Assert.Contains("terminal", row.Message);
+
+        var empty = ClaudeRows.Build(M("home", 1), view with { Usage = view.Usage with { Spend = null } }, new ClaudeDisplayOptions(), at, TimeZoneInfo.Utc);
+        Assert.False(empty.HasMeters); // no empty "–" meters: just the explanation
+        Assert.Contains("VS Code", empty.Message);
+    }
+
     [AvaloniaFact]
     public void KVM_buttons_show_Slack_and_Claude_badges()
     {

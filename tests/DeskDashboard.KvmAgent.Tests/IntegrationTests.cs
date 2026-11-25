@@ -111,6 +111,23 @@ public sealed class IntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task Turning_previews_on_resends_recent_ones_and_textless_toasts_say_so()
+    {
+        var (c, source, _, pushed, _, settings) = Slack();
+        await c.PollAsync();
+        source.Toasts.Add(new RawToast(1, Toast("D1", "Alex K", "lunch?"), DateTimeOffset.Now));
+        source.Toasts.Add(new RawToast(2, Toast("D2", "Sam R", ""), DateTimeOffset.Now));
+        await c.PollAsync();
+        Assert.All(pushed.OfType<SlackNotificationDto>(), n => Assert.Null(n.Preview));
+
+        pushed.Clear();
+        settings.Save(new IntegrationSettings { Slack = new SlackSettings { ShowPreview = true } }); // Changed → resend
+        await Task.Delay(50);
+        var resent = pushed.OfType<SlackNotificationDto>().ToList();
+        Assert.Equal(["lunch?", ""], resent.Select(n => n.Preview));
+    }
+
+    [Fact]
     public async Task An_unreadable_database_is_reported_not_hidden()
     {
         var (c, source, _, pushed, _, _) = Slack();
@@ -147,12 +164,15 @@ public sealed class IntegrationTests : IDisposable
     public async Task Every_relay_message_reaches_the_agents_pipe()
     {
         Assert.Equal(StatusPipeServer.PipeName, DeskDashboard.StatusRelay.Program.PipeName);
+        // Its own pipe: an installed agent on this PC owns the real one (and would receive these readings).
+        var name = "DeskDashboard.ClaudeStatus.test-" + Guid.NewGuid().ToString("N");
         var got = 0;
-        using var server = new StatusPipeServer(_ => Interlocked.Increment(ref got));
+        using var server = new StatusPipeServer(_ => Interlocked.Increment(ref got), pipeName: name);
         server.Start();
-        await Task.Delay(200);
+        for (var i = 0; i < 250 && !File.Exists(@"\\.\pipe\" + name); i++) await Task.Delay(20); // listening (slow under a full test run)
+        await Task.Delay(100); // and all four instances up
         for (var i = 0; i < 20; i++)
-            Assert.True(DeskDashboard.StatusRelay.Program.Send(Encoding.UTF8.GetBytes(StatusJson), TimeSpan.FromMilliseconds(500)), $"message {i}");
+            Assert.True(DeskDashboard.StatusRelay.Program.Send(Encoding.UTF8.GetBytes(StatusJson), TimeSpan.FromMilliseconds(500), name), $"message {i}");
         for (var i = 0; i < 50 && Volatile.Read(ref got) < 20; i++) await Task.Delay(20);
         Assert.Equal(20, got);
     }
@@ -298,6 +318,29 @@ public sealed class IntegrationTests : IDisposable
 
         time.Advance(ClaudeUsageCollector.ActiveFor + TimeSpan.FromMinutes(1));
         Assert.Empty(c.Current().ActiveSessions);
+    }
+
+    [Fact]
+    public async Task Without_a_status_line_a_subscription_shows_telemetry_sessions_and_value()
+    {
+        var settings = new IntegrationSettingsStore(_dir, watch: false);
+        settings.Save(new IntegrationSettings { Claude = new ClaudeSettings { Connected = true } });
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var c = new ClaudeUsageCollector(settings, new FakeAuth("claude.ai"), (_, _) => Task.CompletedTask, time);
+        await c.RefreshAuthAsync();
+        Assert.Contains("terminal", c.Current().Status);
+        Assert.Null(c.Current().Spend);
+
+        c.OnApiRequests([new ApiRequestCost(0.5m, "s1", "claude-opus-5-5", time.GetUtcNow()), new ApiRequestCost(0.25m, "s1", null, time.GetUtcNow())]);
+        var dto = c.Current();
+        Assert.Equal(ClaudeMode.Subscription, dto.Mode);
+        Assert.Equal((0.75m, "api-value"), (dto.Spend!.UsedUsd, dto.Spend.LimitSource));
+        var session = Assert.Single(dto.ActiveSessions);
+        Assert.Equal(("claude-opus-5-5", 0.75m), (session.Model, session.CostUsd));
+
+        c.OnStatusLine(Encoding.UTF8.GetBytes(StatusJson)); // a terminal session: real limits replace the guide
+        Assert.Null(c.Current().Spend);
+        Assert.Null(c.Current().Status);
     }
 
     [Theory]

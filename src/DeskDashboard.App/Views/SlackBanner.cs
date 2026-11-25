@@ -112,7 +112,7 @@ public sealed class SlackBanner : Panel
         var n = item.Notification;
         _sender.Text = n.Sender.Length > 0 ? n.Sender : n.Conversation;
         _conversation.Text = n.Sender.Length > 0 ? n.Conversation : n.Workspace;
-        _preview.Text = n.Preview ?? $"Preview off on {_pc.Text}";
+        _preview.Text = n.Preview switch { null => $"Preview off on {_pc.Text}", "" => "No message text in Slack's notification", var p => p };
         _burst = _shown ? _burst + 1 : 0;
         _more.Text = _burst > 0 ? $"+{_burst} more" : "";
         _shown = true;

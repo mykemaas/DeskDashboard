@@ -64,15 +64,20 @@ public static class ClaudeRows
         };
         switch (u.Mode)
         {
-            case ClaudeMode.Subscription:
+            case ClaudeMode.Subscription when view.Session is not null || view.Week is not null:
                 meters.Add(Window("Session", view.Session, options, now, zone, weekday: false));
                 meters.Add(Window("Week", view.Week, options, now, zone, weekday: true));
+                break;
+            case ClaudeMode.Subscription when u.Spend is { } value:
+                // No limit readings (no terminal session): telemetry's usage at API prices, as a guide.
+                meters.Add(Spend(value, options, now, zone));
                 break;
             case ClaudeMode.GatewaySpend or ClaudeMode.ApiSpend or ClaudeMode.CloudSpend when u.Spend is { } s:
                 meters.Add(Spend(s, options, now, zone));
                 break;
         }
         var message = u.Status ?? (u.Mode is ClaudeMode.GatewaySpend or ClaudeMode.ApiSpend or ClaudeMode.CloudSpend && u.Spend is null ? "No spend reading yet." : null);
+        if (message is not null && meters.Count > 0) message = u.Mode is ClaudeMode.Subscription ? "Limits: run claude in a terminal (VS Code doesn't report them)" : message;
         var age = view.Age > TimeSpan.FromMinutes(5) && meters.Count > 0 ? "as of " + Ago(view.Age) : null;
         var sessions = u.ActiveSessions.Select(x => new SessionRowViewModel(
             x.Name ?? "Session", x.Model,
@@ -96,7 +101,8 @@ public static class ClaudeRows
     private static MeterViewModel Spend(SpendReading s, ClaudeDisplayOptions o, DateTimeOffset now, TimeZoneInfo zone)
     {
         var pct = s.LimitUsd is > 0 ? (double)(s.UsedUsd / s.LimitUsd.Value * 100) : 0;
-        var unit = s.LimitUsd is { } limit ? $" of {Money(limit)}{(s.LimitSource == "budget" ? " budget" : "")}" : s.LimitSource == "none" ? " · no budget set" : "";
+        var unit = s.LimitUsd is { } limit ? $" of {Money(limit)}{(s.LimitSource == "budget" ? " budget" : "")}" :
+            s.LimitSource == "none" ? " · no budget set" : s.LimitSource == "api-value" ? " at API prices" : "";
         string caption;
         if (s.LimitSource == "gateway")
         {
@@ -108,7 +114,8 @@ public static class ClaudeRows
             var month = DateTime.TryParseExact(s.Period, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var m) ? m.ToString("MMMM", CultureInfo.InvariantCulture) : s.Period;
             caption = s.TodayUsd is { } today ? $"{month} · today {Money(today)}" : month;
         }
-        return new(s.IsEstimate ? "Spend est." : "Spend", Money(s.UsedUsd), unit, pct, s.LimitUsd is > 0 ? Level(pct, o) : MeterLevel.Normal, caption, Muted: false);
+        var label = s.LimitSource == "api-value" ? "Usage est." : s.IsEstimate ? "Spend est." : "Spend";
+        return new(label, Money(s.UsedUsd), unit, pct, s.LimitUsd is > 0 ? Level(pct, o) : MeterLevel.Normal, caption, Muted: false);
     }
 
     private static MeterLevel Level(double pct, ClaudeDisplayOptions o) =>

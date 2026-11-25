@@ -81,17 +81,29 @@ public sealed class SlackState(ILogger<SlackState>? logger = null)
     {
         if (n.Validate() is { } problem) return problem;
         SlackItem item;
+        var replaced = false;
         lock (_gate)
         {
             var list = _items.TryGetValue(machineId, out var l) ? l : _items[machineId] = [];
-            if (list.Any(i => i.Notification.Id == n.Id)) return null; // resent after a reconnect
-            item = new SlackItem(machineId, n, Seen: false);
-            list.Add(item);
+            var existing = list.FindIndex(i => i.Notification.Id == n.Id);
+            if (existing >= 0)
+            {
+                // Resent after a reconnect (no banner), or after the PC changed what it shares (previews): keep the newer copy.
+                if (list[existing].Notification == n) return null;
+                list[existing] = list[existing] with { Notification = n };
+                item = list[existing];
+                replaced = true;
+            }
+            else
+            {
+                item = new SlackItem(machineId, n, Seen: false);
+                list.Add(item);
+            }
             list.Sort((a, b) => a.Notification.At.CompareTo(b.Notification.At));
             if (list.Count > MaxPerMachine) list.RemoveRange(0, list.Count - MaxPerMachine);
         }
         // Only fresh ones get a banner: an agent reconnecting resends its recent history.
-        if (DateTimeOffset.UtcNow - n.At < TimeSpan.FromMinutes(2)) Arrived?.Invoke(this, item);
+        if (!replaced && DateTimeOffset.UtcNow - n.At < TimeSpan.FromMinutes(2)) Arrived?.Invoke(this, item);
         Changed?.Invoke(this, machineId);
         return null;
     }
