@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Hosting;
 namespace DeskDashboard.Admin.Kvm;
 
 /// <summary>
-/// The Windows agent as a per-PC zip for the admin KVM page (plan/phases/phase-3-kvm.md § 3.9): KvmAgent.exe,
-/// install-agent.ps1, install.cmd and README.txt from <c>&lt;ContentRoot&gt;/agent</c> (deploy.ps1 puts them there),
-/// plus that PC's appsettings.json with its token.
+/// The Windows agent as a per-PC zip for the admin KVM page: KvmAgent.exe (which installs itself when double-clicked)
+/// and README.txt from <c>&lt;ContentRoot&gt;/agent</c> (deploy.ps1 puts them there), plus that PC's appsettings.json
+/// with its token. No scripts: a downloaded batch file launching PowerShell is what endpoint protection flags.
 /// </summary>
 public sealed class AgentPackage(IWebHostEnvironment env)
 {
-    private static readonly string[] Files = ["KvmAgent.exe", "install-agent.ps1", "install.cmd", "README.txt"];
+    private static readonly string[] Files = ["KvmAgent.exe", "README.txt"];
 
     public string Directory { get; } = Path.Combine(env.ContentRootPath, "agent");
 

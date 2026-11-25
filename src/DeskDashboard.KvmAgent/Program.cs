@@ -25,6 +25,10 @@ public static class Program
         string? Opt(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
         var configPath = Opt("--config");
 
+        // Double-clicked in the downloaded package (a config beside it, not the installed copy): offer to install.
+        if (command == "run" && args.Length == 0 && !Installer.IsInstalledCopy && Installer.PackageConfig() is not null)
+            return InstallInteractive();
+
         if (command != "run") ConsoleOutput.Attach();
         try
         {
@@ -36,6 +40,8 @@ public static class Program
                 "test" => Test(configPath).GetAwaiter().GetResult(),
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
                 "release-keys" => ReleaseKeys(),
+                "install" => InstallCli(configPath, start: !args.Contains("--no-start")),
+                "uninstall" => UninstallCli(args.Contains("--remove-config")),
                 "launchers" => ListLaunchers(configPath, Opt("--icons")),
                 "editor" => OpenEditorStandalone(configPath),
                 "launch" => LaunchOne(configPath, Positional(args)),
@@ -59,12 +65,15 @@ public static class Program
         Console.WriteLine($"""
             DeskDashboard KVM agent {AgentCore.Version}
 
-              KvmAgent.exe                 run in the background (started at logon by install-agent.ps1)
+              KvmAgent.exe                 run in the background (started at sign-in by its Task Scheduler task)
               KvmAgent.exe list            print the present USB devices: VID:PID, name, device id
               KvmAgent.exe discover        switch the KVM away and back with its own button; prints what moved
                 [--rounds N] [--settle s]
               KvmAgent.exe test            detect once, send one report, print the Pi's answer
               KvmAgent.exe toggle          ask the Pi to press the KVM button (then waits for confirmation)
+              KvmAgent.exe install         install or update for this user (no admin); double-clicking the exe in
+                [--config path] [--no-start]   the downloaded package does the same after asking
+              KvmAgent.exe uninstall       remove the sign-in task and the installed exe [--remove-config]
               KvmAgent.exe release-keys    release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down
               KvmAgent.exe volume [n|mute|unmute]   show or set this PC's volume (what the panel controls)
               KvmAgent.exe launchers       list this PC's launchers (launchers.json next to the config)
@@ -376,6 +385,66 @@ public static class Program
         Console.WriteLine($"{s.DeviceName ?? "no device"}: {s.Volume}%{(s.Muted ? " (muted)" : "")}");
         return 0;
     }).GetAwaiter().GetResult();
+
+    private static int InstallInteractive()
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        var config = Installer.PackageConfig()!;
+        var (options, _, _) = AgentOptions.Load(config);
+        var who = options is null ? "this PC" : $"this PC as \"{(string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName)}\", reporting to {options.DashboardUrl}";
+        var answer = MessageBox.Show(
+            $"Install the DeskDashboard KVM agent for {Environment.UserName}?\n\nIt runs {who}, starts when you sign in, and needs no admin rights. An installed agent is updated in place.",
+            "DeskDashboard KVM agent", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        if (answer != DialogResult.OK) return 1;
+        try
+        {
+            var steps = Installer.Install(config).ToList();
+            steps.Add(TestReport());
+            Installer.StartInstalled();
+            MessageBox.Show(string.Join("\n", steps.Select(s => "• " + s)) + "\n\nLook for the monitor icon in the tray (it may be under the ^ arrow). Ctrl+Alt+Win+K switches the KVM.",
+                "DeskDashboard KVM agent installed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"The install didn't finish: {ex.Message}", "DeskDashboard KVM agent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 2;
+        }
+    }
+
+    private static int InstallCli(string? configPath, bool start)
+    {
+        foreach (var step in Installer.Install(configPath)) Console.WriteLine(step);
+        Console.WriteLine(TestReport());
+        if (start) { Installer.StartInstalled(); Console.WriteLine("Started."); }
+        return 0;
+    }
+
+    private static int UninstallCli(bool removeConfig)
+    {
+        foreach (var step in Installer.Uninstall(removeConfig)) Console.WriteLine(step);
+        return 0;
+    }
+
+    /// <summary>One report with the installed config, so the install says whether the Pi is reachable.</summary>
+    private static string TestReport()
+    {
+        try
+        {
+            var (options, _, _) = AgentOptions.Load(Installer.InstalledConfig);
+            if (options is null || options.Validate() is { Count: > 0 }) return "Test report: the settings aren't complete.";
+            var presence = new WmiPresenceDetector(() => options.Devices).DetectAsync(CancellationToken.None).GetAwaiter().GetResult();
+            using var pi = new PiClient(options);
+            var report = new KvmReport(options.MachineId, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName,
+                presence.KeyboardPresent, presence.MousePresent, DisplayOn: true, DateTimeOffset.Now, ReportReason.Startup, AgentCore.Version);
+            var (ok, status, _) = pi.ReportAsync(report, CancellationToken.None).GetAwaiter().GetResult();
+            return ok ? $"Test report reached the Pi ({status})" : $"Test report didn't get through ({status}); the agent keeps retrying";
+        }
+        catch (Exception ex)
+        {
+            return $"Test report failed ({ex.Message}); the agent keeps retrying";
+        }
+    }
 
     private static int ReleaseKeys()
     {

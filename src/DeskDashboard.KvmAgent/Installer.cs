@@ -1,0 +1,199 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace DeskDashboard.KvmAgent;
+
+/// <summary>
+/// The agent installs itself (no script): copies its own exe to %LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent, the
+/// PC's config to %LOCALAPPDATA%\DeskDashboard\KvmAgent\appsettings.json, registers a per-user Task Scheduler task through
+/// the Task Scheduler COM API (at logon; runs on battery; no time limit; restarts every minute) or, if that's refused,
+/// a Startup-folder shortcut, and starts the installed copy. No admin rights, no PowerShell, no batch file.
+/// </summary>
+public static class Installer
+{
+    public const string TaskName = "DeskDashboard KVM agent";
+
+    public static string InstallDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "DeskDashboard", "KvmAgent");
+    public static string ConfigDir { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskDashboard", "KvmAgent");
+    public static string InstalledExe => Path.Combine(InstallDir, "KvmAgent.exe");
+    public static string InstalledConfig => Path.Combine(ConfigDir, "appsettings.json");
+    private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DeskDashboard KVM agent.lnk");
+
+    /// <summary>True when this process is the installed copy.</summary>
+    public static bool IsInstalledCopy =>
+        Environment.ProcessPath is { } p && string.Equals(Path.GetFullPath(p), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A config file next to this exe (the downloaded package), or null.</summary>
+    public static string? PackageConfig()
+    {
+        var dir = AppContext.BaseDirectory;
+        var exact = Path.Combine(dir, "appsettings.json");
+        if (File.Exists(exact)) return exact;
+        return Directory.EnumerateFiles(dir, "*appsettings.json").FirstOrDefault();
+    }
+
+    /// <summary>Installs or updates. Returns the steps done, for the message box or console.</summary>
+    public static IReadOnlyList<string> Install(string? configPath)
+    {
+        var steps = new List<string>();
+        var source = Environment.ProcessPath ?? throw new InvalidOperationException("Can't tell where this program is.");
+        configPath ??= PackageConfig();
+        if (configPath is null && !File.Exists(InstalledConfig))
+            throw new InvalidOperationException("No config: download this PC's agent package from the admin site's KVM page.");
+
+        StopRunning();
+        Directory.CreateDirectory(InstallDir);
+        Directory.CreateDirectory(ConfigDir);
+        if (!IsInstalledCopy)
+        {
+            File.Copy(source, InstalledExe, overwrite: true);
+            steps.Add($"Copied the agent to {InstalledExe}");
+        }
+        if (configPath is not null && !string.Equals(Path.GetFullPath(configPath), Path.GetFullPath(InstalledConfig), StringComparison.OrdinalIgnoreCase))
+        {
+            if (File.Exists(InstalledConfig)) File.Copy(InstalledConfig, InstalledConfig + ".bak", overwrite: true);
+            File.Copy(configPath, InstalledConfig, overwrite: true);
+            steps.Add($"Saved this PC's settings to {InstalledConfig}");
+        }
+
+        try
+        {
+            RegisterTask();
+            if (File.Exists(Shortcut)) File.Delete(Shortcut);
+            steps.Add($"Starts at sign-in (Task Scheduler: \"{TaskName}\")");
+        }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+        {
+            CreateShortcut();
+            steps.Add($"Starts at sign-in (Startup-folder shortcut; Task Scheduler said: {ex.Message})");
+        }
+        return steps;
+    }
+
+    /// <summary>Starts the installed copy (through the task when there is one).</summary>
+    public static void StartInstalled()
+    {
+        try
+        {
+            dynamic? task = FindTask();
+            if (task is not null) { task.Run(null); return; }
+        }
+        catch (Exception ex) when (IsComMiss(ex)) { }
+        Process.Start(new ProcessStartInfo(InstalledExe) { WorkingDirectory = InstallDir, UseShellExecute = true })?.Dispose();
+    }
+
+    /// <summary>Removes the task, the shortcut and (unless it's this process) the installed exe. Keeps the config unless asked.</summary>
+    public static IReadOnlyList<string> Uninstall(bool removeConfig)
+    {
+        var steps = new List<string>();
+        StopRunning();
+        try
+        {
+            dynamic service = Service();
+            service.GetFolder("\\").DeleteTask(TaskName, 0);
+            steps.Add("Removed the sign-in task");
+        }
+        catch (Exception ex) when (IsComMiss(ex)) { }
+        if (File.Exists(Shortcut)) { File.Delete(Shortcut); steps.Add("Removed the Startup shortcut"); }
+        if (IsInstalledCopy)
+        {
+            steps.Add($"Delete {InstallDir} by hand (this program is running from it)");
+        }
+        else if (Directory.Exists(InstallDir))
+        {
+            steps.Add(DeleteWithRetry(InstallDir) ? $"Removed {InstallDir}" : $"Couldn't remove {InstallDir} yet (in use); delete it later");
+        }
+        if (removeConfig && Directory.Exists(ConfigDir))
+            steps.Add(DeleteWithRetry(ConfigDir) ? $"Removed {ConfigDir}" : $"Couldn't remove {ConfigDir} yet (in use)");
+        return steps;
+    }
+
+    /// <summary>A just-stopped agent can hold its folder for a moment: try for about two seconds.</summary>
+    private static bool DeleteWithRetry(string dir)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            try { Directory.Delete(dir, recursive: true); return true; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(200); }
+        }
+        return false;
+    }
+
+    /// <summary>Stops the task and any other agent in this session, so the exe can be replaced.</summary>
+    private static void StopRunning()
+    {
+        try
+        {
+            dynamic? task = FindTask();
+            task?.Stop(0);
+        }
+        catch (Exception ex) when (IsComMiss(ex)) { }
+        var self = Environment.ProcessId;
+        var session = Process.GetCurrentProcess().SessionId;
+        foreach (var p in Process.GetProcessesByName("KvmAgent"))
+        {
+            using (p)
+            {
+                if (p.Id == self || p.SessionId != session) continue;
+                try { p.Kill(); p.WaitForExit(3000); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            }
+        }
+    }
+
+    private static dynamic Service()
+    {
+        var type = Type.GetTypeFromProgID("Schedule.Service") ?? throw new COMException("Task Scheduler isn't available.");
+        dynamic service = Activator.CreateInstance(type)!;
+        service.Connect();
+        return service;
+    }
+
+    private static dynamic? FindTask()
+    {
+        try { return Service().GetFolder("\\").GetTask(TaskName); }
+        catch (Exception ex) when (IsComMiss(ex)) { return null; }
+    }
+
+    /// <summary>Task Scheduler reports "no such task" as FileNotFoundException (0x80070002), not COMException.</summary>
+    private static bool IsComMiss(Exception ex) => ex is COMException or IOException or UnauthorizedAccessException;
+
+    /// <summary>The same task install-agent.ps1 used to register, through the Task Scheduler 2.0 COM API.</summary>
+    private static void RegisterTask()
+    {
+        const int TASK_TRIGGER_LOGON = 9, TASK_ACTION_EXEC = 0, TASK_CREATE_OR_UPDATE = 6, TASK_LOGON_INTERACTIVE_TOKEN = 3;
+        const int TASK_RUNLEVEL_LUA = 0, TASK_INSTANCES_IGNORE_NEW = 2;
+        var user = string.IsNullOrEmpty(Environment.UserDomainName) ? Environment.UserName : $@"{Environment.UserDomainName}\{Environment.UserName}";
+
+        dynamic service = Service();
+        dynamic definition = service.NewTask(0);
+        definition.RegistrationInfo.Description = "Reports this PC's KVM and power state to the DeskDashboard Pi; Ctrl+Alt+Win+K switches the KVM.";
+        definition.Principal.UserId = user;
+        definition.Principal.LogonType = TASK_LOGON_INTERACTIVE_TOKEN;
+        definition.Principal.RunLevel = TASK_RUNLEVEL_LUA;
+        definition.Settings.DisallowStartIfOnBatteries = false; // a laptop: keep running on battery
+        definition.Settings.StopIfGoingOnBatteries = false;
+        definition.Settings.ExecutionTimeLimit = "PT0S";         // no 72 h limit
+        definition.Settings.StartWhenAvailable = true;
+        definition.Settings.MultipleInstances = TASK_INSTANCES_IGNORE_NEW;
+        definition.Settings.RestartInterval = "PT1M";
+        definition.Settings.RestartCount = 999;
+        definition.Settings.Enabled = true;
+        dynamic trigger = definition.Triggers.Create(TASK_TRIGGER_LOGON);
+        trigger.UserId = user;
+        dynamic action = definition.Actions.Create(TASK_ACTION_EXEC);
+        action.Path = InstalledExe;
+        action.WorkingDirectory = InstallDir;
+        service.GetFolder("\\").RegisterTaskDefinition(TaskName, definition, TASK_CREATE_OR_UPDATE, null, null, TASK_LOGON_INTERACTIVE_TOKEN);
+    }
+
+    private static void CreateShortcut()
+    {
+        var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new COMException("Can't create a shortcut.");
+        dynamic shell = Activator.CreateInstance(type)!;
+        dynamic link = shell.CreateShortcut(Shortcut);
+        link.TargetPath = InstalledExe;
+        link.WorkingDirectory = InstallDir;
+        link.Description = "DeskDashboard KVM agent";
+        link.Save();
+    }
+}

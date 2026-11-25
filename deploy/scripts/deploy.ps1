@@ -50,7 +50,7 @@ if (-not $SkipBuild) {
         }
         New-Item -ItemType Directory -Force $agentOut | Out-Null
         Copy-Item (Join-Path $repo "artifacts/agent/KvmAgent.exe") $agentOut
-        Copy-Item (Join-Path $repo "deploy/scripts/install-agent.ps1"), (Join-Path $repo "deploy/agent/install.cmd"), (Join-Path $repo "deploy/agent/README.txt") $agentOut
+        Copy-Item (Join-Path $repo "deploy/agent/README.txt") $agentOut
         $version = (Get-Item (Join-Path $agentOut "KvmAgent.exe")).VersionInfo.ProductVersion
         Set-Content (Join-Path $agentOut "version.txt") "$version`n$((Get-Date).ToString('yyyy-MM-dd HH:mm'))" -NoNewline
         Write-Host ("    KvmAgent {0}, {1:N1} MB" -f $version, ((Get-Item (Join-Path $agentOut "KvmAgent.exe")).Length / 1MB))

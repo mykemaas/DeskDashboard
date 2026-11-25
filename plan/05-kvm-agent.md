@@ -169,14 +169,12 @@ The exe is a WinExe (no console at logon); the commands attach to the parent con
 
 ## Install and update
 
-- **Get it from the admin site:** the KVM page's **Download agent package** gives a zip per PC: `KvmAgent.exe` (single-file, self-contained, compressed: 50 MB, no .NET needed), `install-agent.ps1`, `install.cmd`, `README.txt` and that PC's `appsettings.json`. `deploy.ps1` builds it into the Pi's install (`/opt/deskdashboard/agent/`).
-- **Install or update:** unzip, double-click `install.cmd` (runs `install-agent.ps1` with `-ExecutionPolicy Bypass`). No admin rights. It:
-  1. Unblocks the files (mark of the web).
-  2. Copies the exe to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\` and the config to `%LOCALAPPDATA%\DeskDashboard\KvmAgent\appsettings.json` (the previous one kept as `.bak`).
-  3. Sends a test report and prints the Pi's answer.
-  4. Registers a **Task Scheduler** task at logon of the current user, with laptop-safe settings: starts and keeps running on battery, no 72 h time limit, restarts every minute (999 times). If Task Scheduler is blocked, a Startup-folder shortcut instead.
-  5. Starts the agent.
-- `install-agent.ps1 -Uninstall [-RemoveConfig]` removes it.
+- **Get it from the admin site:** the KVM page's **Download agent package** gives a zip per PC: `KvmAgent.exe` (single-file, self-contained, compressed: 50 MB, no .NET needed; it installs itself), `README.txt` and that PC's `appsettings.json`. `deploy.ps1` builds it into the Pi's install (`/opt/deskdashboard/agent/`).
+- **Install or update:** unzip, double-click `KvmAgent.exe` and confirm (or run `KvmAgent.exe install`). No admin rights, no scripts: endpoint protection flags downloaded batch files that start PowerShell. It:
+  1. Copies itself to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\` and the config to `%LOCALAPPDATA%\DeskDashboard\KvmAgentppsettings.json` (the previous one kept as `.bak`).
+  2. Registers a per-user **Task Scheduler** task through the Task Scheduler COM API, at logon, with laptop-safe settings: starts and keeps running on battery, no 72 h time limit, restarts every minute (999 times). If that's refused, a Startup-folder shortcut instead.
+  3. Sends a test report and starts the installed copy.
+- `KvmAgent.exe uninstall [--remove-config]` removes it. On a managed work PC, ask IT to approve the exe and folder rather than working around their security tools.
 
 **As built (Phase 3):** [src/DeskDashboard.KvmAgent](../src/DeskDashboard.KvmAgent). `AgentCore` holds the behaviour with no Win32 (debounce 1 s, poll 5 s, heartbeat 15 s, retry of the newest report 2/5/10/30 s); `PiConnection` is the hub client (reconnect forever, HTTP fallback, full report on every reconnect); the hotkey waits for its keys to be released before switching, and modifiers still marked down when the keyboard comes back are released (stuck keys after a switch). Measured on Home: 25 MB private memory, 0.23 % of one core idle; a switch is confirmed in a median 4.1 s.
 
