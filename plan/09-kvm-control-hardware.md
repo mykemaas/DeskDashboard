@@ -81,7 +81,7 @@ flowchart LR
 - **Test before trusting it:** with the opto wired in and GPIO low, the switch must still work from its own front button. Then pulse GPIO17 by hand (`gpioset`), as shown below. Each pulse should toggle the switch exactly once.
 
   ```bash
-  gpioset -t 200ms,0 GPIOCHIP0 17=1   # libgpiod v2 syntax; on v1: gpioset --mode=time --usec=200000 gpiochip0 17=1
+  gpioset -t 200ms,0 -c gpiochip0 17=1   # libgpiod v2 syntax (as used in Phase 0); on v1: gpioset --mode=time --usec=200000 gpiochip0 17=1
   ```
 
 - GPIO high for **~200 ms** acts as one button press. The duration is configurable.
@@ -154,7 +154,7 @@ The screen-off method was chosen in Phase 0 task 0.6, testing these in order:
 
 **Touch-to-wake:** if the chosen method also kills touch, then a tap can't wake the screen. It still wakes automatically when either PC wakes. A tap on the dark screen does nothing, and the Admin Screen page has an "on" button.
 
-**App:** `IScreenPower` implementations: `DrmDpmsScreenPower` (A), `GpioRelayScreenPower` (B), `BlackOverlay` (C). `Screen:Method` selects one.
+**App (as built, Phase 6):** `IScreenPower` implementations: `DrmDpmsScreenPower` (A) and `BlackOverlayScreenPower` (C, also the fallback if DPMS fails); B was never built. `Screen:Method` = `Auto` (DPMS on the panel, black overlay in a desktop window), `Dpms`, `BlackOverlay` or `None`.
 
 **Pin map:**
 

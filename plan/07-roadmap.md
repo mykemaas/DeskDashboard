@@ -102,7 +102,7 @@ flowchart LR
 - [x] `DeskDashboard.Contracts`: `KvmReport` (with `DisplayOn` and power reasons), JSON source-gen context
 - [x] **KvmAgent (Windows 11 tray app):** USB detection (`WM_DEVICECHANGE` and WMI), debounce, heartbeat, suspend/resume/display-state reporting, global hotkey → `/kvm/toggle`, retry
 - [x] Agent CLI: `list`, `discover`, `test`, `toggle`
-- [x] `install-agent.ps1` (Task Scheduler at logon; install, update, uninstall)
+- [x] ~~`install-agent.ps1`~~ The agent installs itself (`KvmAgent.exe install|uninstall`, Task Scheduler at logon; the script was dropped in Phase 4 after SentinelOne quarantined it)
 - [x] Pi API: `/kvm/report`, `/kvm/state`, `/kvm/select/{id}`, `/kvm/toggle`, with token auth
 - [x] **SignalR agent hub** (`/hubs/agent`): the agent connects outbound with auto-reconnect; reports flow over it; connection state feeds online/offline
 - [x] `KvmStateService`: selection and power-state logic (including the asleep-PC inference), persistence, and thorough unit tests

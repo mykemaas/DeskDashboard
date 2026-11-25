@@ -109,7 +109,7 @@ ReportReason Reason   // Startup | Change | Heartbeat | DisplayOff | DisplayOn |
 
 ## Configuration
 
-The agent reads `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json`:
+The agent reads `%LOCALAPPDATA%\DeskDashboard\KvmAgent\appsettings.json` (where it installs itself; `%ProgramData%\DeskDashboard\KvmAgent\` is only the second place it looks):
 
 ```json
 {
@@ -146,7 +146,6 @@ The icon's colour shows the state: selected, not selected, or the Pi is unreacha
 
 - Switch KVM
 - Launchers & Panels… (opens the editor)
-- Pause context panels (for example, while presenting)
 - Send test report
 - Open config folder
 - View log
@@ -204,7 +203,7 @@ You want to control **volume, mute and program launchers** from the panel, so th
 
 **Each PC has its own launcher list.** Home might have Steam and Spotify while Work has Zoom, VS Code and Outlook. The agent on that PC owns the list. The Pi only displays it and sends "launch `<id>`".
 
-Each PC stores its list in `%ProgramData%\DeskDashboard\KvmAgent\launchers.json`:
+Each PC stores its list in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\launchers.json`:
 
 ```json
 {

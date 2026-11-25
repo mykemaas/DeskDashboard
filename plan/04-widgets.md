@@ -215,8 +215,7 @@ stateDiagram-v2
   - **`DrmDpmsScreenPower`** (option A: DRM connector DPMS off; no hardware). **Chosen in Phase 0.6.** Avalonia has no DPMS API, so it calls libdrm on Avalonia's own DRM fd (see `spikes/AvaloniaDrmHello/Dpms.cs`). The tap that wakes the screen must be swallowed.
   - ~~**`GpioRelayScreenPower`** (option B: relay on the display 5 V, GPIO22)~~ Not needed, and it wouldn't work: the board is back-powered through the touch USB.
   - The method was chosen in Phase 0 ([09](09-kvm-control-hardware.md#screen-backlight-screen-power)): DPMS. Touch keeps working while dark, so tap-to-wake works. The PWM mod is shelved, so there is no hardware dimming.
-  - `BlackOverlay` (fallback)
-  - `NoOp` (Windows development)
+  - `BlackOverlay` (fallback; also what a desktop window uses, so screen-off is visible when developing on Windows)
 - **Brightness:** set once with the display's ON/OFF long press. **Night mode** is a darker software palette (scheduled or sunrise/sunset).
 - Settings: `Screen:OffGraceSeconds`, `Screen:TouchWakeSeconds`, `Screen:TreatDisplayOffAsAsleep`, `Screen:Method`.
 
@@ -244,6 +243,6 @@ Rough priority order. Each is a self-contained phase item.
 **Guidance for adding a widget** (this becomes `docs/adding-a-widget.md`):
 
 1. Add `Options`, `Service` (if needed), `ViewModel`, and `View` under `DeskDashboard.Widgets/<Name>/`.
-2. Register them in an `Add<Name>Widget()` extension, and call it from `AddBuiltInWidgets()`.
+2. Register them with `services.AddWidget<TViewModel, TOptions>(typeId, displayName, minWidth, preferredWidth, chrome)` in `AddBuiltInWidgets()` ([WidgetsServiceCollectionExtensions.cs](../src/DeskDashboard.Widgets/WidgetsServiceCollectionExtensions.cs)).
 3. Add a config example and unit tests.
 4. Add the widget to a page in `appsettings.json`.

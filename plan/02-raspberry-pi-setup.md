@@ -181,7 +181,7 @@ From your Windows dev PC (see [06-deployment-and-operations.md](06-deployment-an
 ./deploy/scripts/deploy.ps1 -PiHost deskdash.local
 ```
 
-This publishes a self-contained `linux-arm64` build, copies it to `/opt/deskdashboard` with rsync or scp, installs the systemd unit and config the first time, and restarts the service.
+This publishes a self-contained `linux-arm64` build, copies it to `/opt/deskdashboard` as a tarball over scp, installs the systemd unit and config the first time, and restarts the service.
 
 ## 7. Boot straight into the dashboard
 
@@ -196,7 +196,7 @@ Conflicts=getty@tty1.service
 After=getty@tty1.service
 
 [Service]
-Type=simple
+Type=notify
 User=deskdashboard
 Group=deskdashboard
 SupplementaryGroups=video render input gpio
@@ -207,6 +207,7 @@ Environment=DESKDASH_CONFIG_DIR=/etc/deskdashboard
 ExecStart=/opt/deskdashboard/DeskDashboard.App --drm
 Restart=always
 RestartSec=3
+TimeoutStopSec=15
 # Allow binding port 80 for the admin site without running as root
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 TTYPath=/dev/tty1

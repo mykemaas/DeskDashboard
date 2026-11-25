@@ -402,7 +402,7 @@ Then wire and test the optocoupler. With the Pi **off**, wire it per [09 § Inte
 | Decision | Value | Reason |
 |---|---|---|
 | Rotation value and strategy | **270, strategy A (backend)**, touch board at factory | Avalonia's 90 is the opposite of the console's `rotate=90`; Avalonia rotates touch itself (0.5) |
-| DRM card | `/dev/dri/card1` | HDMI-A-1 is on card1 (0.4) |
+| DRM card | `/dev/dri/card1` *(later: `/dev/dri/by-path/platform-gpu-card`, because card0/card1 swap between boots)* | HDMI-A-1 is on card1 (0.4) |
 | Touch calibration matrix (if strategy B) | None (identity) | Strategy A (0.5) |
 | Screen-off method (A DPMS, B relay, C fallback) | **A: DPMS from inside the app**, tap to wake | Backlight goes dark, touch keeps working; a relay wouldn't work (back-powered via touch USB) (0.6) |
 | KVM pulse length | **200 ms**, presses ≥ 3 s apart | 100 ms is the shortest reliable; 2.3 s spacing was unreliable (0.7) |

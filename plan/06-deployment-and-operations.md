@@ -28,7 +28,7 @@
 ```
 param([string]$PiHost = "deskdash.local", [string]$User = "pi", [switch]$FirstTime)
 1. dotnet publish (as above) → artifacts/pi
-2. scp/rsync artifacts/pi/* → $User@$PiHost:/opt/deskdashboard/  (rsync via WSL if available, else scp -r)
+2. tar the build (artifacts/deskdashboard-linux-arm64.tar.gz), scp it to the Pi, unpack into /opt/deskdashboard/
 3. ssh: chmod +x /opt/deskdashboard/DeskDashboard.App
 4. if FirstTime: copy deploy/pi/deskdashboard.service, udev rules, default appsettings.Production.json
                  (never overwrite existing /etc/deskdashboard/* files)
@@ -37,10 +37,10 @@ param([string]$PiHost = "deskdash.local", [string]$User = "pi", [switch]$FirstTi
 6. tail the first ~20 lines of journalctl to confirm startup
 ```
 
-Give the deploy user passwordless sudo for these commands only (a `/etc/sudoers.d/deskdashboard` file):
+`setup.sh` gives the deploy user passwordless sudo for these commands only (`/etc/sudoers.d/deskdashboard`), and adds it to `systemd-journal` so it can read the log without sudo:
 
 ```
-pi ALL=(root) NOPASSWD: /bin/systemctl restart deskdashboard, /bin/systemctl stop deskdashboard, /bin/systemctl start deskdashboard, /bin/journalctl -u deskdashboard *
+pi ALL=(root) NOPASSWD: /usr/bin/systemctl restart deskdashboard, /usr/bin/systemctl stop deskdashboard, /usr/bin/systemctl start deskdashboard, /usr/bin/systemctl status deskdashboard
 ```
 
 ## Pi bootstrap: `deploy/pi/setup.sh`
@@ -53,7 +53,7 @@ Automates [02-raspberry-pi-setup.md](02-raspberry-pi-setup.md) steps 2–9. It i
 - systemd unit, the getty@tty1 disable, and the udev rule if Option B
 - journald limits and optional Bluetooth disable
 
-Run it with `scp deploy/pi/setup.sh pi@deskdash.local: && ssh pi@deskdash.local 'sudo bash setup.sh'`.
+It needs its sibling files (the unit, the polkit rule, `appsettings.Production.json`), so copy the folder: `scp -r deploy/pi pi@deskdash.local:~/deskdash-setup && ssh pi@deskdash.local 'sudo bash ~/deskdash-setup/setup.sh'`, or let `deploy.ps1 -FirstTime` do it.
 
 ## Configuration layering (Pi)
 

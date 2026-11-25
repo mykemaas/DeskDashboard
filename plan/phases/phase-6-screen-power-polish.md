@@ -116,7 +116,7 @@ flowchart TD
 - [x] Widgets per page: add from the registered types, remove, reorder, width (px or `*`), options form from `OptionsType`.
 - [x] Validation with the same rules as `DashboardLayout.Read`: problems listed before Save; at least one page.
 - [x] Preview at 1480×320, scaled to the browser width; after Save, the live screenshot.
-- [x] Save writes the whole `Dashboard` section to `settings.json`; the panel rebuilds live (already supported). **Revert** reloads the saved layout.
+- [x] Save writes the layout to `settings.json` (as `CustomLayout`, see Decisions); the panel rebuilds live (already supported). **Revert** reloads the saved layout.
 - [x] Tests: layout ↔ settings round trip, width parsing, options form type mapping.
 
 **As built:** [LayoutDraft.cs](../../src/DeskDashboard.Core/Layout/LayoutDraft.cs) (the draft, checks, the Grid's width rules for the preview, typed JSON; `OptionField` reads the options class: bool, number, text, enum; nested options are left alone) and [LayoutPage.razor](../../src/DeskDashboard.Admin/Components/Pages/LayoutPage.razor). Saved to `CustomLayout` (see Decisions); `SettingsStore.RemoveSectionAsync` backs **Reset to default**. Nothing forces Home to stay first beyond the label. 10 tests. **Checked on the dev PC:** the page renders the shipped layout (preview: Weather 672 px, as on the panel); a one-page `CustomLayout` written to settings.json rebuilt the panel live to one page.
@@ -128,7 +128,7 @@ flowchart TD
 - [ ] Idle CPU with the screen off (rendering should stop or nearly stop).
 
 ### 6.10 `docs/`
-- [ ] `docs/pi-setup.md`, `docs/power-wiring.md`, `docs/kvm-interface.md`, `docs/agent-install.md`, `docs/adding-a-widget.md`, from the validated plan ([02](../02-raspberry-pi-setup.md), [09](../09-kvm-control-hardware.md), [05](../05-kvm-agent.md), [04 § Guidance](../04-widgets.md)). `docs/README.md` as the index.
+- [x] `docs/pi-setup.md`, `docs/power-wiring.md`, `docs/kvm-interface.md`, `docs/agent-install.md`, `docs/adding-a-widget.md`, from the validated plan ([02](../02-raspberry-pi-setup.md), [09](../09-kvm-control-hardware.md), [05](../05-kvm-agent.md), [04 § Guidance](../04-widgets.md)). `docs/README.md` as the index.
 
 ## Results
 
@@ -137,7 +137,7 @@ flowchart TD
 | Both PCs asleep → screen dark | |
 | PC wakes → screen on | |
 | Tap while dark → picture | |
-| Idle CPU, screen on / off | |
+| Idle CPU, screen on / off | On, no admin page open (deployed 2026-11-25): 17 % of one core over the first 30 s, falling to 8 % three minutes after start, almost all on the UI thread; 316 MB RSS, 62 °C, `throttled=0x0`. Re-measure at steady state, and with the screen off |
 | Night palette: day too bright at night? | |
 | Night palette: text-3 visible? | |
 

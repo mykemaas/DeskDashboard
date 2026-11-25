@@ -93,7 +93,7 @@ DeskDashboard/
 ├─ spikes/                       ← throwaway feasibility programs (Phase 0); never referenced by src/
 ├─ deploy/
 │  ├─ pi/                        ← setup.sh, systemd unit, udev + polkit rules, config.txt snippets
-│  └─ scripts/                   ← deploy.ps1, install-agent.ps1
+│  └─ scripts/                   ← deploy.ps1 (the agent installs itself: `KvmAgent.exe install`)
 ├─ DeskDashboard.sln
 └─ Directory.Build.props
 ```
