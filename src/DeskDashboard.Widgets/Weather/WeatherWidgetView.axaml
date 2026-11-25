@@ -59,16 +59,20 @@
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="wx:WeatherDayChip">
-            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="14" Padding="14,10">
-              <Grid ColumnDefinitions="38,Auto,Auto,*" ColumnSpacing="10">
+            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="14" Padding="10,10">
+              <!-- The temperatures always get their width (Auto). The rain % sits in the leftover (*) column and
+                   is dropped whole when it doesn't fit: three chips beside the 360 px KVM slot are ~180 px wide. -->
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
                 <TextBlock Grid.Column="0" Text="{Binding Day}" FontSize="16" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
-                <ui:LineIcon Grid.Column="1" Width="32" Height="32"
+                <ui:LineIcon Grid.Column="1" Width="28" Height="28"
                              Data="{Binding IconKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}"
                              Foreground="{Binding TintKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
-                <TextBlock Grid.Column="2" Text="{Binding Rain}" IsVisible="{Binding Rain, Converter={x:Static ObjectConverters.IsNotNull}}"
-                           FontSize="13" Foreground="{DynamicResource RainBrush}" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ui:OverflowRow Grid.Column="2" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Rain}" IsVisible="{Binding Rain, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             FontSize="13" Foreground="{DynamicResource RainBrush}" VerticalAlignment="Center" />
+                </ui:OverflowRow>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right" VerticalAlignment="Center">
                   <TextBlock Text="{Binding High}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
                   <TextBlock Text="{Binding Low}" FontSize="19" Foreground="{DynamicResource Text3Brush}" />
                 </StackPanel>

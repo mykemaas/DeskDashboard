@@ -43,7 +43,7 @@ stateDiagram-v2
 |---|---|
 | Current | A 96 px icon tinted by condition, a 72 px temperature with a 28 px "°F", condition text 26 px/550, and H/L 18 px `--text-2` |
 | Meta row | Feels-like, wind and rain chance, each with an 18 px icon. Humidity in `--text-3`. 17 px. The row doesn't wrap: items drop off the right end first. |
-| 3-day strip | Three `--surface-2` chips: day, 32 px icon, rain % (only when ≥ 30%), high in bold and low in `--text-3`. Hidden when the tile is narrower than 600 px. |
+| 3-day strip | Three `--surface-2` chips (padding 10 px, 6 px gaps): day, 28 px icon, rain % (only when ≥ 30%), high in bold and low in `--text-3`. The temperatures always get their width; the rain % is dropped whole if it doesn't fit (beside the 360 px KVM slot a chip is ~180 px wide; 32 px icons and 10 px gaps clipped the low on the panel). Hidden when the tile is narrower than 600 px. |
 | Tap | Opens the weather detail overlay |
 
 ## KVM button (`KvmButton`)
