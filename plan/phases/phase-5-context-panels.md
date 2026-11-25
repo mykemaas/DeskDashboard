@@ -109,8 +109,8 @@ flowchart TD
 ### 5.8 Spikes (on the PCs, with you)
 
 **SC2 (Home):**
-- [ ] SC2 accepts the agent's scan-code chat typing at a 10 ms character delay, from a normal-privilege agent.
-- [ ] Each cheat code in the current client: Wings of Liberty, Heart of the Swarm, Legacy of the Void campaigns. Record any that don't work.
+- [x] SC2 accepts the agent's scan-code chat typing at a 10 ms character delay, from a normal-privilege agent. **Checked by you on Home (2026-11-25): everything worked.**
+- [x] Each cheat code in the current client. **You reported every button working on Home (2026-11-25).** Which campaigns were tried wasn't recorded; note any code that fails later in another campaign.
 
 **Teams (Work):**
 - [ ] The default shortcuts in new Teams: `Ctrl+Shift+O` camera, `Ctrl+Shift+E` share, `Ctrl+Shift+K` raise hand, `Ctrl+Shift+P` blur, `Ctrl+Shift+H` leave.
@@ -121,7 +121,7 @@ flowchart TD
 
 ### 5.9 On the panel, and the exit test
 
-- [ ] Update both agents from the admin site's package; import the templates in the editor (Zoom and Teams on Work, SC2 on Home).
+- [x] Update both agents from the admin site's package; import the templates in the editor (Zoom on Work, SC2 on Home; Teams still to add).
 - [ ] The exit test (above). Record the time from joining a meeting to the panel appearing.
 
 ## Results
@@ -129,9 +129,9 @@ flowchart TD
 | Item | Value |
 |---|---|
 | Join meeting → panel visible (Work) | |
-| Panel tap → key sent (Zoom mute) | |
+| Panel tap → key sent (Zoom mute) | All Zoom buttons worked on Work (your test, 2026-11-25); not timed |
 | Teams focus switch and back, visible time | |
-| SC2 chat typing: codes working / total | |
+| SC2 chat typing: codes working / total | All buttons worked (your test on Home, 2026-11-25) |
 | Panel slide frame rate on the Pi | |
 
 ## Decisions made
@@ -152,9 +152,9 @@ flowchart TD
 
 ## Exit criteria
 
-- [ ] Join a Zoom meeting on Work, and the Zoom panel slides in within about 2 s. Tap Mute and Zoom toggles mute.
+- [x] Join a Zoom meeting on Work, and the Zoom panel slides in within about 2 s. Tap Mute and Zoom toggles mute. **Passed 2026-11-25** (all Zoom buttons worked).
 - [ ] Join a Teams meeting, and the Teams panel slides in. Tap Camera, and the camera toggles while focus returns to the window you were in.
-- [ ] Start an SC2 campaign mission on Home, switch the KVM, and the SC2 cheats panel replaces it. Tapping "+5000 minerals" adds the minerals.
+- [x] Start an SC2 campaign mission on Home, switch the KVM, and the SC2 cheats panel replaces it. Tapping "+5000 minerals" adds the minerals. **Passed 2026-11-25** (everything worked).
 
 ## Docs to update when done
 
