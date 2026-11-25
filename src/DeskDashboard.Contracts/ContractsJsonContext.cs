@@ -11,4 +11,8 @@ namespace DeskDashboard.Contracts;
 [JsonSerializable(typeof(KvmReport))]
 [JsonSerializable(typeof(KvmStateDto))]
 [JsonSerializable(typeof(SwitchResult))]
+[JsonSerializable(typeof(AudioStateDto))]
+[JsonSerializable(typeof(LauncherListDto))]
+[JsonSerializable(typeof(IconDto))]
+[JsonSerializable(typeof(CommandResult))]
 public sealed partial class ContractsJsonContext : JsonSerializerContext;

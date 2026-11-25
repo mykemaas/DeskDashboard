@@ -121,6 +121,7 @@ public static class DeskDashHosting
         services.AddSingleton<IKvmSwitchDriver>(DeskDashboard.App.Kvm.GpioKvmSwitchDriver.Create);
         services.AddSingleton<KvmSwitchService>();
         services.AddSingleton<IKvmSwitch>(sp => sp.GetRequiredService<KvmSwitchService>());
+        services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
 
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();

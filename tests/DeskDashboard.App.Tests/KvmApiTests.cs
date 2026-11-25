@@ -49,6 +49,7 @@ public sealed class KvmApiTests : IAsyncLifetime
         builder.Services.AddSingleton<IKvmState>(sp => sp.GetRequiredService<KvmStateService>());
         builder.Services.AddSingleton<IKvmSwitchDriver>(sp => new FakeKvmSwitchDriver());
         builder.Services.AddSingleton<IKvmSwitch, KvmSwitchService>();
+        builder.Services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
         // As the admin site sets it up: cookie by default, redirecting to /login.
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => o.LoginPath = "/login");
         builder.Services.AddAuthorization();
@@ -240,6 +241,30 @@ public sealed class KvmApiTests : IAsyncLifetime
         var result = await toggle.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(SwitchOutcome.Confirmed, result.Outcome);
         Assert.Equal("work", result.MachineId);
+    }
+
+    [Fact]
+    public async Task Hub_takes_audio_launchers_and_large_icons()
+    {
+        await using var hub = Hub(WorkToken);
+        await hub.StartAsync();
+        var pc = _app.Services.GetRequiredService<DeskDashboard.Core.PcControl.PcControlState>();
+
+        await hub.InvokeAsync(nameof(IAgentHub.Audio), new AudioStateDto(42, false, "Speakers"));
+        await hub.InvokeAsync(nameof(IAgentHub.Launchers), new LauncherListDto([new LauncherDto("zoom", "Zoom", "0123456789abcdef", true)]));
+        var png = new byte[100 * 1024]; // well over SignalR's default 32 KB message limit once base64-encoded
+        new byte[] { 0x89, 0x50, 0x4E, 0x47 }.CopyTo(png, 0);
+        await hub.InvokeAsync(nameof(IAgentHub.Icon), new IconDto("0123456789abcdef", png));
+
+        Assert.Equal(42, pc.Get("work").Audio!.Volume);
+        Assert.Equal("zoom", Assert.Single(pc.Get("work").Launchers).Id);
+        Assert.True(pc.HasIcon("0123456789abcdef"));
+
+        await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync(nameof(IAgentHub.Audio), new AudioStateDto(150, false, null)));
+
+        await hub.StopAsync();
+        await WaitUntil(() => pc.Get("work").Audio is null); // offline: volume unknown, launchers kept
+        Assert.Single(pc.Get("work").Launchers);
     }
 
     [Fact]

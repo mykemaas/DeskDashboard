@@ -1,6 +1,6 @@
 # Phase 4: PC Controls: volume, mute, and launchers
 
-**Status:** 📝 Planned · **Roadmap:** [07-roadmap.md § Phase 4](../07-roadmap.md)
+**Status:** 🚧 In progress (started 2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 4](../07-roadmap.md)
 
 ## Goal
 
@@ -36,15 +36,17 @@ flowchart TD
 
 ## Tasks
 
-### 4.1 Contracts: commands, audio state, launcher lists
+### 4.1 Contracts: commands, audio state, launcher lists ✅
 
 **Why:** the Pi ⇄ PC messages for this phase, shared by both sides.
 
 **Steps:**
-- [ ] `AudioStateDto(int Volume, bool Muted, string? DeviceName)`; agent → Pi `Audio(AudioStateDto)` on connect and on every change.
-- [ ] `LauncherDto(string Id, string Name, string? IconHash, bool OnPanel)` and `LauncherListDto(IReadOnlyList<LauncherDto>)`; agent → Pi `Launchers(...)` on connect and when `launchers.json` changes. Icons go once per hash: `Icon(string hash, byte[] png)` (64–96 px PNG), cached on the Pi by hash.
-- [ ] Pi → agent commands as **SignalR client results** (`Clients.Client(id).InvokeAsync<T>`): `SetVolume(int)`, `StepVolume(int)`, `SetMute(bool)`, `ToggleMute()`, `Launch(string id)`, each returning `CommandResult(Ok | Refused | NotFound | Failed, string? Message)`.
-- [ ] Round-trip tests.
+- [x] `AudioStateDto(int Volume, bool Muted, string? DeviceName)`; agent → Pi `Audio(AudioStateDto)` on connect and on every change.
+- [x] `LauncherDto(string Id, string Name, string? IconHash, bool OnPanel)` and `LauncherListDto(IReadOnlyList<LauncherDto>)`; agent → Pi `Launchers(...)` on connect and when `launchers.json` changes. Icons go once per hash: `Icon(string hash, byte[] png)` (64–96 px PNG), cached on the Pi by hash.
+- [x] Pi → agent commands as **SignalR client results** (`Clients.Client(id).InvokeAsync<T>`): `SetVolume(int)`, `StepVolume(int)`, `SetMute(bool)`, `ToggleMute()`, `Launch(string id)`, each returning `CommandResult(Ok | Refused | NotFound | Failed, string? Message)`.
+- [x] Round-trip tests.
+
+**As built:** [PcControl.cs](../../src/DeskDashboard.Contracts/PcControl.cs) (`AudioStateDto`, `LauncherDto`, `LauncherListDto`, `IconDto`, `CommandResult` with `CommandOutcome` Ok / Refused / NotFound / Failed / Offline / Timeout, each with validation), `IAgentHub` gains `Audio`, `Launchers`, `Icon`; `IAgentClient` gains `SetVolume`, `StepVolume`, `SetMute`, `ToggleMute`, `Launch` (client results). The Pi-side store came forward from 4.5: `PcControlState` (Core) keeps each PC's audio and launchers, caches icons in `<DataDir>/icons/<hash>.png` (hash = 16 hex, so no path tricks), forgets the audio (not the launchers) when a PC goes offline. The hub accepts messages up to 1 MB (icons as base64; the default 32 KB would reject them). 8 tests (contracts and state) and 1 hub test with a 100 KB icon. The installed v0.1.0 agents keep working: the Pi sends no commands until 4.5.
 
 ### 4.2 Agent: volume and mute
 

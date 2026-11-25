@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using DeskDashboard.Contracts;
 using DeskDashboard.Core.Kvm;
+using DeskDashboard.Core.PcControl;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +51,8 @@ public static class KvmApi
             // Toggle waits up to ConfirmSeconds for the confirming report, which often arrives on the same connection
             // (the PC that pressed the hotkey reporting its keyboard leaving). One call at a time would deadlock that.
             o.MaximumParallelInvocationsPerClient = 2;
+            // Launcher icons arrive as base64 PNGs (up to IconDto.MaxBytes); the default limit is 32 KB.
+            o.MaximumReceiveMessageSize = 1024 * 1024;
         }).AddJsonProtocol(o =>
         {
             o.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, ContractsJsonContext.Default);
@@ -89,7 +92,7 @@ public static class KvmApi
 
 /// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
 [Authorize(Policy = KvmApi.AgentPolicy)]
-public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
 {
     private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
 
@@ -105,6 +108,8 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, ILogger<
     public override Task OnDisconnectedAsync(Exception? exception)
     {
         kvm.AgentDisconnected(MachineId);
+        if (kvm.Current.Machines.FirstOrDefault(m => string.Equals(m.Id, MachineId, StringComparison.OrdinalIgnoreCase)) is { Online: false })
+            pc.ClearAudio(MachineId);
         logger.LogInformation("Agent {Machine} disconnected{Reason}", MachineId, exception is null ? "" : $": {exception.Message}");
         return base.OnDisconnectedAsync(exception);
     }
@@ -117,6 +122,14 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, ILogger<
             throw new HubException(error);
         return Task.CompletedTask;
     }
+
+    public Task Audio(AudioStateDto audio) => Check(pc.SetAudio(MachineId, audio));
+
+    public Task Launchers(LauncherListDto launchers) => Check(pc.SetLaunchers(MachineId, launchers));
+
+    public Task Icon(IconDto icon) => Check(pc.AddIcon(icon));
+
+    private static Task Check(string? error) => error is null ? Task.CompletedTask : throw new HubException(error);
 
     public Task<SwitchResult> Toggle() => kvmSwitch.ToggleAsync($"hotkey ({MachineId})", Context.ConnectionAborted);
 }
