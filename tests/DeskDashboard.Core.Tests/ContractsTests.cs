@@ -74,3 +74,23 @@ public sealed class ContractsTests
     public void Select_route_escapes_the_id() =>
         Assert.Equal("/api/v1/kvm/select/a%20b", KvmRoutes.Select("a b"));
 }
+
+public sealed class AgentVersionTests
+{
+    [Theory]
+    [InlineData("0.1.0+f3f8f3bb2c1d4e5f", "0.1.0+f3f8f3b")]
+    [InlineData("0.1.0", "0.1.0")]
+    [InlineData(null, "0.0.0")]
+    [InlineData("0.1.0+abc", "0.1.0+abc")]
+    public void Short_keeps_version_and_seven_hex(string? input, string expected) =>
+        Assert.Equal(expected, DeskDashboard.Contracts.AgentVersion.Short(input));
+
+    [Theory]
+    [InlineData("0.1.0", "0.1.0+f3f8f3b", true)]          // an agent from before build ids
+    [InlineData("0.1.0+f3f8f3b", "0.1.0+f3f8f3bb2c", false)]
+    [InlineData("0.1.0+1111111", "0.1.0+f3f8f3b", true)]
+    [InlineData(null, "0.1.0+f3f8f3b", false)]            // never reported: not "outdated"
+    [InlineData("0.1.0+f3f8f3b", null, false)]            // no package on this machine
+    public void IsOutdated(string? installed, string? package, bool expected) =>
+        Assert.Equal(expected, DeskDashboard.Contracts.AgentVersion.IsOutdated(installed, package));
+}

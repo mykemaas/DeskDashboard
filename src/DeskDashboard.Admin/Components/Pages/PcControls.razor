@@ -1,0 +1,115 @@
+@page "/pc"
+@using DeskDashboard.Contracts
+@using DeskDashboard.Core.Kvm
+@using DeskDashboard.Core.PcControl
+@implements IDisposable
+@inject IPcControl Pc
+@inject IKvmState Kvm
+@inject ISnackbar Snackbar
+
+<PageTitle>PC Controls · DeskDashboard</PageTitle>
+<MudText Typo="Typo.h4" GutterBottom="true">PC Controls</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Each PC's launchers are set up on that PC (tray icon → Launchers &amp; Panels…); this page shows them read-only.
+    The panel's PC Controls page acts on the PC that has the KVM.
+</MudText>
+
+<MudTabs Outlined="true" Rounded="true" TabPanelsClass="pa-4">
+    @foreach (var m in Kvm.Current.Machines)
+    {
+        var machine = m;
+        var snap = Pc.Get(machine.Id);
+        <MudTabPanel Text="@machine.DisplayName">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-4" Wrap="Wrap.Wrap">
+                <MudChip T="string" Size="Size.Small" Color="@(machine.Online ? Color.Success : Color.Default)">@(machine.Online ? "Online" : machine.Power == MachinePowerState.Asleep ? "Asleep" : "Offline")</MudChip>
+                @if (string.Equals(Kvm.Current.SelectedMachineId, machine.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">Has the KVM</MudChip>
+                }
+                <MudText Typo="Typo.body2" Color="Color.Secondary">Agent @(machine.AgentVersion ?? "–")</MudText>
+            </MudStack>
+
+            <MudPaper Outlined="true" Class="pa-4 mb-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">Volume</MudText>
+                @if (snap.Audio is { } audio)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@(audio.DeviceName ?? "Default device")</MudText>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudIconButton Icon="@(audio.Muted ? Icons.Material.Filled.VolumeOff : Icons.Material.Filled.VolumeUp)"
+                                       Color="@(audio.Muted ? Color.Error : Color.Default)" Variant="Variant.Outlined" Disabled="!machine.Online"
+                                       OnClick="() => Run(Pc.ToggleMuteAsync(machine.Id))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Remove" Variant="Variant.Outlined" Disabled="!machine.Online"
+                                       OnClick="() => Run(Pc.StepVolumeAsync(machine.Id, -5))" />
+                        <MudSlider T="int" Value="audio.Volume" Min="0" Max="100" Disabled="!machine.Online" Style="width:320px"
+                                   ValueChanged="v => Run(Pc.SetVolumeAsync(machine.Id, v))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Add" Variant="Variant.Outlined" Disabled="!machine.Online"
+                                       OnClick="() => Run(Pc.StepVolumeAsync(machine.Id, 5))" />
+                        <MudText Typo="Typo.h5">@audio.Volume%</MudText>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">Not known (the PC is offline, or its agent is too old to report it).</MudText>
+                }
+            </MudPaper>
+
+            <MudPaper Outlined="true" Class="pa-4">
+                <MudText Typo="Typo.h6" GutterBottom="true">Launchers (@snap.Launchers.Count)</MudText>
+                @if (snap.Launchers.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Secondary">None yet. Add them on @machine.DisplayName: tray icon → Launchers &amp; Panels….</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Elevation="0">
+                        <tbody>
+                            @foreach (var l in snap.Launchers)
+                            {
+                                var launcher = l;
+                                <tr>
+                                    <td style="width:44px">
+                                        @if (launcher.IconHash is { } hash)
+                                        {
+                                            <img src="@($"api/v1/icons/{hash}")" width="32" height="32" alt="" style="display:block" />
+                                        }
+                                    </td>
+                                    <td><b>@launcher.Name</b> <span class="text-secondary">(@launcher.Id)</span></td>
+                                    <td>@(launcher.OnPanel ? "On the panel" : "Under More")</td>
+                                    <td style="text-align:right">
+                                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="!machine.Online"
+                                                   OnClick="() => Run(Pc.LaunchAsync(machine.Id, launcher.Id), launcher.Name)">Test launch</MudButton>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+            </MudPaper>
+        </MudTabPanel>
+    }
+</MudTabs>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Pc.Changed += OnChanged;
+        Kvm.Changed += OnKvmChanged;
+    }
+
+    private void OnChanged(object? sender, string machineId) => InvokeAsync(StateHasChanged);
+
+    private void OnKvmChanged(object? sender, KvmStateDto s) => InvokeAsync(StateHasChanged);
+
+    private async Task Run(Task<CommandResult> command, string? what = null)
+    {
+        var r = await command;
+        if (!r.Ok) Snackbar.Add($"{r.Outcome}: {r.Message}", Severity.Warning);
+        else if (what is not null) Snackbar.Add($"Launched {what}", Severity.Success);
+    }
+
+    public void Dispose()
+    {
+        Pc.Changed -= OnChanged;
+        Kvm.Changed -= OnKvmChanged;
+    }
+}

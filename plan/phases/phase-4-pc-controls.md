@@ -136,11 +136,15 @@ flowchart TD
 
 **Checked (2026-11-25):** on the dev PC with a real agent (Home's real volume, ten test launchers with real icons): the page, the More overlay (after fixing clipped two-line names), the long-press to Work (dimmed, "Work is offline · controls unavailable", volume "–"); a negative margin that clipped the left edge was removed. On the Pi, by `/api/v1/screenshot` with an agent token: the page with Home's 24 % and the empty-launchers hint.
 
-### 4.8 Admin PC Controls page
+### 4.8 Admin PC Controls page ✅
 
 **Steps:**
-- [ ] Tabs for Home and Work: launchers read-only (icon, name, on panel or More), volume and mute with test buttons, test-launch per launcher.
-- [ ] The KVM page flags an agent older than the package on the Pi ("update available: download the package and run install.cmd"), since both agents need the Phase 4 version.
+- [x] Tabs for Home and Work: launchers read-only (icon, name, on panel or More), volume and mute with test buttons, test-launch per launcher.
+- [x] The KVM page flags an agent older than the package on the Pi ("update available: download the package and run install.cmd"), since both agents need the Phase 4 version.
+
+**As built:** [PcControls.razor](../../src/DeskDashboard.Admin/Components/Pages/PcControls.razor) (`/pc`, "PC Controls" in the menu): a tab per PC with online state, "Has the KVM", agent version; volume with the device name, mute, −/+, a slider and the value; launchers read-only (icon from `GET /api/v1/icons/{hash}`, name, id, panel or More) with **Test launch**. Agent builds now report `0.1.0+<short commit>` (`AgentVersion` in Contracts, from the informational version); the KVM page shows **update available** when a PC's agent differs from the package on the Pi. 9 tests for the version rules.
+
+**On the Pi (2026-11-25):** after a full deploy and updating Home from the package, Home reports `0.1.0+f3f8f3b` (the package's build, no flag) and Work still `0.1.0` (flagged). `/pc` redirects to sign-in when signed out; a missing icon is 404.
 
 ### 4.9 On the panel, and the exit test
 

@@ -78,6 +78,11 @@ public static class KvmApi
 
         // A PC's volume and launchers as the Pi knows them, and commands to it (Phase 4; the admin page, testing,
         // Stream Deck-style tools). "selected" as the machine id means whichever PC has the KVM.
+        // Cached launcher icons (the admin PC Controls page).
+        app.MapGet("/api/v1/icons/{hash}", (string hash, PcControlState pc) =>
+            pc.HasIcon(hash) && pc.IconPath(hash) is { } path ? Results.File(path, "image/png") : Results.NotFound())
+            .RequireAuthorization(ControlPolicy);
+
         var pcApi = app.MapGroup("/api/v1/pc/{machineId}").RequireAuthorization(ControlPolicy);
         pcApi.MapGet("", (string machineId, KvmStateService kvm, PcControlState pc) =>
             kvm.IsKnown(machineId) ? Results.Ok(pc.Get(machineId)) : Results.NotFound());

@@ -54,8 +54,9 @@ public sealed class AgentCore : IAsyncDisposable
         _logger = logger ?? NullLogger.Instance;
     }
 
-    public static string Version { get; } =
-        typeof(AgentCore).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+    /// <summary>"0.1.0+f3f8f3b": the version plus the build's short commit, so the Pi can tell builds apart.</summary>
+    public static string Version { get; } = DeskDashboard.Contracts.AgentVersion.Short(
+        typeof(AgentCore).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 
     /// <summary>The presence last detected.</summary>
     public Presence Presence => _presence;

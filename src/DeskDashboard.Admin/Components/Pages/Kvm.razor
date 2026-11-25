@@ -43,7 +43,13 @@
                     <td>@(m.Online ? $"{(m.KeyboardPresent ? "yes" : "no")} / {(m.MousePresent ? "yes" : "no")}" : "–")</td>
                     <td>@(m.LastReportAt is { } at ? $"{Ago(at)} ({m.LastReason})" : "never")</td>
                     <td>@(m.Connection switch { AgentConnection.Hub => "Live", AgentConnection.Http => "HTTP", _ => "–" })</td>
-                    <td>@(m.AgentVersion ?? "–")</td>
+                    <td>
+                        @(m.AgentVersion ?? "–")
+                        @if (DeskDashboard.Contracts.AgentVersion.IsOutdated(m.AgentVersion, _packageVersion))
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">update available</MudChip>
+                        }
+                    </td>
                 </tr>
             }
         </tbody>
@@ -104,7 +110,7 @@
                     }
                     else
                     {
-                        <span>KvmAgent @_packageInfo. On @machine.DisplayName: download, unzip, double-click <code>install.cmd</code>. No admin rights needed; it starts at sign-in.</span>
+                        <span>KvmAgent @_packageInfo. On @machine.DisplayName: download, unzip, double-click <code>install.cmd</code> (it also updates an installed agent). No admin rights needed; it starts at sign-in.</span>
                     }
                 </MudText>
             </MudPaper>
@@ -131,12 +137,14 @@
     private List<EditMachine> _edit = [];
     private bool _busy;
     private string? _packageInfo;
+    private string? _packageVersion;
     private Timer? _tick;
 
     protected override void OnInitialized()
     {
         _state = State.Current;
         _packageInfo = Package.Describe();
+        _packageVersion = Package.Version;
         _edit = Options.CurrentValue.Machines.Select(m => new EditMachine
         {
             Id = m.Id, DisplayName = m.DisplayName, Port = m.Port, Accent = m.Accent, Token = m.Token,

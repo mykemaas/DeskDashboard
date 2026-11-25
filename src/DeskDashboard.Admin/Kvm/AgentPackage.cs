@@ -17,6 +17,16 @@ public sealed class AgentPackage(IWebHostEnvironment env)
 
     public bool IsAvailable => Files.All(f => File.Exists(Path.Combine(Directory, f)));
 
+    /// <summary>The package's build ("0.1.0+f3f8f3b"), or null if there's no package on this machine.</summary>
+    public string? Version
+    {
+        get
+        {
+            var file = Path.Combine(Directory, "version.txt");
+            return IsAvailable && File.Exists(file) ? DeskDashboard.Contracts.AgentVersion.Short(File.ReadLines(file).FirstOrDefault()) : null;
+        }
+    }
+
     /// <summary>"0.1.0 (built 2026-11-25 07:10)", or null if there's no package on this machine.</summary>
     public string? Describe()
     {
@@ -24,7 +34,7 @@ public sealed class AgentPackage(IWebHostEnvironment env)
         var lines = File.Exists(Path.Combine(Directory, "version.txt"))
             ? File.ReadAllLines(Path.Combine(Directory, "version.txt"))
             : [];
-        var version = lines.ElementAtOrDefault(0)?.Split('+')[0] ?? "unknown version";
+        var version = lines.ElementAtOrDefault(0) is { } v ? DeskDashboard.Contracts.AgentVersion.Short(v) : "unknown version";
         return lines.ElementAtOrDefault(1) is { } built ? $"{version} (built {built})" : version;
     }
 
