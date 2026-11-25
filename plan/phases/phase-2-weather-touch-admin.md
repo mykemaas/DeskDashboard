@@ -79,7 +79,7 @@ flowchart LR
 - [x] Layout: nav for Status, Location & Time, System (placeholders until 2.8/2.9), sign out.
 - [ ] Measure the memory cost on the Pi (budget 250 MB total).
 
-### 2.8 Location & Time page ✅ (exit test on the panel pending)
+### 2.8 Location & Time page ✅
 
 - [x] City/ZIP search via the Open-Meteo **Geocoding API** (`GeocodingClient`); pick a result to fill name, lat, lon; manual lat/lon.
 - [x] Units (°F/°C, mph/km/h), 12/24-hour, date format (6 presets with a live preview). 12/24-hour and the date format moved to a global `Clock` section; a clock instance can still override them.
@@ -95,7 +95,7 @@ flowchart LR
 
 - [ ] Deploy; weather tile shows real data; tap opens the detail; overlay closes on ✕, scrim and 30 s.
 - [ ] Long-press the clock: the QR code scans on a phone and opens the admin site.
-- [ ] **Exit test:** change the location in the browser; the tile updates within seconds.
+- [x] **Exit test:** change the location in the browser; the tile updates within seconds. **Passed 2026-11-24.** Time format and time zone changes also showed on the panel at once.
 - [ ] Offline boot: weather comes from the cache with the stale badge; the clock shows NOT SYNCED until the network returns. *(Carried from Phase 1.)*
 - [ ] The design checklist in [design/README.md § Validate on the panel](../design/README.md#validate-on-the-panel). *(Carried from Phase 1.)*
 - [ ] Memory and idle CPU with the admin site loaded.
@@ -111,7 +111,7 @@ flowchart LR
 | Overlay open latency (tap → drawn) | |
 | RSS with the admin site, idle / with a browser connected | |
 | Idle CPU with the admin site | |
-| Location change in browser → tile updated | |
+| Location change in browser → tile updated | Within seconds (confirmed on the panel, 2026-11-24) |
 | Offline boot: cache shown, stale badge, NOT SYNCED | |
 
 ## Decisions made
@@ -128,7 +128,7 @@ flowchart LR
 
 ## Exit criteria
 
-- [ ] You change the location in a browser on your PC, and the panel's weather updates within seconds, with no SSH.
+- [x] You change the location in a browser on your PC, and the panel's weather updates within seconds, with no SSH. **Passed 2026-11-24.**
 
 ## Docs to update when done
 
