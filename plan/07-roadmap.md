@@ -186,10 +186,10 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 ## Phase 7: Hardening and CI
 
 - [ ] systemd watchdog integration
-- [ ] GitHub Actions: build, test, publish artifacts (`linux-arm64` tarball, agent zip), and releases
-- [ ] Optional read-only overlay FS, plus an `update.sh` that handles it
+- [ ] GitHub Actions: build and test *(no release builds: you, 2026-11-25)*
+- [ ] ~~Optional read-only overlay FS, plus an `update.sh` that handles it~~ Dropped (2026-11-25)
 - [ ] Avalonia.Headless snapshot tests for each widget; bUnit tests for the admin pages
-- [ ] Admin site: rate-limited login, optional HTTPS
+- [ ] Admin site: rate-limited login *(built in Phase 2; add a test)*, ~~optional HTTPS~~ not while LAN-only
 - [ ] Idle CPU with the screen on is 6–8 % of one core (budget 5 %; Phase 0's bare app was 0.3 %): find what redraws or polls (carried from Phase 6)
 
 ---

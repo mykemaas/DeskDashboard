@@ -243,7 +243,7 @@ The Pi 4 has **no real-time clock**, so the time is wrong until NTP syncs.
 - `sudo systemctl disable --now bluetooth hciuart` if you don't use Bluetooth.
 - Keep the journal small: in `/etc/systemd/journald.conf`, set `SystemMaxUse=50M`.
 - Consider `Storage=volatile` in journald to minimise SD writes. You will lose logs across reboots.
-- **Optional:** enable the read-only overlay filesystem (`raspi-config` → Performance → Overlay File System) once things are stable. You must disable it before deploying updates; Phase 5 adds a helper script for this.
+- ~~**Optional:** enable the read-only overlay filesystem~~ Dropped (2026-11-25, Phase 7 scope): every deploy would need reboots and settings need a writable place. Minimal writes and limited journald cover SD wear.
 - Firewall, optional:
 
   ```bash

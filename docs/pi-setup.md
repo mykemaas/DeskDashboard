@@ -223,7 +223,7 @@ vcgencmd get_throttled                      # see power-wiring.md
 - If the Pi is under-volted, throttling, or at 80 °C or more, a small badge appears in the clock card's top-right corner. The Status page and the clock's info sheet have the detail.
 - Wi-Fi power saving: check it's off with `/sbin/iw dev wlan0 get power_save` (`iw` isn't on the normal user's PATH).
 
-Optional hardening (in [plan/02 § 9](../plan/02-raspberry-pi-setup.md#9-hardening-and-longevity-recommended)): `ufw` limited to your LAN, the read-only overlay filesystem.
+Optional hardening (in [plan/02 § 9](../plan/02-raspberry-pi-setup.md#9-hardening-and-longevity-recommended)): `ufw` limited to your LAN.
 
 ## 9. Troubleshooting
 
