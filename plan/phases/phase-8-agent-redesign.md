@@ -43,17 +43,21 @@ flowchart TD
 
 ## Tasks
 
-### 8.1 Pi: agent package version and download for agents
-- [ ] The Pi's agent package version (from `agent/version.txt`, written by `deploy.ps1`) sent to agents with the KVM state on connect (`AgentPackageVersion`).
-- [ ] `GET /api/v1/agent/package`: this PC's package zip, authorised by the agent's own token (the machine id comes from the token), with a SHA-256 header.
-- [ ] Tests: version on connect; download with a token gets that PC's config; without one, 401.
+### 8.1 Pi: agent package version and download for agents ✅
+- [x] `GET /api/v1/agent/package/info` → `AgentPackageInfo(Version, ExeSha256)` (from `agent/version.txt` and `KvmAgent.exe`; hash cached until the file changes).
+- [x] `GET /api/v1/agent/package`: this PC's zip, the machine taken from the agent's token.
+- [x] 4 tests (version and hash; each PC gets its own config and not the other's token; 401 without or with a wrong token). Deployed; `info` without a token answers 401.
 
-### 8.2 Avalonia shell
-- [ ] Agent on Avalonia 12 (Desktop, Fluent): `App`, theme from the agent design tokens (light/dark, accent = this PC's machine accent from the Pi, default by port).
-- [ ] Win32 message-only window replacing `AgentWindow`'s WinForms form (USB arrival/removal, power, display state, hotkey).
-- [ ] Tray: icon states (selected, other, switching, unknown, offline), menu (Switch to …, Open, Release stuck keys, Send test report, Open log, Exit), **left-click flyout**, **double-click opens the window**.
-- [ ] Main window: navigation pane, Overview (both PCs, Pi link, active panel, volume, Slack, Claude Code, quick actions with inline results). Pages not built yet open the existing editor.
-- [ ] Tests: tray state mapping, double-click detection, Overview view model from fake state.
+**As built:** an endpoint the agent asks (on connect and every few hours, in 8.9) instead of a new field in the hub's KVM state: no contract change for every agent, and the same call works over plain HTTP.
+
+### 8.2 Avalonia shell 🚧
+- [x] Agent on Avalonia 12 (Desktop, Fluent): `App`, theme from the agent design tokens (light/dark, accent = this PC's machine accent from the Pi, default by port).
+- [ ] Win32 message-only window replacing `AgentWindow`'s WinForms form (USB arrival/removal, power, display state, hotkey). *(For now the WinForms hidden window stays: Avalonia's message loop services it; display state and USB reports checked working on Home.)*
+- [x] Tray: icon states (selected, other, switching, unknown, offline), menu (Switch to …, Open, Release stuck keys, Send test report, Open log, Exit), **left-click flyout**, **double-click opens the window**. *(Built; to be tried by hand on Home: clicks can't be scripted.)*
+- [x] Main window: navigation pane, Overview (both PCs, Pi link, active panel, volume, Slack, Claude Code, quick actions with inline results). Pages not built yet open the existing editor.
+- [x] Tests: tray state mapping, double-click detection, the status snapshot (7 tests).
+
+**As built so far:** [Ui/AgentStatus.cs](../../src/DeskDashboard.KvmAgent/Ui/AgentStatus.cs) (everything the UI shows, computed in one place; `ClickSorter`), [Ui/AgentUi.cs](../../src/DeskDashboard.KvmAgent/Ui/AgentUi.cs) (app, theme tokens from the agent design, tray, flyout, window, Overview; code-built views), [Ui/AgentUiHost.cs](../../src/DeskDashboard.KvmAgent/Ui/AgentUiHost.cs). `run --open` opens the window at start; `run --snapshot file.png` renders it (development). Checked on Home by running the new build in place of the installed agent for a minute: real state shown (Home has the keyboard, Work display off, connected, volume, Slack, Claude Code). The old balloons on a failed hotkey switch are gone until notifications (8.9); the result shows in the window and flyout. Mica comes later (a solid background for now).
 
 ### 8.3 Settings
 - [ ] Connection (address, token masked, Replace…, Import package), This PC (name), hotkey (recorder, Reset to default, registration status), KVM devices (list with present-now, **Find devices** wizard), startup and tray, advanced timing, Uninstall…; writes appsettings.json safely (backup, validation, live apply where possible).
@@ -82,6 +86,9 @@ flowchart TD
 | Agent start time before / after | |
 
 ## Notes and surprises
+
+- **WinForms and Avalonia in one project clash on names** (`Application`, `Button`, `Control`, `Color`, `Orientation`…): the new UI file aliases them until WinForms goes (8.10). A `using` alias can't beat a type in an enclosing namespace, so the old `TrayIcon` class became `LegacyTrayIcon`.
+- **WinUI resource names** (`CardBackgroundFillColorDefaultBrush` and friends) don't exist in Avalonia's Fluent theme; the agent defines its own light/dark tokens from the agent design.
 
 ## Docs to update when done
 
