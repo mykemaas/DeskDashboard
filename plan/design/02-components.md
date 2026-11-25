@@ -113,6 +113,7 @@ Mute (72 px) · − (64) · slider (fills) · + (64) · value (40 px numerals, 9
 - Scrim: `--scrim` (72% black) over the whole panel. Tapping it closes the overlay.
 - Sheet: inset 12 px, `--surface`, 20 px radius, 20–24 px padding.
 - Close: a 56 px round button, top right, 10 px from the corner.
+- Opens with a 160 ms opacity fade (scrim and sheet together, `DurationFade`); closes instantly.
 - Closes on ✕, a scrim tap, 30 s of inactivity, or when a context panel arrives.
 - Only one overlay at a time.
 

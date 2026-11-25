@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -92,12 +94,34 @@ public sealed class OverlayHost : Panel
     private void OnChanged(object? sender, EventArgs e)
     {
         var current = _service?.Current;
+        var wasVisible = IsVisible;
         _content.Content = current;
-        IsVisible = current is not null;
         if (current is null)
+        {
+            // Closing is instant: the panel underneath is what you want back.
+            Transitions = null;
+            Opacity = 1;
+            IsVisible = false;
             _idle.Stop();
-        else
-            RestartIdle();
+            return;
+        }
+        if (!wasVisible) FadeIn();
+        RestartIdle();
+    }
+
+    /// <summary>Scrim and sheet fade in together over <c>DurationFade</c> (160 ms, design/01 § Motion). Opacity only.</summary>
+    private void FadeIn()
+    {
+        var duration = this.TryFindResource("DurationFade", out var d) && d is TimeSpan t ? t : TimeSpan.FromMilliseconds(160);
+        Transitions = null;
+        Opacity = 0;
+        IsVisible = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!IsVisible) return;
+            Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = duration, Easing = new CubicEaseOut() }];
+            Opacity = 1;
+        }, DispatcherPriority.Render);
     }
 
     private void RestartIdle()

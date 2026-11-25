@@ -9,7 +9,8 @@ Manage the dashboard from any computer on the LAN at **`http://<pi-ip>/`** (or `
 - **Blazor Web App (Interactive Server render mode)**, hosted in the **same Kestrel and process** as the dashboard and agent API. It's all C#, and its components can inject the same singleton services the touchscreen uses. Live status (KVM state, weather) streams to the browser over Blazor's SignalR circuit without extra code.
 - Component library: **MudBlazor** for forms, tables, and dialogs with little CSS work. Plain Bootstrap is the lighter alternative.
 - **Port 80**, so the URL needs no port. The systemd unit grants `AmbientCapabilities=CAP_NET_BIND_SERVICE`, so the service still runs as the unprivileged `deskdashboard` user. The agent API moves to the same port at `/api/v1/...`.
-- Memory: Blazor Server adds roughly 30–60 MB. The budget in [03](03-dashboard-app.md) rises to about 250 MB, which is fine on a 2 GB+ Pi 4.
+- Memory: Blazor Server adds roughly 30–60 MB. The budget in [03](03-dashboard-app.md) rises to about 250 MB, which is fine on a 2 GB+ Pi 4. **Measured (Phase 2):** ~300 MB RSS with the Status page open, of which 75 MB heap and 42 MB GPU buffers; the rest is mapped library pages. 5 % of one core with the Status page refreshing. Workstation GC (the Web SDK defaults to Server GC).
+- **As built (Phase 2):** MudBlazor 9.12.0. Login and first-run setup are static SSR forms posting to `/account/*` (no circuit needed); every other page is Interactive Server and `[Authorize]`. `DeskDashboard.App` uses the Web SDK with `RequiresAspNetWebAssets` so `blazor.web.js` is published. Built so far: Status, Location & Time, System.
 
 ## Pages
 
@@ -82,9 +83,9 @@ The app runs unprivileged, so system changes go through narrowly scoped permissi
 ## Security
 
 - LAN-only HTTP is acceptable for a home network. Optional later: HTTPS with a self-signed certificate.
-- **Admin password:** on first boot the site shows a "set admin password" page, reachable only until a password is set. The password is stored as a PBKDF2 hash (ASP.NET Core `PasswordHasher`) in `settings.json`. Login uses **cookie auth** with a long sliding expiry, so you aren't asked to log in again constantly.
+- **Admin password:** on first boot the site shows a "set admin password" page, reachable only until a password is set. The password is stored as a PBKDF2 hash (ASP.NET Core `PasswordHasher`) in `settings.json`. Login uses **cookie auth** with a long sliding expiry (30 days), so you aren't asked to log in again constantly. Data-protection keys live in `<DataDir>/keys`, so sessions survive restarts. Minimum password length 8.
 - The **agent API** still uses bearer tokens. It doesn't use cookies.
-- Anti-forgery is on (Blazor default). Login attempts are rate-limited (ASP.NET Core rate-limiting middleware).
+- Anti-forgery is on (Blazor default). Login attempts are rate-limited (ASP.NET Core rate-limiting middleware, 5 per minute).
 - Optional `ufw` rule: allow port 80 only from your LAN subnet.
 
 ## Touchscreen settings (small subset)

@@ -2,7 +2,7 @@
 
 The visual and interaction design for DeskDashboard: the 1480×320 touch panel, the web admin site, and the PC agent's tray menu and editor.
 
-**Status:** 📝 Draft (2026-11-24). Not yet validated on the real panel. Phase 1 checks it on hardware (see [Validate on the panel](#validate-on-the-panel)).
+**Status:** ✅ Validated on the panel (2026-11-25, Phase 2), except the night palette, which Phase 6 checks when night mode is switched on (see [Validate on the panel](#validate-on-the-panel)).
 
 ## Contents
 
@@ -71,12 +71,12 @@ To change how a component looks everywhere, edit `components.css` or `parts.js`,
 
 ## Validate on the panel
 
-These can't be settled in a browser. Check them in Phase 1 with the real panel and the Avalonia build, and record the results in the phase doc:
+These can't be settled in a browser. Checked in Phase 2 with the real panel and the Avalonia build ([phase-2 Results](../phases/phase-2-weather-touch-admin.md#results)):
 
-- [ ] The clock, temperature and KVM labels read easily from your seat. Note the distance.
-- [ ] The day palette isn't too bright at night with the panel's brightness set once. If it is, consider starting night mode earlier rather than adding dimming.
-- [ ] Night palette text-3 (contrast 2.3:1) is still visible. It's only used for hints, but confirm it isn't invisible.
-- [ ] 56 px targets near the bezel edges are easy to hit, given the touch layer's accuracy at the panel's edges.
-- [ ] Inter renders crisply at the panel's density (about 127 ppi) with Avalonia's Skia text rendering, and the tabular numerals don't shift.
-- [ ] The 250 ms slide-in holds 60 fps on the Pi 4. If not, fall back to a 120 ms fade.
-- [ ] The weather icons' tints are distinguishable on this LCD's viewing angle (it's viewed from above).
+- [x] The clock, temperature and KVM labels read easily from your seat. Note the distance. **Comfortable at about 45 cm (1.5 ft).** KVM labels to confirm in Phase 3.
+- [ ] *(Phase 6)* The day palette isn't too bright at night with the panel's brightness set once. If it is, consider starting night mode earlier rather than adding dimming.
+- [ ] *(Phase 6)* Night palette text-3 (contrast 2.3:1) is still visible. It's only used for hints, but confirm it isn't invisible.
+- [x] 56 px targets near the bezel edges are easy to hit, given the touch layer's accuracy at the panel's edges.
+- [x] Inter renders crisply at the panel's density (about 127 ppi) with Avalonia's Skia text rendering, and the tabular numerals don't shift.
+- [ ] The 250 ms slide-in holds 60 fps on the Pi 4. If not, fall back to a 120 ms fade. *(Phase 5: the slide is only for context panels. Overlays use the 160 ms fade, added in Phase 2 after the panel check showed none.)*
+- [x] The weather icons' tints are distinguishable on this LCD's viewing angle (it's viewed from above).

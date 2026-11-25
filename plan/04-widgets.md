@@ -56,14 +56,16 @@ The location is set in the web admin site, using city search through the Open-Me
 - A hosted service that polls every `RefreshMinutes`, with jittered retry and backoff on failure.
 - Caches the last good response to `/var/lib/deskdashboard/weather-cache.json`, so the screen isn't empty after a reboot while offline.
 - Maps WMO `weather_code` to an internal `WeatherCondition` enum, then to an icon and a text label. Day and night icons come from `is_day`.
-- Exposes `IObservable<WeatherSnapshot>` per location, or `WeatherUpdated` events.
+- Exposes `IWeatherService.Get(locationId)` (a `WeatherState`: snapshot, last success, last error) and an `Updated` event per location.
 - Also exposes `sunrise`/`sunset` for **Night mode** and any other consumers.
+
+**As built (Phase 2):** `DeskDashboard.Core/Weather/`: `OpenMeteoClient` (20 s timeout), `WeatherService` (retry backoff 30 s doubling to a 15 min cap, ±20 % jitter; refetches only when its own settings change, compared by signature), `GeocodingClient`, and `WmoCodes` (the WMO code → icon and label table). The cache is the raw Open-Meteo JSON with its coordinates and units, re-parsed at startup and ignored if the location or units differ. On the Pi it's shown from the first frame; Open-Meteo answers in 140–160 ms. States in `WidgetHost`: loading, error (with retry) and the stale badge. The widget's only option is the location id.
 
 **Compact view (dashboard tile):** icon, current temperature, condition text, high and low, feels-like, wind, precipitation chance, and a 3-day mini forecast.
 
 **Detail view (tap):** full-screen overlay with an hourly temperature line and precipitation bars for the next 24 h, a 7-day list, and sunrise and sunset times. This is the first real test of the touch and overlay framework.
 
-**Staleness:** if the last success is older than 2× the refresh interval, the tile shows "Updated 47 min ago" in a muted style.
+**Staleness:** if the last success is older than 2× the refresh interval, the tile shows "Updated 47 min ago" in a muted style. Checked on the panel with a 35 min offline boot (`deploy/pi/offline-boot-test.sh`).
 
 **Later:** NWS weather alerts (US) as a banner, and an air-quality index from the Open-Meteo Air Quality API.
 

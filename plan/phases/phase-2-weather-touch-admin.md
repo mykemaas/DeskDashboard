@@ -96,8 +96,8 @@ flowchart LR
 - [x] Deploy; weather tile shows real data; tap opens the detail; overlay closes on ✕, scrim and 30 s.
 - [x] Long-press the clock: the QR code scans on a phone and opens the admin site.
 - [x] **Exit test:** change the location in the browser; the tile updates within seconds. **Passed 2026-11-24.** Time format and time zone changes also showed on the panel at once.
-- [ ] Offline boot: weather comes from the cache with the stale badge; the clock shows NOT SYNCED until the network returns. *(Carried from Phase 1.)* Run `sudo bash offline-boot-test.sh [minutes]` ([deploy/pi/offline-boot-test.sh](../../deploy/pi/offline-boot-test.sh)): it reboots with Wi-Fi held down for 35 min (the tile goes stale after 30), then reconnects by itself.
-- [ ] The design checklist in [design/README.md § Validate on the panel](../design/README.md#validate-on-the-panel). *(Carried from Phase 1.)* The two night-palette items move to Phase 6, where night mode is switched on.
+- [x] Offline boot: weather comes from the cache with the stale badge; the clock shows NOT SYNCED until the network returns. *(Carried from Phase 1.)* Run `sudo bash offline-boot-test.sh [minutes]` ([deploy/pi/offline-boot-test.sh](../../deploy/pi/offline-boot-test.sh)): it reboots with Wi-Fi held down for 35 min (the tile goes stale after 30), then reconnects by itself. **Passed 2026-11-25.**
+- [x] The design checklist in [design/README.md § Validate on the panel](../design/README.md#validate-on-the-panel). *(Carried from Phase 1.)* The two night-palette items move to Phase 6, where night mode is switched on. **Done 2026-11-25:** readable at about 45 cm, edge targets easy, text crisp, icon tints distinguishable. The overlay had no fade at all; added the specified 160 ms fade-in.
 - [x] Memory and idle CPU with the admin site loaded (see Results; Workstation GC).
 
 ## Results
@@ -108,11 +108,11 @@ flowchart LR
 |---|---|
 | Open-Meteo response time (Pi, Wi-Fi) | 140–160 ms (`curl`, 5 runs) |
 | Weather tile first data after boot (cache / network) | Cache: loaded before the first frame (cold boot: cache at 20.3 s, first frame at 25.1 s of uptime), so the tile is never empty |
-| Overlay open latency (tap → drawn) | |
+| Overlay open latency (tap → drawn) | No visible delay; 160 ms fade-in |
 | RSS with the admin site, idle / with a browser connected | ~300 MB RSS with the Status page open, of which 75 MB heap (anonymous), 42 MB GPU buffers (shmem), 182 MB mapped libraries (clean, reclaimable). Heap flat over 3 min of 5 s screenshots: no leak. Server GC (the Web SDK default) was ~20 MB more |
 | Idle CPU with the admin site | 5.2% of one core (1.3% of the Pi) with the Status page refreshing every 5 s, after the tiered JIT settles (~12% in the first 2 min) |
 | Location change in browser → tile updated | Within seconds (confirmed on the panel, 2026-11-24) |
-| Offline boot: cache shown, stale badge, NOT SYNCED | |
+| Offline boot: cache shown, stale badge, NOT SYNCED | Passed (35 min offline, 2026-11-25): cache from the first frame, NOT SYNCED, stale badge after 30 min, both cleared when Wi-Fi returned |
 
 ## Decisions made
 
@@ -123,6 +123,7 @@ flowchart LR
 
 ## Notes and surprises
 
+- **The overlay didn't animate** (2.10): `OverlayHost` just toggled `IsVisible`. It now fades in over `DurationFade` (160 ms, opacity only); closing stays instant.
 - **The Web SDK switched on Server GC** (2.10): moving the App to `Microsoft.NET.Sdk.Web` in 2.7 silently set `System.GC.Server: true` in the runtimeconfig. Set back to Workstation GC in the csproj.
 - **CPU right after a restart is misleading** (2.10): for the first couple of minutes the `.NET Tiered Compilation` thread recompiles hot code (~12% of a core); it settles to ~5% with the admin Status page open. Measure after 5+ minutes.
 - **`blazor.web.js` 404** (2.7): in .NET 10 it's a static web asset from `Microsoft.AspNetCore.App.Internal.Assets`, which the Web SDK only adds to projects that contain Razor components themselves. The components live in `DeskDashboard.Admin`, so the App sets `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`.

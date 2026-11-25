@@ -80,20 +80,20 @@ flowchart LR
 
 ---
 
-## Phase 2: Weather, touch framework, and admin site basics
+## Phase 2: Weather, touch framework, and admin site basics ✅ (2026-11-25)
 
-- [ ] `WeatherService`: Open-Meteo client, polling, backoff, disk cache, WMO code mapping, tests with recorded JSON fixtures
-- [ ] Weather compact tile and detail overlay
-- [ ] Touch framework: tap, long-press, overlay host, inactivity auto-close
-- [ ] Stale and error badges in `WidgetHost`
-- [ ] **Admin site v1** (`DeskDashboard.Admin`, Blazor + MudBlazor):
-  - [ ] First-run admin password and cookie login
-  - [ ] **Location & Time:** city search (Open-Meteo Geocoding), lat/lon, **system time zone** through timedated/polkit, °F/°C, 12/24-hour
-  - [ ] **Status:** health, weather last update, Pi temperature and throttling, live screenshot
-  - [ ] **System:** restart app, reboot, log tail, export or import settings
-- [ ] Long-press on the clock: on-panel sheet with the admin URL and QR code
+- [x] `WeatherService`: Open-Meteo client, polling, backoff, disk cache, WMO code mapping, tests with recorded JSON fixtures
+- [x] Weather compact tile and detail overlay
+- [x] Touch framework: tap, long-press, overlay host, inactivity auto-close
+- [x] Stale and error badges in `WidgetHost`
+- [x] **Admin site v1** (`DeskDashboard.Admin`, Blazor + MudBlazor):
+  - [x] First-run admin password and cookie login
+  - [x] **Location & Time:** city search (Open-Meteo Geocoding), lat/lon, **system time zone** through timedated/polkit, °F/°C, 12/24-hour
+  - [x] **Status:** health, weather last update, Pi temperature and throttling, live screenshot
+  - [x] **System:** restart app, reboot, log tail, export or import settings
+- [x] Long-press on the clock: on-panel sheet with the admin URL and QR code
 
-**Exit criteria:** you change the location in a browser on your PC, and the panel's weather updates within seconds, with no SSH.
+**Exit criteria:** you change the location in a browser on your PC, and the panel's weather updates within seconds, with no SSH. **Passed 2026-11-24** ([phase-2](phases/phase-2-weather-touch-admin.md)).
 
 ---
 
@@ -175,7 +175,7 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 - [ ] **Admin Screen page:** grace and wake times, brightness, night mode, rotation, test buttons
 - [ ] **Admin Layout page:** pages, widget order and width, widget options, preview
 - [ ] Multiple pages with swipe navigation and page dots
-- [ ] Night-mode theme (the software palette is the only dimming; no PWM mod)
+- [ ] Night-mode theme (the software palette is the only dimming; no PWM mod). On the panel, check the two night items carried from Phase 2 ([design/README § Validate on the panel](design/README.md#validate-on-the-panel)).
 - [ ] Pi health badge
 - [ ] `docs/` written from the validated plan: Pi setup, power wiring, KVM interface, agent install, adding a widget
 

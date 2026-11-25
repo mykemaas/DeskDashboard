@@ -149,6 +149,8 @@ Pixel-accurate mockups of every page and state, and a clickable prototype, are i
 | **Horizontal swipe** on the dashboard | Next or previous page (snap). Page dots at the bottom edge. |
 | **Tap outside / ✕ button** in an overlay | Close the overlay |
 | **Inactivity (configurable, ~30 s)** | Overlays close and the dashboard returns to the home page |
+
+**As built (Phase 2):** a widget raises the `WidgetHost.DetailRequested` routed event on tap; `MainView` asks `IOverlayService.Open(content)` and `OverlayHost` (top layer of `MainView`) draws it: 72 % scrim, sheet inset 12 px, 56 px close button, 30 s inactivity close, 160 ms opacity fade-in, instant close. Long-press is detected by `WidgetHost` itself (600 ms, 10 px slop; the following tap is swallowed), because Avalonia's `Holding` gesture checks the element under the pointer, not the host. Overlays open with no visible delay on the Pi.
 | **Swipe right on a context panel** | Dismiss it until the app is re-entered; ◀ minimises it to an edge tab |
 | **Tap while the screen is off** | Wakes the screen for N seconds. The tap is **swallowed**, so it can't trigger a widget action by accident. |
 
@@ -185,7 +187,7 @@ The full design system (tokens, type scale, night palette, motion, and component
 - Avoid continuous animations. Run anything animated, like a weather icon, at a low frame rate or not at all.
 - Startup from service start to first frame under 5 s. Self-contained ReadyToRun publishing helps.
 
-**Measured in Phase 0.5** (the DRM spike: a static test screen, Avalonia 12.1.6, self-contained ReadyToRun, running as `deskdashboard`): idle CPU **0.28 %** of one core, RSS **165 MB** (104 MB of it file-backed code; 44 MB anonymous), first frame **2.8 s** cold and **0.9 s** warm. **Real app (Phase 1, 2026-11-24, Kestrel but no Blazor yet):** idle CPU 1.3 % with seconds shown, RSS 192 MB, first frame 1.6 s warm and 5.9 s on a cold boot.
+**Measured in Phase 0.5** (the DRM spike: a static test screen, Avalonia 12.1.6, self-contained ReadyToRun, running as `deskdashboard`): idle CPU **0.28 %** of one core, RSS **165 MB** (104 MB of it file-backed code; 44 MB anonymous), first frame **2.8 s** cold and **0.9 s** warm. **Real app (Phase 1, 2026-11-24, Kestrel but no Blazor yet):** idle CPU 1.3 % with seconds shown, RSS 192 MB, first frame 1.6 s warm and 5.9 s on a cold boot. **Phase 2 (2026-11-25, with weather and the admin site):** ~300 MB RSS (75 MB heap, 42 MB GPU, the rest mapped libraries), 5 % of one core with the admin Status page open, first frame 2.7–2.9 s warm and 8.1 s on a cold boot.
 
 ## Embedded HTTP API (port 80, alongside the admin site)
 
