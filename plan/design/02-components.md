@@ -106,6 +106,7 @@ Mute (72 px) · − (64) · slider (fills) · + (64) · value (40 px numerals, 9
 - Track 12 px `--surface-3`. Fill in the target PC's accent colour, or `--text-3` when muted. Thumb 36 px white.
 - **The hit area is the whole 56 px row height.** Dragging anywhere on the track moves the thumb to that point.
 - Sends at most 10 updates per second while dragging, and the final value on release.
+- Dragging the slider never turns the page (it opts out of the pages layer's swipe).
 - When muted, the mute button is solid `--danger` with a volume-x icon.
 
 ## Overlay
@@ -170,7 +171,7 @@ stateDiagram-v2
 - Bottom centre, 4 px from the bottom edge, in the gutter.
 - 6 px dots in `--text-3`. The current page is a 16 × 6 pill in `--text-2`.
 - Hidden when a page has a context panel or an overlay over it.
-- Tapping the dots goes to the next page, as a fallback for swiping.
+- Tapping the dots goes to the next page, as a fallback for swiping. *(As built: the tap area is about 24 px tall around the 6 px dots, mostly in the bottom gutter; a 6 px target was impossible to hit.)*
 
 ## Info sheet rows (`.sw`)
 

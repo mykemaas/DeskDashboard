@@ -225,6 +225,8 @@ Launchers and panel buttons share one **action model** on the agent:
 | `Url` | `"Url": "https://…"` | Opens in the default browser |
 | `Multi` | a list of actions | Small, fixed sequences only; there are **no loops or timers** |
 
+**As built (Phase 4):** `AgentAction` in the agent parses exactly this shape (one type key plus options) and `ActionRunner` runs Keys, Text, Chat, Launch, Url, Volume, Mute and Multi (at most 16 steps, no nesting, stops at the first failure); every action ends in a `CommandResult`. Scan-code input exists for Keys/Text/Chat (`UseScanCodes`). The focus options below are Phase 5's.
+
 **Focus options** (for `Keys`, `Text` and `Chat`), used by apps whose shortcuts only work while their window is focused, like Teams:
 
 | Option | Meaning |

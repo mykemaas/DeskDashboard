@@ -115,18 +115,18 @@ flowchart LR
 
 ---
 
-## Phase 4: PC Controls: volume, mute, and launchers
+## Phase 4: PC Controls: volume, mute, and launchers ✅ (2026-11-25)
 
-- [ ] Agent: **volume and mute** through Core Audio, with change callbacks pushed to the Pi; follows default-device changes
-- [ ] Agent: **launchers** (`launchers.json`, separate for each PC): `ShellExecute` for exe, lnk, URI, `shell:AppsFolder`, and folders; `IfRunning`; icon extraction; advertise ids, names and icons; reject unknown ids
-- [ ] Agent: shared **action model** (Launch, Keys, Text, Url, Volume, Mute, Multi), used by launchers now and by context panels in Phase 5
-- [ ] Agent: tray **"Launchers & Panels…" editor** window (browse exe or lnk, pick from Start-menu apps, URL, reorder = panel order, test)
-- [ ] Pi: `PcControlService` (sends commands to the selected or chosen PC, tracks volume state and launcher lists)
-- [ ] **PC Controls widget:** volume slider, ± buttons, mute, launcher grid and "more" overlay, follows the KVM selection, long-press to target the other PC
-- [ ] **Admin PC Controls page:** tabs for Home and Work, read-only launcher view, test buttons
-- [ ] Tests: command routing, unknown-id rejection
+- [x] Agent: **volume and mute** through Core Audio, with change callbacks pushed to the Pi; follows default-device changes
+- [x] Agent: **launchers** (`launchers.json`, separate for each PC): `ShellExecute` for exe, lnk, URI, `shell:AppsFolder`, and folders; `IfRunning`; icon extraction; advertise ids, names and icons; reject unknown ids
+- [x] Agent: shared **action model** (Launch, Keys, Text, Url, Volume, Mute, Multi), used by launchers now and by context panels in Phase 5
+- [x] Agent: tray **"Launchers & Panels…" editor** window (browse exe or lnk, pick from Start-menu apps, URL, reorder = panel order, test)
+- [x] Pi: `PcControlService` (sends commands to the selected or chosen PC, tracks volume state and launcher lists)
+- [x] **PC Controls widget:** volume slider, ± buttons, mute, launcher grid and "more" overlay, follows the KVM selection, long-press to target the other PC
+- [x] **Admin PC Controls page:** tabs for Home and Work, read-only launcher view, test buttons
+- [x] Tests: command routing, unknown-id rejection
 
-**Exit criteria:** while on Work, tap Zoom on the panel and Zoom opens on Work. Drag the volume slider and Work's volume follows. Switch to Home, and the panel shows Home's own launchers.
+**Exit criteria:** while on Work, tap Zoom on the panel and Zoom opens on Work. Drag the volume slider and Work's volume follows. Switch to Home, and the panel shows Home's own launchers. **Passed 2026-11-25** ([phase-4](phases/phase-4-pc-controls.md)).
 
 ---
 
@@ -174,7 +174,7 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 - [ ] **`IScreenPower`** using `DrmDpmsScreenPower` (chosen in Phase 0.6), with `BlackOverlay` as the fallback
 - [ ] **Admin Screen page:** grace and wake times, brightness, night mode, rotation, test buttons
 - [ ] **Admin Layout page:** pages, widget order and width, widget options, preview
-- [ ] Multiple pages with swipe navigation and page dots
+- [x] Multiple pages with swipe navigation and page dots *(done in Phase 4.6)*
 - [ ] Night-mode theme (the software palette is the only dimming; no PWM mod). On the panel, check the two night items carried from Phase 2 ([design/README § Validate on the panel](design/README.md#validate-on-the-panel)).
 - [ ] Pi health badge
 - [ ] `docs/` written from the validated plan: Pi setup, power wiring, KVM interface, agent install, adding a widget

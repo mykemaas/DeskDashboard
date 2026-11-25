@@ -164,6 +164,8 @@ Controls for the **currently selected PC**: when you switch the KVM, the widget 
 
 **Options:** `{ "Target": "selected" | "home" | "work", "MaxLaunchers": 8, "ShowVolume": true }`
 
+**As built (Phase 4):** page 2 (`controls`) holds a 300 px KVM and `pc-controls`. The view fits as many 120 px tiles as the width allows, with More only when something doesn't fit or is "More only"; the More overlay lists every launcher in two rows. Volume changes are optimistic (the PC's echoes are ignored for 0.8 s after a local change), the slider sends at most 10 updates a second plus the final value, and it opts out of page swiping. An unknown volume shows "–". The long-press override ends on a KVM switch or after 30 s without a command. Commands go through `IPcControl` to the PC's agent as SignalR client results; an asleep or offline PC answers at once with Offline.
+
 ---
 
 ## Context panels (slide-in): Phase 5

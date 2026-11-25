@@ -10,7 +10,7 @@ Detailed, working plans for each roadmap phase. The roadmap ([../07-roadmap.md](
 | 1: Skeleton, Clock, boot-to-dashboard | [phase-1-skeleton-clock.md](phase-1-skeleton-clock.md) | ✅ Done (offline boot and design checklist carried to Phase 2) | 2026-11-24 | 2026-11-24 |
 | 2: Weather, touch framework, admin site basics | [phase-2-weather-touch-admin.md](phase-2-weather-touch-admin.md) | ✅ Done (night-palette checks carried to Phase 6) | 2026-11-24 | 2026-11-25 |
 | 3: KVM detection, agent, control | [phase-3-kvm.md](phase-3-kvm.md) | ✅ Done | 2026-11-25 | 2026-11-25 |
-| 4: PC Controls | [phase-4-pc-controls.md](phase-4-pc-controls.md) | 🚧 In progress | 2026-11-25 | |
+| 4: PC Controls | [phase-4-pc-controls.md](phase-4-pc-controls.md) | ✅ Done (headset check outstanding) | 2026-11-25 | 2026-11-25 |
 | 5: Context panels | | ⏳ | | |
 | 5B: Slack and Claude Code usage | | ⏳ | | |
 | 6: Screen power, multi-page, polish | | ⏳ | | |

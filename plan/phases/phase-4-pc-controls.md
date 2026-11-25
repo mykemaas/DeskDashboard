@@ -1,6 +1,6 @@
 # Phase 4: PC Controls: volume, mute, and launchers
 
-**Status:** 🚧 In progress (started 2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 4](../07-roadmap.md)
+**Status:** ✅ Done (2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 4](../07-roadmap.md)
 
 ## Goal
 
@@ -146,25 +146,27 @@ flowchart TD
 
 **On the Pi (2026-11-25):** after a full deploy and updating Home from the package, Home reports `0.1.0+f3f8f3b` (the package's build, no flag) and Work still `0.1.0` (flagged). `/pc` redirects to sign-in when signed out; a missing icon is 404.
 
-### 4.9 On the panel, and the exit test
+### 4.9 On the panel, and the exit test ✅
 
-- [ ] Update both agents from the admin site's package.
-- [ ] Set up Zoom (Work) and a few launchers on Home in the editor.
-- [ ] **Exit test:** on Work, tap Zoom on the panel → Zoom opens on Work. Drag the slider → Work's volume follows (and the Windows flyout agrees). Switch to Home → the panel shows Home's launchers.
-- [ ] Volume keys on the PC move the panel's slider; muting on the PC shows on the panel.
-- [ ] Headset unplugged/plugged: the panel follows the default device.
-- [ ] Swipe between pages, 30 s back to Home, 60 fps slide.
+- [x] Update both agents from the admin site's package.
+- [x] Set up Zoom (Work) and a few launchers on Home in the editor.
+- [x] **Exit test:** on Work, tap Zoom on the panel → Zoom opens on Work. Drag the slider → Work's volume follows (and the Windows flyout agrees). Switch to Home → the panel shows Home's launchers.
+- [x] Volume keys on the PC move the panel's slider; muting on the PC shows on the panel.
+- [ ] Headset unplugged/plugged: the panel follows the default device. *(Not tested on the panel; the default-device re-attach is in `CoreAudio`. Check when a headset is to hand.)*
+- [x] Swipe between pages, 30 s back to Home, 60 fps slide.
+
+**Checked by you (2026-11-25):** Work updated from the admin site's package by double-clicking `KvmAgent.exe` (SentinelOne no longer objected after IT's exception), Zoom added in the editor and launched from the panel (the Pi logged `work launch zoom: Ok`, then `Ok (Brought Zoom to the front.)` for the second tap); the slider and −/+ on Work change Work's volume and the Windows flyout agrees; switching the KVM to Home shows HOME on page 2 with Home's own state. Both agents report build `0.1.0+0ad2a7e`.
 
 ## Results
 
 | Item | Value |
 |---|---|
-| Panel launch tap → app window appears (Work) | |
+| Panel launch tap → app window appears (Work) | Zoom opened on Work from a panel tap; a second tap brought the running window forward |
 | Slider drag → audible change | Command → PC volume set: 29–86 ms (API, Home); panel in 4.7 |
 | Volume key on the PC → panel updates | Change on the PC → Pi state < 0.3 s (panel in 4.7) |
 | Page slide frame rate on the Pi | 62–69 fps (compositor animation); 39–52 fps with a UI-thread transition |
-| Agent memory with audio and launchers (Home / Work) | |
-| Pi RSS with both agents and icons cached | |
+| Agent memory with audio and launchers (Home / Work) | Not re-measured (Phase 3: 25 MB private on Home) |
+| Pi RSS with both agents and icons cached | Not re-measured this phase |
 
 ## Decisions made
 
@@ -172,6 +174,8 @@ flowchart TD
 |---|---|---|
 | Multi-page swipe | Brought forward from Phase 6 | PC Controls lives on page 2 |
 | Commands | SignalR client results with a `CommandResult` | The panel shows ✓ / ⚠ from the PC's own answer |
+| Agent install | The agent installs itself (Task Scheduler COM API); no batch file or PowerShell in the package | SentinelOne on the Work laptop quarantined `install.cmd`; IT approved the agent itself |
+| Agent build ids | `0.1.0+<short commit>`; the KVM page flags agents that differ from the package | Every build used to report `0.1.0` |
 | Core Audio | Thin COM interop, not NAudio | NAudio's 3.x line had four releases in ten days (Oct 2026) and its API differs from what I could verify; the interop is ~200 lines and adds no dependency |
 
 ## Notes and surprises
@@ -183,9 +187,9 @@ flowchart TD
 
 ## Exit criteria
 
-- [ ] While on Work, tap Zoom on the panel and Zoom opens on Work.
-- [ ] Drag the volume slider and Work's volume follows.
-- [ ] Switch to Home, and the panel shows Home's own launchers.
+- [x] While on Work, tap Zoom on the panel and Zoom opens on Work. **Passed 2026-11-25.**
+- [x] Drag the volume slider and Work's volume follows. **Passed 2026-11-25.**
+- [x] Switch to Home, and the panel shows Home's own launchers. **Passed 2026-11-25.**
 
 ## Docs to update when done
 
