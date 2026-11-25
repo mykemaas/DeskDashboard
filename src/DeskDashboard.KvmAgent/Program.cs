@@ -83,17 +83,73 @@ public static class Program
             AgentCore.Version, options.MachineId, options.DashboardUrl, path);
 
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        using var pi = new PiClient(options);
+        using var http = new PiClient(options);
+        var pi = new PiConnection(options, http, logger);
         var core = new AgentCore(options, new WmiPresenceDetector(() => options.Devices), pi, logger: logger);
         using var window = new AgentWindow(core, logger);
         window.Start();
+
+        TrayIcon? tray = null;
+        void RefreshTray()
+        {
+            if (tray is null || !window.IsHandleCreated) return;
+            var reachable = pi.IsConnected || (core.LastSent is not null && !core.Unsent);
+            var (state, tooltip) = TrayStatus.From(options.MachineId, pi.LastState, reachable);
+            window.BeginInvoke(() => tray.Update(state, tooltip));
+        }
+
+        void Toggle() => _ = Task.Run(async () =>
+        {
+            try
+            {
+                logger.LogInformation("Hotkey: asking the Pi to switch the KVM");
+                var r = await pi.ToggleAsync(CancellationToken.None);
+                logger.LogInformation("Toggle: {Outcome} {Machine}{Message}", r?.Outcome, r?.MachineId, r?.Message is { } m ? $" ({m})" : "");
+                if (r is { Outcome: not (SwitchOutcome.Confirmed or SwitchOutcome.AlreadySelected) } && tray is not null)
+                    window.BeginInvoke(() => tray.ShowBalloon(r.Message ?? r.Outcome.ToString(), warning: true));
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning("Toggle failed: {Error}", ex.Message);
+                if (tray is not null) window.BeginInvoke(() => tray.ShowBalloon("Couldn't reach the Pi to switch the KVM.", warning: true));
+            }
+        });
+
+        if (options.ShowTrayIcon)
+            tray = new TrayIcon(Toggle, () => _ = Task.Run(() => core.ReportNowAsync(ReportReason.Heartbeat, CancellationToken.None)),
+                Path.GetDirectoryName(path)!, FileLoggerProvider.DefaultDirectory);
+
+        if (Hotkey.Parse(options.ToggleHotkey) is { } hotkey)
+        {
+            if (!window.RegisterHotkey(hotkey, Toggle))
+                logger.LogWarning("Hotkey {Hotkey} is taken by another app; switch from the tray icon instead", options.ToggleHotkey);
+        }
+        else
+        {
+            logger.LogWarning("Agent:ToggleHotkey '{Hotkey}' isn't a valid hotkey (e.g. Ctrl+Alt+Win+K)", options.ToggleHotkey);
+        }
+
+        pi.StateReceived += (_, _) => RefreshTray();
+        pi.ConnectionChanged += (_, _) => RefreshTray();
+        core.StatusChanged += (_, _) => RefreshTray();
+        // On every (re)connect, send the whole state again: the Pi may have restarted meanwhile.
+        pi.Connected += (_, _) => _ = Task.Run(async () =>
+        {
+            if (!core.Started) return; // StartAsync sends the first report itself
+            try { await core.ReportNowAsync(ReportReason.Startup, CancellationToken.None); }
+            catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }
+        });
+        pi.Start();
         _ = Task.Run(async () =>
         {
             try { await core.StartAsync(); }
             catch (Exception ex) { logger.LogError(ex, "Startup detection failed"); }
         });
+
         Application.Run(new ApplicationContext());
+        tray?.Dispose();
         core.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        pi.DisposeAsync().AsTask().GetAwaiter().GetResult();
         logger.LogInformation("KvmAgent stopped");
         return 0;
     }

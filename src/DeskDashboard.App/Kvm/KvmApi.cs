@@ -47,6 +47,9 @@ public static class KvmApi
         {
             o.KeepAliveInterval = TimeSpan.FromSeconds(15);
             o.ClientTimeoutInterval = TimeSpan.FromSeconds(45);
+            // Toggle waits up to ConfirmSeconds for the confirming report, which often arrives on the same connection
+            // (the PC that pressed the hotkey reporting its keyboard leaving). One call at a time would deadlock that.
+            o.MaximumParallelInvocationsPerClient = 2;
         }).AddJsonProtocol(o =>
         {
             o.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, ContractsJsonContext.Default);

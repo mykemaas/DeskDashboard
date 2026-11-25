@@ -226,6 +226,23 @@ public sealed class KvmApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Hub_toggle_is_confirmed_by_a_report_on_the_same_connection()
+    {
+        await using var hub = Hub(HomeToken);
+        await hub.StartAsync();
+        await hub.InvokeAsync(nameof(IAgentHub.Report), Report("home", input: true, ReportReason.Startup));
+
+        // The hotkey on Home: toggle, and while it waits, Home reports the keyboard leaving (as the real agent does).
+        var toggle = hub.InvokeAsync<SwitchResult>(nameof(IAgentHub.Toggle));
+        await Task.Delay(300);
+        await hub.InvokeAsync(nameof(IAgentHub.Report), Report("home", input: false)).WaitAsync(TimeSpan.FromSeconds(1));
+
+        var result = await toggle.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(SwitchOutcome.Confirmed, result.Outcome);
+        Assert.Equal("work", result.MachineId);
+    }
+
+    [Fact]
     public async Task Select_endpoint_needs_auth_and_reports_the_outcome()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsync(KvmRoutes.Select("work"), null)).StatusCode);

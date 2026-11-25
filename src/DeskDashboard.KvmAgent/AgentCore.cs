@@ -62,6 +62,9 @@ public sealed class AgentCore : IAsyncDisposable
 
     public bool DisplayOn => _displayOn;
 
+    /// <summary>True once <see cref="StartAsync"/> has detected and sent the first report.</summary>
+    public bool Started => _started;
+
     /// <summary>The last report the Pi accepted, or null.</summary>
     public KvmReport? LastSent { get; private set; }
 

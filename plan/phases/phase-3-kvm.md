@@ -156,16 +156,20 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **On this PC (Home, 2026-11-25):** `list` shows the three matchers; `test` → `200 OK in 165 ms`, Pi: Home selected (confirmed). With the agent running, two `KvmAgent toggle` calls: **Home → Work confirmed after 4.07 s** (Home's report of the keyboard leaving confirms Work, which has no agent yet) and **Work → Home after 1.97 s**. The agent saw the USB change, debounced 1 s and reported within ~30 ms. On arrival the receiver and hub enumerate before the keyboard, so the first report can say keyboard no / mouse yes; the 5 s poll sends the keyboard a moment later.
 
-### 3.8 KvmAgent: hub client, hotkey, tray
+### 3.8 KvmAgent: hub client, hotkey, tray ✅
 
 **Steps:**
-- [ ] SignalR client to `/hubs/agent` with the bearer token, automatic reconnect with backoff (0, 2, 5, 10, 30 s, then every 30 s); on reconnect send a fresh `Startup`-style full report. If the hub is down, fall back to `POST /kvm/report` for the latest report only (no queue).
-- [ ] `Suspend` and `Shutdown` reports are best effort with a 1 s timeout.
-- [ ] Global hotkey `Ctrl+Alt+Win+K` (configurable) → hub `Toggle()`.
-- [ ] Tray icon (on by default): colour = selected / not selected / Pi unreachable, from the Pi's `State` push; menu: Switch KVM, Send test report, Open config folder, View log, Exit.
-- [ ] Measure the agent's memory and CPU on both PCs.
+- [x] SignalR client to `/hubs/agent` with the bearer token, automatic reconnect with backoff (0, 2, 5, 10, 30 s, then every 30 s); on reconnect send a fresh `Startup`-style full report. If the hub is down, fall back to `POST /kvm/report` for the latest report only (no queue).
+- [x] `Suspend` and `Shutdown` reports are best effort with a 1 s timeout.
+- [x] Global hotkey `Ctrl+Alt+Win+K` (configurable) → hub `Toggle()`.
+- [x] Tray icon (on by default): colour = selected / not selected / Pi unreachable, from the Pi's `State` push; menu: Switch KVM, Send test report, Open config folder, View log, Exit.
+- [x] Measure the agent's memory and CPU on both PCs.
 
 **Done when:** pressing the hotkey on this PC switches to Work, and reports keep flowing through a Pi restart.
+
+**As built:** `PiConnection` (SignalR over WebSockets, reconnect 0/2/5/10/30 s then every 30 s forever, first connect retried the same way, HTTP for reports and toggle whenever the hub is down; the Pi's pushed `State` drives the tray), `Hotkey` (parses "Ctrl+Alt+Win+K"; a modifier is required), hotkey registration in `AgentWindow` (`MOD_NOREPEAT`), `TrayIcon` with `TrayStatus` (blue filled = this PC selected, grey = the other PC, amber = unknown, red = Pi unreachable; menu: Switch KVM, Send test report, Open config folder, View log, Exit; double-click switches; a balloon if a hotkey switch isn't confirmed). Every (re)connect sends the full state again. 12 more tests (hotkey parsing, tray state).
+
+**On this PC (2026-11-25):** connected over WebSockets; through a Pi app restart it fell back to HTTP and reconnected 8 s after the app's first frame. **Hotkey Home → Work confirmed in 4.1 s, Work → Home in 3.7 s** (simulated keypresses, ending on Home). Footprint: **25 MB private, 80 MB working set, 0.23 % of one core idle**.
 
 ### 3.9 `install-agent.ps1` and both PCs
 
@@ -192,10 +196,10 @@ Machines stay a config list in port order; the admin page edits them in place ra
 | Item | Value |
 |---|---|
 | Tap → confirmed (10 rounds, min / median / max) | API toggle with Home's agent only: 4.07 s (to Work), 1.97 s (to Home). Panel taps in 3.10 |
-| Hotkey → switched and confirmed | |
+| Hotkey → switched and confirmed | Home → Work 4.1 s, Work → Home 3.7 s (Home's agent only) |
 | Report latency (PC event → Pi state) | USB change → report sent ≈ 1.0 s (the debounce) + ~30 ms; HTTP report 165 ms |
 | Offline detection (clean disconnect / power loss) | |
-| Agent memory and CPU (Home / Work) | |
+| Agent memory and CPU (Home / Work) | Home: 25 MB private (80 MB working set), 0.23 % of one core idle / Work: 3.9 |
 | Pi RSS and idle CPU with both agents connected | |
 | Unconfirmed or wrong switches during testing | |
 
@@ -212,6 +216,8 @@ Machines stay a config list in port order; the admin page edits them in place ra
 ## Notes and surprises
 
 - **.NET 10's cookie handler returns 401 for API endpoints** (3.3) instead of redirecting to `/login`, so an anonymous `GET /api/v1/kvm/state` is 401 even through the cookie side of `AgentOrCookie`. Pages and the screenshot image still redirect.
+- **The hotkey's own confirmation deadlocked** (3.8): SignalR runs one hub call per connection at a time by default, so Home's "keyboard left" report queued behind Home's `Toggle`, which was waiting for exactly that report: every hotkey switch ended `Unconfirmed` after 5 s although the KVM had switched. The hub now allows 2 parallel calls per client (`MaximumParallelInvocationsPerClient`); a regression test fails without it.
+- **SignalR client 10.0.0 has a DoS advisory** (GHSA-334f-vvp4-7g6p, CVE-2026-70159; fixed in 10.0.13). `ExtensionsVersion` moved to 10.0.13 for all projects (matching the Pi's runtime); `TimeProvider.Testing` stays 10.0.0 (separate versioning).
 - **Test hosts shared `kvm-state.json`** (3.3): with no `StorageOptions` configured, DI's default `DataDir` is the same for every test app. Each test now sets its own temp dir.
 
 ## Exit criteria

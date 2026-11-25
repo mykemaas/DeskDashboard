@@ -14,7 +14,8 @@ internal sealed class AgentWindow : Form
 {
     private static readonly Guid GUID_DEVINTERFACE_USB_DEVICE = new("A5DCBF10-6530-11D2-901F-00C04FB951ED");
     private static readonly Guid GUID_CONSOLE_DISPLAY_STATE = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
-    private const int WM_DEVICECHANGE = 0x0219, WM_POWERBROADCAST = 0x0218;
+    private const int WM_DEVICECHANGE = 0x0219, WM_POWERBROADCAST = 0x0218, WM_HOTKEY = 0x0312;
+    private const int HotkeyId = 0xD00D;
     private const int DBT_DEVICEARRIVAL = 0x8000, DBT_DEVICEREMOVECOMPLETE = 0x8004, DBT_DEVTYP_DEVICEINTERFACE = 5;
     private const int PBT_APMSUSPEND = 0x4, PBT_APMRESUMESUSPEND = 0x7, PBT_APMRESUMEAUTOMATIC = 0x12, PBT_POWERSETTINGCHANGE = 0x8013;
     private static readonly TimeSpan GoodbyeTimeout = TimeSpan.FromSeconds(1);
@@ -23,6 +24,7 @@ internal sealed class AgentWindow : Form
     private readonly ILogger _logger;
     private nint _deviceNotify;
     private nint _powerNotify;
+    private Action? _onHotkey;
 
     public AgentWindow(AgentCore core, ILogger logger)
     {
@@ -55,9 +57,20 @@ internal sealed class AgentWindow : Form
         if (_powerNotify == 0) _logger.LogWarning("RegisterPowerSettingNotification failed ({Error}); no display-state reports", Marshal.GetLastWin32Error());
     }
 
+    /// <summary>Registers the global hotkey (plan/05 § Behaviour: the KVM toggle). False if another app already owns it.</summary>
+    public bool RegisterHotkey(Hotkey hotkey, Action onPressed)
+    {
+        _onHotkey = onPressed;
+        return RegisterHotKey(Handle, HotkeyId, hotkey.Modifiers | Hotkey.ModNoRepeat, (uint)hotkey.Key);
+    }
+
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == WM_DEVICECHANGE && (m.WParam == DBT_DEVICEARRIVAL || m.WParam == DBT_DEVICEREMOVECOMPLETE) && m.LParam != 0
+        if (m.Msg == WM_HOTKEY && m.WParam == HotkeyId)
+        {
+            _onHotkey?.Invoke();
+        }
+        else if (m.Msg == WM_DEVICECHANGE && (m.WParam == DBT_DEVICEARRIVAL || m.WParam == DBT_DEVICEREMOVECOMPLETE) && m.LParam != 0
             && Marshal.ReadInt32(m.LParam, 4) == DBT_DEVTYP_DEVICEINTERFACE)
         {
             _core.OnDevicesChanged();
@@ -104,6 +117,7 @@ internal sealed class AgentWindow : Form
         if (disposing)
         {
             SystemEvents.SessionEnding -= OnSessionEnding;
+            if (_onHotkey is not null && IsHandleCreated) UnregisterHotKey(Handle, HotkeyId);
             if (_deviceNotify != 0) UnregisterDeviceNotification(_deviceNotify);
             if (_powerNotify != 0) UnregisterPowerSettingNotification(_powerNotify);
         }
@@ -131,4 +145,10 @@ internal sealed class AgentWindow : Form
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterPowerSettingNotification(nint handle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(nint hWnd, int id, uint modifiers, uint vk);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(nint hWnd, int id);
 }
