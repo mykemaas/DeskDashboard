@@ -126,6 +126,8 @@ flowchart TD
 - `ToggleAsync()` (from the agent hotkey) just pulses, then confirms.
 - **Guard rails:** a 3 s lockout between pulses (Phase 0.7: presses 2.3 s apart were unreliable, ≥ 5 s apart gave 20/20, and a PC sees its USB devices change 2.5–3 s after a press); a maximum of 2 pulses per request; every pulse is logged.
 
+**As built (Phase 3):** `KvmSwitchService` (Core) with `GpioKvmSwitchDriver` (App, `System.Device.Gpio` 4.2.0, pin opened low at startup) and `FakeKvmSwitchDriver` (simulates both agents in Development). Settings: 200 ms pulse, **3000 ms lockout**, **8 s confirm window**, at most 2 presses; one request at a time (a second is refused, not queued). Measured with both agents: **10/10 switches confirmed with one press, 3.8 / 4.1 / 5.0 s** (min / median / max). The hub allows 2 parallel calls per agent, because a hotkey's `Toggle` waits for a report on the same connection.
+
 ### API additions (token required)
 
 | Method | Route | Purpose |

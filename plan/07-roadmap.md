@@ -97,21 +97,21 @@ flowchart LR
 
 ---
 
-## Phase 3: KVM: detection, agent, and control
+## Phase 3: KVM: detection, agent, and control ✅ (2026-11-25)
 
-- [ ] `DeskDashboard.Contracts`: `KvmReport` (with `DisplayOn` and power reasons), JSON source-gen context
-- [ ] **KvmAgent (Windows 11 tray app):** USB detection (`WM_DEVICECHANGE` and WMI), debounce, heartbeat, suspend/resume/display-state reporting, global hotkey → `/kvm/toggle`, retry
-- [ ] Agent CLI: `list`, `discover`, `test`, `toggle`
-- [ ] `install-agent.ps1` (Task Scheduler at logon; install, update, uninstall)
-- [ ] Pi API: `/kvm/report`, `/kvm/state`, `/kvm/select/{id}`, `/kvm/toggle`, with token auth
-- [ ] **SignalR agent hub** (`/hubs/agent`): the agent connects outbound with auto-reconnect; reports flow over it; connection state feeds online/offline
-- [ ] `KvmStateService`: selection and power-state logic (including the asleep-PC inference), persistence, and thorough unit tests
-- [ ] **`KvmSwitchService`** with `GpioKvmSwitchDriver` and a fake driver: closed-loop select, lockout, at most 2 pulses
-- [ ] KVM widget: Home/Work buttons, **tap to switch**, long-press diagnostics
-- [ ] **Admin KVM page:** machines (names, colours, ports), token generate or rotate, **download the agent config**, switch buttons
-- [ ] `tools/fake-agents.http`
+- [x] `DeskDashboard.Contracts`: `KvmReport` (with `DisplayOn` and power reasons), JSON source-gen context
+- [x] **KvmAgent (Windows 11 tray app):** USB detection (`WM_DEVICECHANGE` and WMI), debounce, heartbeat, suspend/resume/display-state reporting, global hotkey → `/kvm/toggle`, retry
+- [x] Agent CLI: `list`, `discover`, `test`, `toggle`
+- [x] `install-agent.ps1` (Task Scheduler at logon; install, update, uninstall)
+- [x] Pi API: `/kvm/report`, `/kvm/state`, `/kvm/select/{id}`, `/kvm/toggle`, with token auth
+- [x] **SignalR agent hub** (`/hubs/agent`): the agent connects outbound with auto-reconnect; reports flow over it; connection state feeds online/offline
+- [x] `KvmStateService`: selection and power-state logic (including the asleep-PC inference), persistence, and thorough unit tests
+- [x] **`KvmSwitchService`** with `GpioKvmSwitchDriver` and a fake driver: closed-loop select, lockout, at most 2 pulses
+- [x] KVM widget: Home/Work buttons, **tap to switch**, long-press diagnostics
+- [x] **Admin KVM page:** machines (names, colours, ports), token generate or rotate, **download the agent config**, switch buttons
+- [x] `tools/fake-agents.http`
 
-**Exit criteria:** tapping **Work** on the panel switches the KVM and confirms within about 5 s (a PC sees its USB change 2.5–3 s after the press; Phase 0.7). The hotkey on either PC switches it. The panel always shows the right PC.
+**Exit criteria:** tapping **Work** on the panel switches the KVM and confirms within about 5 s (a PC sees its USB change 2.5–3 s after the press; Phase 0.7). The hotkey on either PC switches it. The panel always shows the right PC. **Passed 2026-11-25** ([phase-3](phases/phase-3-kvm.md)): 10/10 switches confirmed, median 4.1 s.
 
 ---
 

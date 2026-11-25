@@ -125,9 +125,11 @@ The location is set in the web admin site, using city search through the Open-Me
       { "Id": "home", "DisplayName": "Home", "Accent": "#4FC3F7", "Port": 1 },
       { "Id": "work", "DisplayName": "Work", "Accent": "#FFB74D", "Port": 2 }
     ],
-    "Switch": { "GpioPin": 17, "PulseMilliseconds": 200, "LockoutMilliseconds": 1500 }
+    "Switch": { "GpioPin": 17, "PulseMilliseconds": 200, "LockoutMilliseconds": 3000, "ConfirmSeconds": 8, "MaxPulses": 2 }
   }
   ```
+
+**As built (Phase 3):** `KvmStateService` (Core) derives power from each PC's newest report rather than a stored state machine. Refinements of the diagrams above: **Suspend and Shutdown are offline at once**, and a PC whose last report was **Suspend stays Asleep** while silent (an S3-asleep PC never reports); an **Unknown** selection still carries the last known PC; `kvm-state.json` is written only when selection, power or presence change, not on heartbeats. Hub connections count as online, and a disconnect is offline at once. Each PC has its own token (`Token` in each machine). The admin page edits names and ports; colours follow the port (1 blue, 2 orange) because the accents are theme tokens with night variants.
 
 **Touch**
 

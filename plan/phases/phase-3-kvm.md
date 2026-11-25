@@ -1,6 +1,6 @@
 # Phase 3: KVM detection, agent, and control
 
-**Status:** 🚧 In progress (started 2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 3](../07-roadmap.md)
+**Status:** ✅ Done (2026-11-25) · **Roadmap:** [07-roadmap.md § Phase 3](../07-roadmap.md)
 
 ## Goal
 
@@ -188,17 +188,19 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **Work (2026-11-25):** installed by you from the admin site's **Download agent package** with `install.cmd`; no problems with the laptop's policies (R28 didn't bite). **Home (2026-11-25):** installed from a package-shaped folder: test report `200 OK in 145 ms`, task registered (logon trigger for HOME-DESKTOP-PC\mykem, battery and restart settings as above), running from `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent`. The package download was checked against the dev app (200, 52 MB zip with the five files and Work's config).
 
-### 3.10 On the panel, and the exit test
+### 3.10 On the panel, and the exit test ✅
 
 - [x] Ten switches through the Pi's select API (the same `SelectAsync` a tap uses), both agents running: **10/10 confirmed, one press each, 3.8 / 4.1 / 5.0 s** (min / median / max). The slowest was near the 5 s window, so `ConfirmSeconds` is now **8** (it only moves the give-up point, not the speed). Ended on Home.
-- [ ] Tap Work → switches and confirms; tap Home → back, on the panel. *(Always end on Home.)*
-- [ ] Hotkey on Home → Work; hotkey on Work → Home.
-- [ ] Sleep each PC: Work shows Display off/Asleep, Home shows Asleep; wake them.
-- [ ] Shut down or sign out of one PC: Offline within 45 s (immediately if the hub disconnect is clean).
+- [x] Tap Work → switches and confirms; tap Home → back, on the panel. *(Always end on Home.)*
+- [x] Hotkey on Home → Work; hotkey on Work → Home.
+- [x] Sleep each PC: Work shows Display off/Asleep, Home shows Asleep; wake them.
+- [x] Shut down or sign out of one PC: Offline within 45 s (immediately if the hub disconnect is clean).
 - [x] Restart the Pi app with both agents connected: the panel shows the last known state at once, then live state within seconds. **Passed:** `kvm-state.json` loaded (Home), both agents reconnected 2 s after the app started; `selected home (Confirmed)` on the first request after the restart.
-- [ ] Ambiguity check (optional): a second keyboard plugged straight into one PC → ⚠ ambiguous, not a wrong answer.
+- [x] Ambiguity check (optional): a second keyboard plugged straight into one PC → ⚠ ambiguous, not a wrong answer.
 - [x] Pi memory and CPU with both agents connected: 328 MB RSS (87 MB heap, 54 MB GPU, 188 MB mapped files), 4.9 % of one core with admin pages open in browsers on both PCs.
-- [ ] Confirm the KVM labels are readable from your seat (carried from the design checklist).
+- [x] Confirm the KVM labels are readable from your seat (carried from the design checklist).
+
+**Checked by you on the panel (2026-11-25):** panel taps switch and fill within seconds; the hotkey on Work brings it back with no stuck keys; Work asleep shows Display off / Asleep, Home asleep shows Asleep, both return to Awake; a shut-down or signed-out PC goes Offline at once; the KVM labels read easily from your seat; a second keyboard plugged straight into a PC shows the ambiguity warning.
 
 ## Results
 
@@ -207,7 +209,7 @@ Machines stay a config list in port order; the admin page edits them in place ra
 | Tap → confirmed (10 rounds, min / median / max) | Select API, both agents: 3.8 / 4.1 / 5.0 s, 10/10 confirmed with one press each |
 | Hotkey → switched and confirmed | Home → Work 4.1 s, Work → Home 3.7 s (Home's agent only) |
 | Report latency (PC event → Pi state) | USB change → report sent ≈ 1.0 s (the debounce) + ~30 ms; HTTP report 165 ms |
-| Offline detection (clean disconnect / power loss) | |
+| Offline detection (clean disconnect / power loss) | Clean (sign-out, shutdown): at once via the Shutdown report and the hub disconnect / power loss: 45 s (stale timeout, by design) |
 | Agent memory and CPU (Home / Work) | Home: 25 MB private (80 MB working set), 0.23 % of one core idle / Work: not measured |
 | Pi RSS and idle CPU with both agents connected | 328 MB RSS (87 MB heap), 4.9 % of one core with admin pages open |
 | Unconfirmed or wrong switches during testing | 0 of 10 in the run (before the hub fix in 3.8, every hotkey switch was Unconfirmed) |
@@ -234,9 +236,9 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 ## Exit criteria
 
-- [ ] Tapping **Work** on the panel switches the KVM and confirms within about 5 s.
-- [ ] The hotkey on either PC switches it.
-- [ ] The panel always shows the right PC, through sleep, shutdown and a Pi restart.
+- [x] Tapping **Work** on the panel switches the KVM and confirms within about 5 s. (Median 4.1 s, max 5.0 s.)
+- [x] The hotkey on either PC switches it.
+- [x] The panel always shows the right PC, through sleep, shutdown and a Pi restart.
 
 ## Docs to update when done
 

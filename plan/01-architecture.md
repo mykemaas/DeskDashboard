@@ -166,10 +166,12 @@ public enum MachinePowerState { Awake, DisplayOff, Asleep, Offline }
 
 `System.Text.Json` source-generated context (`JsonSerializerContext`) for trim/AOT friendliness.
 
+**As built (Phase 3):** [src/DeskDashboard.Contracts](../src/DeskDashboard.Contracts): the records above plus `KvmStateDto`/`MachineStateDto` (what the Pi pushes and `/kvm/state` returns), `SelectionConfidence` (Confirmed, Inferred, Ambiguous, Unknown), `SwitchResult`, `KvmRoutes`, the hub contracts `IAgentHub` (`Report`, `Toggle`) and `IAgentClient` (`State`), and `ContractsJsonContext` (camelCase, enums as strings).
+
 ## Security model (LAN-only)
 
 - Kestrel listens on the LAN on **port 80** (agent API and admin site).
-- Agents send `Authorization: Bearer <shared-secret>`. The token is generated in the admin site and stored in `/var/lib/deskdashboard/settings.json`. The admin site can download a ready-made agent config.
+- Agents send `Authorization: Bearer <token>`, **one token per PC** (`Kvm:Machines[].Token`), so the token says which PC is calling and a report for the other PC is refused (403). Tokens are generated and rotated on the admin KVM page and stored in `/var/lib/deskdashboard/settings.json`; the page downloads a ready-made agent package per PC (exe, install script, config).
 - The admin site uses cookie auth with an admin password ([10](10-web-admin.md)).
 - **Control endpoints** (`/api/v1/kvm/select`, `/toggle`) require the agent token or an admin cookie.
 - No inbound internet exposure. Optional: `ufw` on the Pi, allowing port 80 only from the LAN subnet.

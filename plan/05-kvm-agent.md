@@ -117,7 +117,7 @@ The agent reads `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json`:
     "MachineId": "home",
     "DisplayName": "Home",
     "DashboardUrl": "http://192.168.1.50",
-    "Token": "<shared secret>",
+    "Token": "<this PC's token from the admin KVM page>",
     "HeartbeatSeconds": 15,
     "PollSeconds": 5,
     "DebounceMilliseconds": 1000,
@@ -160,19 +160,25 @@ Logs go to `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`, as rolling files capped
 |---|---|
 | `KvmAgent.exe` | Run normally in the background |
 | `KvmAgent.exe list` | Print all present USB devices: VID, PID, name, and DeviceID |
-| `KvmAgent.exe discover` | **Guided discovery:** snapshot devices, ask you to switch the KVM away and press Enter, snapshot again, print what disappeared, then offer to write it into the config |
+| `KvmAgent.exe discover` | **Guided discovery:** snapshot devices, then wait for the USB set to change while you switch the KVM away and back with its own button (no keypress: the keyboard moves with the KVM), and print what moved as `Devices` entries to paste into the config |
 | `KvmAgent.exe test` | Detect once, send one report, and print the HTTP result |
 | `KvmAgent.exe toggle` | Ask the Pi to switch the KVM. You can bind this to a Stream Deck or a shortcut. |
+| `KvmAgent.exe release-keys` | Release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down |
+
+The exe is a WinExe (no console at logon); the commands attach to the parent console. From PowerShell add `| Out-Host` so the prompt waits.
 
 ## Install and update
 
-- Publish: `dotnet publish src/KvmAgent -c Release -r win-x64 --self-contained -p:PublishSingleFile=true`
-- `deploy/scripts/install-agent.ps1 -MachineId home -DisplayName Home -DashboardUrl http://… -Token …`:
-  1. Copies the exe to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`. Admin isn't needed.
-  2. Writes the config.
-  3. Registers a **Task Scheduler** task: "At logon of current user", "Run only when user is logged on", restart on failure every 1 min. This is more robust than an HKCU `Run` key, because it can restart after a crash.
-  4. Starts the agent.
-- `-Update` stops the agent, replaces the exe, and restarts it. `-Uninstall` removes everything.
+- **Get it from the admin site:** the KVM page's **Download agent package** gives a zip per PC: `KvmAgent.exe` (single-file, self-contained, compressed: 50 MB, no .NET needed), `install-agent.ps1`, `install.cmd`, `README.txt` and that PC's `appsettings.json`. `deploy.ps1` builds it into the Pi's install (`/opt/deskdashboard/agent/`).
+- **Install or update:** unzip, double-click `install.cmd` (runs `install-agent.ps1` with `-ExecutionPolicy Bypass`). No admin rights. It:
+  1. Unblocks the files (mark of the web).
+  2. Copies the exe to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\` and the config to `%LOCALAPPDATA%\DeskDashboard\KvmAgent\appsettings.json` (the previous one kept as `.bak`).
+  3. Sends a test report and prints the Pi's answer.
+  4. Registers a **Task Scheduler** task at logon of the current user, with laptop-safe settings: starts and keeps running on battery, no 72 h time limit, restarts every minute (999 times). If Task Scheduler is blocked, a Startup-folder shortcut instead.
+  5. Starts the agent.
+- `install-agent.ps1 -Uninstall [-RemoveConfig]` removes it.
+
+**As built (Phase 3):** [src/DeskDashboard.KvmAgent](../src/DeskDashboard.KvmAgent). `AgentCore` holds the behaviour with no Win32 (debounce 1 s, poll 5 s, heartbeat 15 s, retry of the newest report 2/5/10/30 s); `PiConnection` is the hub client (reconnect forever, HTTP fallback, full report on every reconnect); the hotkey waits for its keys to be released before switching, and modifiers still marked down when the keyboard comes back are released (stuck keys after a switch). Measured on Home: 25 MB private memory, 0.23 % of one core idle; a switch is confirmed in a median 4.1 s.
 
 ## Command channel (Pi → PC)
 
