@@ -1,0 +1,54 @@
+# Build and test the Pi side (app, core, widgets, admin) on every push and pull request (plan/phases/phase-7-hardening-ci.md § 7.3).
+# The App build also checks that Theme.axaml matches the design tokens (tools/gen-theme.cs --check).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Pi side (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: |
+          dotnet restore tests/DeskDashboard.Core.Tests
+          dotnet restore tests/DeskDashboard.Widgets.Tests
+          dotnet restore tests/DeskDashboard.App.Tests
+
+      - name: Build (includes the theme check)
+        run: |
+          dotnet build tests/DeskDashboard.Core.Tests -c Release --no-restore
+          dotnet build tests/DeskDashboard.Widgets.Tests -c Release --no-restore
+          dotnet build tests/DeskDashboard.App.Tests -c Release --no-restore
+
+      - name: Test
+        run: |
+          dotnet test tests/DeskDashboard.Core.Tests -c Release --no-build --logger trx --results-directory TestResults
+          dotnet test tests/DeskDashboard.Widgets.Tests -c Release --no-build --logger trx --results-directory TestResults
+          dotnet test tests/DeskDashboard.App.Tests -c Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-linux
+          path: TestResults/*.trx
+          retention-days: 7

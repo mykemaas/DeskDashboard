@@ -1,0 +1,62 @@
+# Build and test the Windows agent and the status line relay. Runs only when their code (or what they share) changes:
+# the repo is private, Actions minutes are limited, and Windows minutes count double (phase-7 decisions).
+name: Agent
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/DeskDashboard.KvmAgent/**'
+      - 'src/DeskDashboard.StatusRelay/**'
+      - 'src/DeskDashboard.Contracts/**'
+      - 'tests/DeskDashboard.KvmAgent.Tests/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - '.github/workflows/agent.yml'
+  pull_request:
+    paths:
+      - 'src/DeskDashboard.KvmAgent/**'
+      - 'src/DeskDashboard.StatusRelay/**'
+      - 'src/DeskDashboard.Contracts/**'
+      - 'tests/DeskDashboard.KvmAgent.Tests/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - 'global.json'
+      - '.github/workflows/agent.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Agent (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build
+        run: |
+          dotnet build src/DeskDashboard.StatusRelay -c Release
+          dotnet build tests/DeskDashboard.KvmAgent.Tests -c Release
+
+      - name: Test
+        run: dotnet test tests/DeskDashboard.KvmAgent.Tests -c Release --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-agent
+          path: TestResults/*.trx
+          retention-days: 7
