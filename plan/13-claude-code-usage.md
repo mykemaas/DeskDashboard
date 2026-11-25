@@ -47,6 +47,7 @@ flowchart LR
 - The agent keeps the latest reading per session and for the account:
   - **Limits** (`five_hour`, `seven_day`, `spend_limit`) are account-wide, so the newest reading from any session wins.
   - **Sessions** are kept for 10 minutes after their last update ("active"). Each one carries its name, model, context % and cost.
+- **Only the `claude` CLI in a terminal draws a status line** (found in Phase 5B). Sessions hosted by the VS Code extension or the desktop app never run it, so they give no limit readings. A subscription PC without readings shows telemetry's active sessions and this month's usage valued at API prices ("Usage est.", labelled), and says limits need a terminal session.
 - **If managed settings set `statusLine`** (common on work PCs), the relay can't be installed. The agent detects this and falls back to OpenTelemetry alone, so the widget shows cost but no limits for that PC, and says so.
 
 ### 2. OpenTelemetry (optional, for cost)
@@ -54,7 +55,8 @@ flowchart LR
 - **Connect** can also add to `~/.claude/settings.json`'s `env`: `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_LOGS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`, and `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`.
 - The agent runs a minimal **OTLP/HTTP JSON receiver** on localhost only. It sums `claude_code.api_request` costs per session, per day and per calendar month.
 - It keeps the data flowing **through the agent**, so the PC still decides what leaves it. Attributes like `user.email` and prompt text never go to the Pi.
-- It covers headless (`claude -p`) runs too, which have no status line.
+- It covers headless (`claude -p`) runs too, which have no status line, and VS Code and desktop app sessions.
+- Claude Code reads `env` only when a session starts: sessions already running at Connect send nothing until they're restarted (on Home, telemetry arrived after restarting VS Code).
 - If telemetry is already configured to go somewhere else (an employer's collector, through managed settings), the agent doesn't touch it, and spend mode uses the status line's `cost.total_cost_usd` instead.
 
 ### 3. Choosing the mode

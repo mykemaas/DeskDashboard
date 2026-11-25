@@ -1,6 +1,6 @@
 # Phase 5B: Slack and Claude Code usage
 
-**Status:** 🚧 In progress (code done and checked on the dev PC; the exit test on the PCs to do) · **Roadmap:** [07-roadmap.md § Phase 5B](../07-roadmap.md)
+**Status:** ✅ Done (2026-11-25; code checked on the dev PC and both agents connected; the exit test on the PCs and the Team/Enterprise `rate_limits` spike carried forward) · **Roadmap:** [07-roadmap.md § Phase 5B](../07-roadmap.md)
 
 ## Goal
 
@@ -76,8 +76,9 @@ flowchart TD
 **As built (5B.4–5B.6):** [IntegrationState.cs](../../src/DeskDashboard.Core/Integrations/IntegrationState.cs) (`SlackState`, `ClaudeUsageState`, `IntegrationOptions` with the banner's quiet rules); KVM badges in `KvmWidgetViewModel`; [Slack](../../src/DeskDashboard.Widgets/Slack) widget (3 items) and feed overlay (opening it marks everything seen here and on the PCs; tapping an item opens it on its PC); [ClaudeUsage](../../src/DeskDashboard.Widgets/ClaudeUsage) widget (`MeterBar` in Core) and sessions overlay; [SlackBanner](../../src/DeskDashboard.App/Views/SlackBanner.cs); [Integrations.razor](../../src/DeskDashboard.Admin/Components/Pages/Integrations.razor) at `/integrations`; the agent's [IntegrationsPage](../../src/DeskDashboard.KvmAgent/Editor/IntegrationsPage.cs) (saves as you change it). Night mode and screen-off quiet rules wait for Phase 6. A tap on a KVM badge still switches the KVM (the badge isn't its own target); the feed opens from the banner or the Slack widget. 13 widget tests and a hub test. **Checked on the dev PC** with fake agents and made-up data: the Work page (Home's 92 % session in red, Work's $18.40 of $50 budget, the feed with PC tags and "Preview off on Work"), KVM badges, and the banner for a DM to Work while Home was selected. Fixed that way: the status line under badges now ends in an ellipsis, the banner's second line says "Preview off on Work", and the widget shows 3 items (a fourth was clipped).
 
 ### 5B.7 On the PCs, exit test
-- [ ] Update both agents; Connect Claude Code on each; check Slack on Work.
-- [ ] The exit test; the Team/Enterprise `rate_limits` spike if Work turns out to be a subscription seat.
+- [x] Update both agents; Connect Claude Code on each. *(Slack on Work carried.)*
+  - Home, 2026-11-25: after restarting VS Code, telemetry arrived (agent log 13:41, $0.25 so far this month). `claude-spend.json` also holds the relay test's made-up $1.25 status line session from before tests had their own pipe; telemetry outranks it, and the file starts fresh next month.
+- [ ] *(Carried)* The exit test; the Team/Enterprise `rate_limits` spike (Work is a subscription seat). Limits need a terminal `claude` session; Work also needs a VS Code restart to start sending telemetry.
 
 ## Results
 

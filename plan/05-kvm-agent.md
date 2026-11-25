@@ -243,10 +243,12 @@ Launchers use the same **action model** as context panels ([11](11-context-panel
 
 The agent also gathers two kinds of status for the Pi. Both are configured, and can be turned off, on each PC:
 
-- **Slack notifications** from Windows' notification listener (default) or the Slack API. Previews are off by default, and the unseen count resets when Slack is in the foreground. See [12-slack.md](12-slack.md).
+- **Slack notifications** from Windows' notification database (read-only; the Slack API source isn't built). Previews are off by default, and the unseen count resets when Slack is in the foreground. See [12-slack.md](12-slack.md).
 - **Claude Code usage** from a status line relay (`ddstatus.exe`, which keeps your own status line working), optional OpenTelemetry on a localhost-only receiver, and `claude auth status` for the mode. Only numbers leave the PC. The agent never reads Claude's credential file. See [13-claude-code-usage.md](13-claude-code-usage.md).
 
 The editor gains **Slack** and **Claude Code** tabs for these settings, including Claude Code's **Connect / Disconnect**.
+
+**As built (Phase 5B):** one **Integrations** page in the editor (saves as you change it) writing `integrations.json` beside launchers.json and panels.json. The installer copies `ddstatus.exe` beside the agent. The agent listens on the named pipe `DeskDashboard.ClaudeStatus` (four instances, current user only) and on `127.0.0.1:4318` for OTLP, and keeps this month's spend in `claude-spend.json`. Code: [Integrations/](../src/DeskDashboard.KvmAgent/Integrations).
 
 ## Future extensions
 

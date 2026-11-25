@@ -150,7 +150,7 @@ flowchart LR
 
 ---
 
-## Phase 5B: Slack and Claude Code usage ([12](12-slack.md), [13](13-claude-code-usage.md))
+## Phase 5B: Slack and Claude Code usage ([12](12-slack.md), [13](13-claude-code-usage.md)) ✅ (2026-11-25; exit test carried)
 
 Needs the agent command channel (Phase 4). The huddle panel also needs context panels (Phase 5).
 
@@ -162,9 +162,9 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 - [x] Agent: localhost OTLP/HTTP JSON receiver for `claude_code.api_request` cost; `claude auth status` mode detection; monthly budget setting; *(optional, not built)* Usage and Cost Analytics API with a DPAPI-protected key
 - [x] Pi: Claude usage state (merges readings, handles resets and staleness, "same account" option); `claude-usage` widget, detail overlay, KVM button badge at 90% or more
 - [x] Work page (page 3) layout; admin Integrations page for Slack and Claude Code
-- [ ] Spike: does `rate_limits` appear in the status line for Team and Enterprise seats?
+- [ ] *(Carried)* Spike: does `rate_limits` appear in the status line for Team and Enterprise seats? (Work is a subscription seat; needs a terminal `claude` session there.)
 
-**Exit criteria:** a Slack DM to Work while Home is selected shows a badge on Work and a banner, without the preview. Opening Slack on Work clears the badge. Running Claude Code on Home (subscription) shows its session and weekly meters with the right reset times. Work (API key) shows its estimated month-to-date spend against the budget.
+**Exit criteria:** a Slack DM to Work while Home is selected shows a badge on Work and a banner, without the preview. Opening Slack on Work clears the badge. Running Claude Code on Home (subscription) shows its session and weekly meters with the right reset times. Work (API key) shows its estimated month-to-date spend against the budget. **Carried** to be run on the PCs ([phase-5b](phases/phase-5b-slack-claude.md)): Work turned out to be a subscription seat, and limits only arrive from a terminal `claude` session (VS Code and desktop app sessions draw no status line). Home's telemetry arrived after a VS Code restart.
 
 ---
 

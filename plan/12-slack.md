@@ -21,7 +21,7 @@ The agent on each PC collects Slack notifications from one of two sources, chose
 | Extras | Nothing else | "Open in Slack" deep links (`slack://channel?team=…&id=…`), mark as read, DND state |
 | Misses | Notifications Slack suppresses: you're looking at that channel, you're in DND, or Windows Do Not Disturb is on. The panel then shows nothing, which matches what Slack decided. | Nothing, but it's more work to set up |
 
-A is the default because it needs no Slack admin approval and no tokens, and it respects your existing Slack preferences. 🔬 The Phase 5B spike confirms the notification listener works for an unpackaged .NET tray app with a sparse package, and that Slack's toasts carry a usable sender, conversation and text.
+A is the default because it needs no Slack admin approval and no tokens, and it respects your existing Slack preferences. *(Phase 5B: the listener spike was replaced by reading the notification database, which needs no package, consent or admin; see As built above. Home's toasts carried sender, conversation, text and a deep link.)*
 
 ### What leaves the PC
 
