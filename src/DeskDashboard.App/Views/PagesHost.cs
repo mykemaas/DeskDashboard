@@ -72,11 +72,20 @@ public sealed class PagesHost : Panel
         Rebuild();
     }
 
-    private void OnPagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Rebuild();
+    // Changes can arrive off the UI thread: on shutdown the host disposes the dashboard (clearing its pages) after
+    // the UI has closed, and touching the controls from there aborted the process. Off-thread changes are posted;
+    // once the dispatcher has stopped, they're simply dropped.
+    private void OnPagesChanged(object? sender, NotifyCollectionChangedEventArgs e) => OnUi(Rebuild);
 
     private void OnDashboardChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(DashboardViewModel.CurrentIndex) && !_dragging) Snap(animate: true);
+        if (e.PropertyName == nameof(DashboardViewModel.CurrentIndex)) OnUi(() => { if (!_dragging) Snap(animate: true); });
+    }
+
+    private static void OnUi(Action action)
+    {
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) action();
+        else Avalonia.Threading.Dispatcher.UIThread.Post(action);
     }
 
     private void Rebuild()
