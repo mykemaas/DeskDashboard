@@ -50,7 +50,7 @@ The Pi keeps notifications **in memory only** (the latest 50 per PC). They're ne
 | **Huddle panel** | A context panel while you're in a huddle on the selected PC | [11](11-context-panels.md#slack-huddle-profile) |
 
 **Quiet rules:**
-- Banners are suppressed in night mode and while the screen is off. Badges still update.
+- Banners are suppressed in night mode and while the screen is off. Badges still update. *(Built in Phase 6.)*
 - A notification never wakes the screen. Only PCs waking and context panels do that.
 - Banners are suppressed while a context panel for a call (Zoom, Teams, huddle) is showing, so they don't cover the meeting buttons.
 - The admin site's Integrations page can turn banners off, or limit them to DMs.

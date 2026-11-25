@@ -2,7 +2,7 @@
 
 The visual and interaction design for DeskDashboard: the 1480×320 touch panel, the web admin site, and the PC agent's tray menu and editor.
 
-**Status:** ✅ Validated on the panel (2026-11-25, Phase 2), except the night palette, which Phase 6 checks when night mode is switched on (see [Validate on the panel](#validate-on-the-panel)).
+**Status:** ✅ Validated on the panel (2026-11-25, Phase 2). The night palette and its 2 s cross-fade are in use since Phase 6; its two contrast items below stay open until it has been lived with.
 
 ## Contents
 

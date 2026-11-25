@@ -149,6 +149,6 @@ flowchart LR
 | 1 | Should the KVM tile on page 2 be 300 px, or should page 2 drop the KVM entirely and use a coloured header for the target PC? | Keep it. It's the control you reach for most, and it explains which PC the controls act on. |
 | 2 | Should Zoom's mute button show real mute state (v2, UI Automation)? | Yes, once the spike proves it. Until then, buttons are stateless and the panel never shows "muted". |
 | 3 | Seconds on the clock? | Off by default (one redraw per minute saves CPU). A setting only. |
-| 4 | Should night mode also hide the 3-day strip and meta row, for a calmer screen? | Try it on the panel in Phase 6. It's a layout option, not a palette change. |
+| 4 | Should night mode also hide the 3-day strip and meta row, for a calmer screen? | **No: keep it** (decided on the panel, Phase 6, 2026-11-25). |
 | 5 | Should launcher icons be full-colour app icons, or monochrome to match the line icons? | Full colour. Recognition matters more than consistency here, and they sit on their own page. |
 | 6 | Is a light theme needed for a bright room? | No, not for v1. Revisit only if the panel washes out in daylight. |

@@ -33,7 +33,7 @@
 | R16 | Mains wiring on the open-frame PSU | Low | High (safety) | Terminal cover or enclosure, earth connected, fused inlet, strain relief. |
 | R12 | The optocoupler's output can't pull the button line low enough (polarity or voltage) | ~~Low–Med~~ **Closed** | Medium | **Closed 2026-11-24 (Phase 0.7):** a PC817C module (1 kΩ input, 3.3 V drive) pulls the button line (red +3 V, black) and gives 20/20 toggles at 200 ms. Was: Measure first. Fallback: AQY212 photoMOS or a relay module ([09](09-kvm-control-hardware.md)). |
 | R13 | Admin site misconfiguration (bad settings break the dashboard) | Medium | Medium | Validate on save, keep `settings.json.bak`, provide an **Import/Restore** page. If `settings.json` is invalid at startup, fall back to the backup or defaults and show a banner. |
-| R11 | Avalonia version changes break the DRM or touch behaviour | Low | Medium | Pin package versions; test upgrades on the Pi first. |
+| R11 | Avalonia version changes break the DRM or touch behaviour | Low | Medium | Pin package versions; test upgrades on the Pi first. **2026-11-25 (Phase 6):** the screen-off fix depends on 12.1.6's page-flip wait (`Dpms.KickFlip`); after an upgrade, re-test screen-off with the clock ticking while dark. |
 
 ## Answered (2026-10-28)
 
@@ -95,6 +95,10 @@
 | 2026-11-24 | **Display mode:** `video=HDMI-A-1:320x1480,rotate=90` with no `M`/refresh, so the EDID mode (57.68 Hz) is used | Phase 0.4. `M@60` built a CVT mode with wrong blanking |
 | 2026-11-24 | **Rotation:** strategy A (`DrmOutputOptions.Orientation`), `Display:Rotation` = **270**, touch board's Rotate Touch at factory, no udev rule | Phase 0.5. Avalonia rotates touch itself; its 90 is opposite to the console's |
 | 2026-11-24 | **Screen off: DRM DPMS from inside the app**, tap to wake; no relay | Phase 0.6. Backlight dark, touch alive; the board is back-powered via touch USB |
+| 2026-11-25 | **Admin Layout page saves a `CustomLayout` section**, which replaces `Dashboard` when it has pages | Configuration merges arrays by index across files: a shorter list saved over the shipped one keeps the shipped extras (Phase 6) |
+| 2026-11-25 | **Screen:Method `Auto`** (DPMS on the panel, black overlay in a desktop window), `Dpms`, `BlackOverlay`, `None`; DPMS failing falls back to the overlay | A dark screen matters more than how; the overlay makes screen-off visible when developing (Phase 6) |
+| 2026-11-25 | **Night mode `Sun` by default** (sunset to sunrise from the weather), fixed times as fallback; manual flip lasts until the next automatic change; keep the 3-day strip at night | Phase 6; your call on the strip |
+| 2026-11-25 | **Pi health badge only when something is wrong now** (under-voltage, ≥ 80 °C, throttled) | A badge that's always on is noise; sticky flags stay on the info sheet and Status page (Phase 6) |
 | 2026-11-25 | **After DPMS on, check rendering and kick a lost page flip** (restart if still stuck); DPMS off waits 300 ms | Avalonia 12.1.6 waits with no timeout for the flip of a frame drawn while dark, freezing the picture (Phase 6). Revisit if Avalonia adds a timeout or a blanking API |
 | 2026-11-24 | **KVM control: PC817C optocoupler module** on GPIO17 (replaces the photoMOS plan), 200 ms pulse, ≥ 3 s between presses, 5 s confirmation window, no status line | Phase 0.7. 20/20 toggles; 50 ms fails, 100 ms works |
 | 2026-11-24 | **KVM detection:** present if any of `05E3:0610` (KVM hub), `046D:C52B`, `1A2C:4324` is present (both PCs), 1 s debounce. **Asleep = display off** on both PCs (plus Suspend where it arrives) | Phase 0.8. Work is Modern Standby (S0, Network Connected) and sends no Suspend |

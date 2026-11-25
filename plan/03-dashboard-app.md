@@ -177,7 +177,7 @@ The full design system (tokens, type scale, night palette, motion, and component
 - **Dark theme by default** (a desk light source should be dim), with high-contrast large numerals.
 - Fluent theme base plus `Resources/Theme.axaml` with the design tokens: colours, corner radius, spacing, font sizes and motion. It's generated from the mockups' `tokens.css` by `tools/gen-theme.cs`, so don't edit it by hand ([design/01 § Mapping to Avalonia](design/01-design-system.md#mapping-to-avalonia-themeaxaml)).
 - **Embedded fonts** (for example Inter, plus a weather icon font or SVG icon set) so rendering doesn't depend on Pi fonts.
-- **Night mode:** a scheduled or sunrise/sunset-based dim palette. There is no hardware dimming, because the PWM mod is shelved ([09](09-kvm-control-hardware.md#screen-backlight-screen-power)). The panel brightness is set once with its ON/OFF long press.
+- **Night mode:** a scheduled or sunrise/sunset-based dim palette (`NightModeService`; built in Phase 6). The switch cross-fades over 2 s by laying a snapshot of the old palette over the new one and fading it out (`NightFade`). There is no hardware dimming, because the PWM mod is shelved ([09](09-kvm-control-hardware.md#screen-backlight-screen-power)). The panel brightness is set once with its ON/OFF long press.
 - Burn-in is not a concern on LCD, but a slow 1–2 px pixel shift of the whole content each hour is cheap and future-proof.
 
 ## Performance budget (Pi 4)

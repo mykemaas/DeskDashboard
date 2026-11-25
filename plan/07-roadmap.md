@@ -168,18 +168,18 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 
 ---
 
-## Phase 6: Screen power, multi-page, and polish
+## Phase 6: Screen power, multi-page, and polish ✅ (2026-11-25)
 
-- [ ] **`ScreenPowerService`**: off when all PCs are asleep, display-off, or offline after a grace period; touch wakes it temporarily; manual override
-- [ ] **`IScreenPower`** using `DrmDpmsScreenPower` (chosen in Phase 0.6), with `BlackOverlay` as the fallback
-- [ ] **Admin Screen page:** grace and wake times, brightness, night mode, rotation, test buttons
-- [ ] **Admin Layout page:** pages, widget order and width, widget options, preview
+- [x] **`ScreenPowerService`**: off when all PCs are asleep, display-off, or offline after a grace period; touch wakes it temporarily; manual override
+- [x] **`IScreenPower`** using `DrmDpmsScreenPower` (chosen in Phase 0.6), with `BlackOverlay` as the fallback. *After DPMS on, a stuck render loop is detected and its lost page flip kicked (Avalonia waits forever for a flip rejected while dark).*
+- [x] **Admin Screen page:** grace and wake times, night mode, rotation, test buttons *(no brightness: there's no hardware dimming)*
+- [x] **Admin Layout page:** pages, widget order and width, widget options, preview *(saves a `CustomLayout` section)*
 - [x] Multiple pages with swipe navigation and page dots *(done in Phase 4.6)*
-- [ ] Night-mode theme (the software palette is the only dimming; no PWM mod). On the panel, check the two night items carried from Phase 2 ([design/README § Validate on the panel](design/README.md#validate-on-the-panel)).
-- [ ] Pi health badge
-- [ ] `docs/` written from the validated plan: Pi setup, power wiring, KVM interface, agent install, adding a widget
+- [x] Night-mode theme (the software palette is the only dimming; no PWM mod), with a 2 s cross-fade. *The two palette items from Phase 2 stay open in [design/README](design/README.md#validate-on-the-panel) until night mode has been lived with.*
+- [x] Pi health badge
+- [x] `docs/` written from the validated plan: Pi setup, power wiring, KVM interface, agent install, adding a widget
 
-**Exit criteria:** put both PCs to sleep, and the panel goes dark within about a minute. Wake either PC, or tap the panel, and it comes back on.
+**Exit criteria:** put both PCs to sleep, and the panel goes dark within about a minute. Wake either PC, or tap the panel, and it comes back on. **Passed 2026-11-25** ([phase-6](phases/phase-6-screen-power-polish.md)): dark 60 s after the last PC went idle, on in the same second when Home woke.
 
 ---
 
@@ -190,6 +190,7 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 - [ ] Optional read-only overlay FS, plus an `update.sh` that handles it
 - [ ] Avalonia.Headless snapshot tests for each widget; bUnit tests for the admin pages
 - [ ] Admin site: rate-limited login, optional HTTPS
+- [ ] Idle CPU with the screen on is 6–8 % of one core (budget 5 %; Phase 0's bare app was 0.3 %): find what redraws or polls (carried from Phase 6)
 
 ---
 

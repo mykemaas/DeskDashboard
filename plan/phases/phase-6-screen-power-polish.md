@@ -1,6 +1,6 @@
 # Phase 6: Screen power, multi-page, and polish
 
-**Status:** 🚧 In progress (started 2026-11-25; code for 6.1–6.8 done and checked on the dev PC; the Pi test and docs/ to do) · **Roadmap:** [07-roadmap.md § Phase 6](../07-roadmap.md)
+**Status:** ✅ Done (2026-11-25; exit test passed on the panel; the frozen-picture bug found there and fixed; context-panel wake checked by unit test only, at your call; idle CPU with the screen on carried to Phase 7) · **Roadmap:** [07-roadmap.md § Phase 6](../07-roadmap.md)
 
 ## Goal
 
@@ -92,7 +92,7 @@ flowchart TD
 ### 6.5 App: night palette ✅
 - [x] Set `Application.RequestedThemeVariant` to `AppThemeVariants.Night` / `Day` on the UI thread when `IsNight` changes.
 - [x] 2 s cross-fade (`BrushTransition` on the main surfaces) per [01 § Night palette](../design/01-design-system.md#night-palette); check nothing flickers or rebuilds.
-- [ ] *(Moved to 6.9)* Try design/03 open question 4 (hide the weather's 3-day strip at night) on the panel; record the answer.
+- [x] design/03 open question 4: **keep the 3-day strip at night** (you, 2026-11-25).
 
 **As built:** [Views/NightFade.cs](../../src/DeskDashboard.App/Views/NightFade.cs). Instead of `BrushTransition`s on every surface, a snapshot of the panel in the old palette is laid on top, the variant is swapped underneath, and the snapshot fades out over 2 s (no fade while the screen is dark). Checked on the dev PC: the whole panel takes the night palette. The cross-fade and the 3-day-strip question still need a look on the panel (6.9).
 
@@ -122,10 +122,10 @@ flowchart TD
 **As built:** [LayoutDraft.cs](../../src/DeskDashboard.Core/Layout/LayoutDraft.cs) (the draft, checks, the Grid's width rules for the preview, typed JSON; `OptionField` reads the options class: bool, number, text, enum; nested options are left alone) and [LayoutPage.razor](../../src/DeskDashboard.Admin/Components/Pages/LayoutPage.razor). Saved to `CustomLayout` (see Decisions); `SettingsStore.RemoveSectionAsync` backs **Reset to default**. Nothing forces Home to stay first beyond the label. 10 tests. **Checked on the dev PC:** the page renders the shipped layout (preview: Weather 672 px, as on the panel); a one-page `CustomLayout` written to settings.json rebuilt the panel live to one page.
 
 ### 6.9 On the Pi: exit test and night checks
-- [ ] Deploy. Both PCs to sleep → dark within about a minute (record the time). Wake either PC → on (record). Tap while dark → on for 30 s, the tap did nothing else.
-- [ ] Context panel while dark → on.
-- [ ] Night: the two items carried from Phase 2 ([design/README § Validate on the panel](../design/README.md#validate-on-the-panel)).
-- [ ] Idle CPU with the screen off (rendering should stop or nearly stop).
+- [x] Deploy. Both PCs to sleep → dark within about a minute (record the time). Wake either PC → on (record). Tap while dark → on, the tap did nothing else. *(2026-11-25; see Results. Found and fixed the frozen-picture bug on the way: see Notes.)*
+- [ ] ~~Context panel while dark → on.~~ Skipped on the panel at your call; covered by `ScreenPowerTests.A_context_panel_on_the_selected_pc_wakes_the_screen`.
+- [x] Night: the cross-fade "worked beautifully" (you, 2026-11-25). The two palette items carried from Phase 2 (day palette too bright at night? text-3 visible?) weren't reported as problems; left open in design/README for whenever night mode has been lived with.
+- [x] Idle CPU with the screen off: **~1.2 % of one core** (60 s, steady; rendering is stalled while dark). With the screen on it's 6–8 % a few minutes after start, over the 5 % budget: carried to Phase 7.
 
 ### 6.10 `docs/`
 - [x] `docs/pi-setup.md`, `docs/power-wiring.md`, `docs/kvm-interface.md`, `docs/agent-install.md`, `docs/adding-a-widget.md`, from the validated plan ([02](../02-raspberry-pi-setup.md), [09](../09-kvm-control-hardware.md), [05](../05-kvm-agent.md), [04 § Guidance](../04-widgets.md)). `docs/README.md` as the index.
@@ -134,12 +134,12 @@ flowchart TD
 
 | Item | Value |
 |---|---|
-| Both PCs asleep → screen dark | |
-| PC wakes → screen on | |
+| Both PCs asleep → screen dark | **60 s** after the last PC went idle (Home's display off 16:23:44 → DPMS off 16:24:44; Work's display already off), as set. A grace was also cancelled by Home waking 48 s in |
+| PC wakes → screen on | **Same second** (Home display on 16:25:08 → DPMS on 16:25:08); the stuck-render kick fired and recovered, no restart |
 | Tap while dark → picture | Immediate (DPMS on), with the right time after 2 min dark; the stuck render loop is detected and kicked within 0.6 s |
-| Idle CPU, screen on / off | On, no admin page open (deployed 2026-11-25): 17 % of one core over the first 30 s, falling to 8 % three minutes after start, almost all on the UI thread; 316 MB RSS, 62 °C, `throttled=0x0`. Re-measure at steady state, and with the screen off |
-| Night palette: day too bright at night? | |
-| Night palette: text-3 visible? | |
+| Idle CPU, screen on / off | **Off: ~1.2 %** of one core (60 s, steady). On, no admin page open (deployed 2026-11-25): 17 % of one core over the first 30 s, falling to 8 % three minutes after start, almost all on the UI thread; 316 MB RSS, 62 °C, `throttled=0x0`. 6.4 % at 14 min. Over the 5 % budget: Phase 7 |
+| Night palette: day too bright at night? | Not reported as a problem; left open |
+| Night palette: text-3 visible? | Not reported as a problem; left open |
 
 ## Notes and surprises
 
@@ -149,6 +149,10 @@ flowchart TD
 - **Configuration turns JSON `true` into "True":** the layout draft normalises booleans so the options form matches.
 - **`@bind-Value` on a missing dictionary key throws on first render.** The Layout page's 500 only showed up when the page was actually fetched; fetch every new admin page once.
 - MudBlazor 9: `MudTextField` takes `Margin="Margin.Dense"`, not `Dense`.
+
+## Decisions made
+
+See **Decisions before starting** (with the as-built changes) and the decisions log in [08](../08-risks-and-open-questions.md). Added on the way: the Layout page saves `CustomLayout`; the stuck-render kick after DPMS on; keep the weather's 3-day strip at night.
 
 ## Docs to update when done
 
