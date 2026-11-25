@@ -2,6 +2,8 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using DeskDashboard.Admin.Auth;
 using DeskDashboard.Admin.Components;
+using DeskDashboard.Core.Diagnostics;
+using DeskDashboard.Core.Kvm;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
@@ -10,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MudBlazor.Services;
 
 namespace DeskDashboard.Admin;
@@ -86,6 +89,19 @@ public static class AdminHosting
             await SignInAsync(http);
             return Results.LocalRedirect(IsLocal(returnUrl) ? returnUrl! : "/");
         }).RequireRateLimiting(LoginLimiter);
+
+        // The agent's appsettings.json for one PC (admin KVM page). Admin cookie only: it contains the PC's token.
+        app.MapGet("/admin/kvm/agent-config/{machineId}", (string machineId, IOptionsMonitor<KvmOptions> kvm, ISystemStatus system) =>
+        {
+            var machine = kvm.CurrentValue.Machines.FirstOrDefault(m => string.Equals(m.Id, machineId, StringComparison.OrdinalIgnoreCase));
+            if (machine is null) return Results.NotFound();
+            if (string.IsNullOrEmpty(machine.Token))
+                return Results.Problem("Generate a token for this PC first.", statusCode: StatusCodes.Status409Conflict);
+            var s = system.Read();
+            var url = s.IPv4 is { } ip ? $"http://{ip}" : $"http://{s.HostName}.local";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(AgentConfigFile.Build(machine, url)), "application/json",
+                AgentConfigFile.FileName(machine));
+        }).RequireAuthorization();
 
         account.MapPost("/logout", async (HttpContext http) =>
         {

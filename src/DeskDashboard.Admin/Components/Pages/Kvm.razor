@@ -1,0 +1,262 @@
+@page "/kvm"
+@using DeskDashboard.Contracts
+@using DeskDashboard.Core.Kvm
+@using DeskDashboard.Core.Settings
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject IKvmState State
+@inject IKvmSwitch Switch
+@inject IOptionsMonitor<KvmOptions> Options
+@inject SettingsStore Store
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+@inject TimeProvider Time
+
+<PageTitle>KVM · DeskDashboard</PageTitle>
+<MudText Typo="Typo.h4" GutterBottom="true">KVM</MudText>
+
+<MudPaper Outlined="true" Class="pa-4 mb-4">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="3">
+        <MudText Typo="Typo.h6">@SelectionLine</MudText>
+        <MudSpacer />
+        @foreach (var m in _state.Machines)
+        {
+            var id = m.Id;
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@(_busy || IsSelected(id))"
+                       StartIcon="@Icons.Material.Filled.Monitor" OnClick="() => SelectAsync(id)">Switch to @m.DisplayName</MudButton>
+        }
+        <MudButton Variant="Variant.Text" Disabled="_busy" StartIcon="@Icons.Material.Filled.TouchApp" OnClick="PulseAsync">Press button once</MudButton>
+    </MudStack>
+    @if (!Switch.IsHardware)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Secondary">No KVM button on this machine: presses are simulated.</MudText>
+    }
+    <MudSimpleTable Dense="true" Elevation="0" Class="mt-3">
+        <thead><tr><th>PC</th><th>Power</th><th>Keyboard / mouse</th><th>Last report</th><th>Connection</th><th>Agent</th></tr></thead>
+        <tbody>
+            @foreach (var m in _state.Machines)
+            {
+                <tr>
+                    <td><b>@m.DisplayName</b> <span class="text-secondary">(port @m.Port)</span></td>
+                    <td><MudChip T="string" Size="Size.Small" Color="@PowerColor(m.Power)">@PowerText(m.Power)</MudChip></td>
+                    <td>@(m.Online ? $"{(m.KeyboardPresent ? "yes" : "no")} / {(m.MousePresent ? "yes" : "no")}" : "–")</td>
+                    <td>@(m.LastReportAt is { } at ? $"{Ago(at)} ({m.LastReason})" : "never")</td>
+                    <td>@(m.Connection switch { AgentConnection.Hub => "Live", AgentConnection.Http => "HTTP", _ => "–" })</td>
+                    <td>@(m.AgentVersion ?? "–")</td>
+                </tr>
+            }
+        </tbody>
+    </MudSimpleTable>
+</MudPaper>
+
+<MudGrid Spacing="4">
+    @foreach (var m in _edit)
+    {
+        var machine = m;
+        <MudItem xs="12" md="6">
+            <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-3">
+                    <MudIcon Icon="@Icons.Material.Filled.Monitor" Style="@($"color:{(machine.Port == 2 ? "#FFB74D" : "#4FC3F7")}")" />
+                    <MudText Typo="Typo.h6">@machine.Id</MudText>
+                </MudStack>
+                <MudTextField T="string" @bind-Value="machine.DisplayName" Label="Name on the panel" Variant="Variant.Outlined" Class="mb-3" MaxLength="16" />
+                <MudSelect T="int" @bind-Value="machine.Port" Label="KVM port" Variant="Variant.Outlined" Class="mb-1">
+                    <MudSelectItem T="int" Value="1">Port 1 (blue on the panel)</MudSelectItem>
+                    <MudSelectItem T="int" Value="2">Port 2 (orange on the panel)</MudSelectItem>
+                </MudSelect>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">The panel's colours follow the port, with day and night variants.</MudText>
+
+                <MudDivider Class="my-4" />
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Agent token</MudText>
+                @if (string.IsNullOrEmpty(machine.Token))
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Warning" Class="mb-2">No token yet: this PC's agent can't connect.</MudText>
+                }
+                else
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+                        <code style="font-size:13px;word-break:break-all">@(machine.ShowToken ? machine.Token : Masked(machine.Token))</code>
+                        <MudIconButton Size="Size.Small" Icon="@(machine.ShowToken ? Icons.Material.Filled.VisibilityOff : Icons.Material.Filled.Visibility)"
+                                       OnClick="() => machine.ShowToken = !machine.ShowToken" />
+                    </MudStack>
+                }
+                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Key" OnClick="() => GenerateTokenAsync(machine)">
+                        @(string.IsNullOrEmpty(machine.Token) ? "Generate token" : "Rotate token")
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download"
+                               Href="@($"admin/kvm/agent-config/{Uri.EscapeDataString(machine.Id)}")" Target="_blank"
+                               Disabled="@string.IsNullOrEmpty(machine.Token)">Download agent config</MudButton>
+                </MudStack>
+                <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+                    Put the file next to the agent, or pass it to <code>install-agent.ps1 -ConfigPath</code> on that PC.
+                </MudText>
+            </MudPaper>
+        </MudItem>
+    }
+</MudGrid>
+
+<MudStack Row="true" Class="mt-4">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Save" OnClick="SaveAsync">Save names and ports</MudButton>
+</MudStack>
+
+@code {
+    private sealed class EditMachine
+    {
+        public string Id { get; init; } = "";
+        public string DisplayName { get; set; } = "";
+        public int Port { get; set; }
+        public string Accent { get; init; } = "";
+        public string Token { get; set; } = "";
+        public bool ShowToken { get; set; }
+    }
+
+    private KvmStateDto _state = null!;
+    private List<EditMachine> _edit = [];
+    private bool _busy;
+    private Timer? _tick;
+
+    protected override void OnInitialized()
+    {
+        _state = State.Current;
+        _edit = Options.CurrentValue.Machines.Select(m => new EditMachine
+        {
+            Id = m.Id, DisplayName = m.DisplayName, Port = m.Port, Accent = m.Accent, Token = m.Token,
+        }).ToList();
+        State.Changed += OnStateChanged;
+        // Heartbeats don't change the state, so tick the "last report" ages.
+        _tick = new Timer(_ => InvokeAsync(() => { _state = State.Current; StateHasChanged(); }), null, 5000, 5000);
+    }
+
+    private void OnStateChanged(object? sender, KvmStateDto s) => InvokeAsync(() => { _state = s; StateHasChanged(); });
+
+    private bool IsSelected(string id) =>
+        string.Equals(_state.SelectedMachineId, id, StringComparison.OrdinalIgnoreCase) &&
+        _state.Confidence is SelectionConfidence.Confirmed or SelectionConfidence.Inferred;
+
+    private string SelectionLine
+    {
+        get
+        {
+            var name = _state.Machines.FirstOrDefault(m => string.Equals(m.Id, _state.SelectedMachineId, StringComparison.OrdinalIgnoreCase))?.DisplayName;
+            if (_state.SwitchingTo is { } to) return $"Switching to {_state.Machines.FirstOrDefault(m => m.Id == to)?.DisplayName ?? to}…";
+            return _state.Confidence switch
+            {
+                SelectionConfidence.Confirmed => $"{name} has the keyboard and mouse",
+                SelectionConfidence.Inferred => $"{name} (inferred: asleep or off)",
+                SelectionConfidence.Ambiguous => $"{name}? Both PCs report the keyboard",
+                _ => name is null ? "Unknown: no agent reports the keyboard" : $"Unknown (last known: {name})",
+            };
+        }
+    }
+
+    private async Task SelectAsync(string id)
+    {
+        _busy = true;
+        try
+        {
+            var r = await Switch.SelectAsync(id, "admin site");
+            Snackbar.Add(r.Outcome switch
+            {
+                SwitchOutcome.Confirmed => $"Switched, confirmed after {r.ConfirmMilliseconds / 1000:0.0} s.",
+                SwitchOutcome.AlreadySelected => "Already on that PC.",
+                _ => r.Message ?? r.Outcome.ToString(),
+            }, r.Outcome is SwitchOutcome.Confirmed or SwitchOutcome.AlreadySelected ? Severity.Success : Severity.Warning);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task PulseAsync()
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Press the KVM button once?",
+                "Use this to resync if the panel shows the wrong PC. The keyboard and mouse move to the other PC.",
+                yesText: "Press", cancelText: "Cancel") != true) return;
+        _busy = true;
+        try
+        {
+            var r = await Switch.PulseOnceAsync("admin site");
+            Snackbar.Add(r.Message ?? "Pressed.", r.Outcome == SwitchOutcome.Refused ? Severity.Warning : Severity.Info);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task GenerateTokenAsync(EditMachine m)
+    {
+        if (!string.IsNullOrEmpty(m.Token) &&
+            await Dialogs.ShowMessageBoxAsync($"Rotate {m.DisplayName}'s token?",
+                $"{m.DisplayName}'s agent stops connecting until it gets the new config file.",
+                yesText: "Rotate", cancelText: "Cancel") != true) return;
+        m.Token = KvmMachine.NewToken();
+        m.ShowToken = false;
+        if (await SaveCoreAsync())
+            Snackbar.Add($"New token saved. Download {m.DisplayName}'s agent config and give it to that PC.", Severity.Success);
+    }
+
+    private async Task SaveAsync()
+    {
+        if (await SaveCoreAsync()) Snackbar.Add("Saved. The panel updates now.", Severity.Success);
+    }
+
+    private async Task<bool> SaveCoreAsync()
+    {
+        if (_edit.Any(m => string.IsNullOrWhiteSpace(m.DisplayName)))
+        {
+            Snackbar.Add("Give every PC a name.", Severity.Warning);
+            return false;
+        }
+        if (_edit.GroupBy(m => m.Port).Any(g => g.Count() > 1))
+        {
+            Snackbar.Add("Two PCs can't use the same KVM port.", Severity.Warning);
+            return false;
+        }
+        var current = Options.CurrentValue;
+        var updated = new KvmOptions
+        {
+            StaleAfterSeconds = current.StaleAfterSeconds,
+            Switch = current.Switch,
+            Machines = _edit.Select(m => new KvmMachine
+            {
+                Id = m.Id, DisplayName = m.DisplayName.Trim(), Port = m.Port, Accent = m.Accent, Token = m.Token,
+            }).ToList(),
+        };
+        var result = await Store.SaveSectionAsync(KvmOptions.SectionName, updated);
+        if (!result.Saved) Snackbar.Add(string.Join(" ", result.Errors.Select(e => e.ErrorMessage)), Severity.Error);
+        return result.Saved;
+    }
+
+    private static string Masked(string token) => token.Length <= 6 ? "••••••" : $"••••••••{token[^6..]}";
+
+    private static string PowerText(MachinePowerState p) => p switch
+    {
+        MachinePowerState.Awake => "Awake",
+        MachinePowerState.DisplayOff => "Display off",
+        MachinePowerState.Asleep => "Asleep",
+        _ => "Offline",
+    };
+
+    private static Color PowerColor(MachinePowerState p) => p switch
+    {
+        MachinePowerState.Awake => Color.Success,
+        MachinePowerState.DisplayOff => Color.Warning,
+        MachinePowerState.Asleep => Color.Info,
+        _ => Color.Default,
+    };
+
+    private string Ago(DateTimeOffset at)
+    {
+        var t = Time.GetUtcNow() - at;
+        return t.TotalSeconds < 60 ? $"{Math.Max(0, (int)t.TotalSeconds)} s ago" : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min ago" : $"{(int)t.TotalHours} h ago";
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        _tick?.Dispose();
+    }
+}

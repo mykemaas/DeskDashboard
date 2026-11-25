@@ -125,17 +125,19 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **As built:** [src/DeskDashboard.Widgets/Kvm](../../src/DeskDashboard.Widgets/Kvm): `KvmWidgetViewModel` (type `kvm`, `WidgetChrome.None`, replaces the placeholder in the Home layout), `KvmButtonState.From` (a pure mapping from the state snapshot to one button: fill, inferred 70 %, dashed switching border with the static bar, warn border, offline 55 %, state line, dot, glyphs), `KvmDiagnosticsViewModel`. New icons `IconMonitor`, `IconKeyboard`, `IconMouse`. Taps reach the view model through `WidgetHost` (so the tap after a long-press stays swallowed) and the view model picks the button from the tap's height. Two decisions: an **Unknown** selection with a last known PC is *not* filled (fill means confirmed) but gets the warn border and "Last known · not confirmed"; a PC that never reported says "No agent". "Not confirmed · tap to retry" stays until a confirmed report arrives. Checked on the dev PC with the simulating fake driver (screenshots of every state: no agents, Home selected, switching, Work confirmed 2.7 s later, display off, diagnostics). 20 tests in `KvmWidgetTests`.
 
-### 3.6 Admin KVM page
+### 3.6 Admin KVM page ✅
 
 **Why:** names, ports and tokens without SSH, and a config file for each PC's agent.
 
 **Steps:**
-- [ ] Machines: display name, accent colour, KVM port; saved through `SettingsStore`.
-- [ ] Per machine: **Generate / Rotate token** (with a warning that the PC's agent must get the new config), **Download agent config** (`appsettings.json` with `MachineId`, `DisplayName`, `DashboardUrl` = the Pi's IPv4 address, `Token`, and the Phase 0.8 device list).
-- [ ] Live state per machine (same snapshot as the widget), and buttons: Switch to Home, Switch to Work, Pulse once (confirm dialog).
-- [ ] The Status page gains the KVM card ([10](../10-web-admin.md#pages)).
+- [x] Machines: display name, accent colour, KVM port; saved through `SettingsStore`.
+- [x] Per machine: **Generate / Rotate token** (with a warning that the PC's agent must get the new config), **Download agent config** (`appsettings.json` with `MachineId`, `DisplayName`, `DashboardUrl` = the Pi's IPv4 address, `Token`, and the Phase 0.8 device list).
+- [x] Live state per machine (same snapshot as the widget), and buttons: Switch to Home, Switch to Work, Pulse once (confirm dialog).
+- [x] The Status page gains the KVM card ([10](../10-web-admin.md#pages)).
 
-**Done when:** a downloaded config works unchanged with the agent.
+**Done when:** a downloaded config works unchanged with the agent. *(Checked against the agent in 3.7.)*
+
+**As built:** [Kvm.razor](../../src/DeskDashboard.Admin/Components/Pages/Kvm.razor): live state table (power, keyboard/mouse, last report, connection, agent version; ages tick every 5 s), Switch to Home / Work, Press button once (confirm dialog); per PC: name, port, token (masked with reveal), Generate / Rotate (confirm), Download agent config. The download is `GET /admin/kvm/agent-config/{id}` (admin cookie only, 409 without a token), built by `AgentConfigFile` in Core with the Pi's IPv4 address. **Decision:** no free colour picker. The panel's accents are theme tokens with day and night variants, so the colour follows the port (1 blue, 2 orange). The Status page gained a KVM card. Checked on the dev PC with a throwaway admin password: page 200, download 302 signed out / 200 signed in / 404 unknown PC, select with the cookie confirmed. 3 tests in `AgentConfigFileTests`.
 
 ### 3.7 KvmAgent: detection, power, CLI
 
@@ -201,6 +203,7 @@ Machines stay a config list in port order; the admin page edits them in place ra
 | Lockout | 3000 ms (04's 1500 ms was from before Phase 0.7) | Presses 2.3 s apart were unreliable in Phase 0.7 |
 | Suspend handling | Offline at once, power stays Asleep while silent | An S3 PC goes silent when it sleeps; Modern Standby PCs show Display off instead |
 | Unknown selection | Carries the last known PC | The panel can show "Home?" with ⚠ instead of nothing |
+| Machine colours | Follow the KVM port (1 blue, 2 orange); no colour picker | The accents are theme tokens with day and night variants; a free hex colour would break night mode |
 
 ## Notes and surprises
 
