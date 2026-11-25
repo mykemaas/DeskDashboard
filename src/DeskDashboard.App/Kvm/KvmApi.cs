@@ -76,6 +76,10 @@ public static class KvmApi
 
         app.MapGet(KvmRoutes.State, (IKvmState kvm) => kvm.Current).RequireAuthorization(ControlPolicy);
 
+        // A PC's volume and launchers as the Pi knows them (Phase 4; the admin page and testing).
+        app.MapGet("/api/v1/pc/{machineId}", (string machineId, KvmStateService kvm, PcControlState pc) =>
+            kvm.IsKnown(machineId) ? Results.Ok(pc.Get(machineId)) : Results.NotFound()).RequireAuthorization(ControlPolicy);
+
         app.MapPost(KvmRoutes.SelectTemplate, (string machineId, HttpContext http, IKvmSwitch kvm) =>
             kvm.SelectAsync(machineId, Caller(http), http.RequestAborted)).RequireAuthorization(ControlPolicy);
 

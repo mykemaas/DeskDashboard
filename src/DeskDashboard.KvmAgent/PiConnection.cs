@@ -72,6 +72,39 @@ public sealed class PiConnection : IReportSink, IAsyncDisposable
 
     public bool IsConnected => _hub.State == HubConnectionState.Connected;
 
+    /// <summary>Answers the Pi's commands (client results). Call once, before <see cref="Start"/>.</summary>
+    public void RegisterCommands(IAgentCommands commands)
+    {
+        _hub.On<int, CommandResult>(nameof(IAgentClient.SetVolume), v => Logged("SetVolume", () => commands.SetVolumeAsync(v)));
+        _hub.On<int, CommandResult>(nameof(IAgentClient.StepVolume), d => Logged("StepVolume", () => commands.StepVolumeAsync(d)));
+        _hub.On<bool, CommandResult>(nameof(IAgentClient.SetMute), m => Logged("SetMute", () => commands.SetMuteAsync(m)));
+        _hub.On<CommandResult>(nameof(IAgentClient.ToggleMute), () => Logged("ToggleMute", commands.ToggleMuteAsync));
+        _hub.On<string, CommandResult>(nameof(IAgentClient.Launch), id => Logged($"Launch {id}", () => commands.LaunchAsync(id)));
+    }
+
+    private async Task<CommandResult> Logged(string what, Func<Task<CommandResult>> run)
+    {
+        try
+        {
+            var result = await run();
+            if (!result.Ok) _logger.LogWarning("{Command} from the Pi: {Outcome} {Message}", what, result.Outcome, result.Message);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "{Command} from the Pi failed", what);
+            return new CommandResult(CommandOutcome.Failed, ex.Message);
+        }
+    }
+
+    /// <summary>Sends a hub message if connected; there is no HTTP fallback for these (the next connect resends them).</summary>
+    public async Task PushAsync(string method, object payload)
+    {
+        if (!IsConnected) return;
+        try { await _hub.InvokeAsync(method, payload, _stop.Token); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _logger.LogDebug("{Method} push failed: {Error}", method, ex.Message); }
+    }
+
     /// <summary>The Pi's KVM picture, pushed on connect and on every change (or from the last HTTP report).</summary>
     public KvmStateDto? LastState { get; private set; }
 

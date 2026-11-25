@@ -48,17 +48,21 @@ flowchart TD
 
 **As built:** [PcControl.cs](../../src/DeskDashboard.Contracts/PcControl.cs) (`AudioStateDto`, `LauncherDto`, `LauncherListDto`, `IconDto`, `CommandResult` with `CommandOutcome` Ok / Refused / NotFound / Failed / Offline / Timeout, each with validation), `IAgentHub` gains `Audio`, `Launchers`, `Icon`; `IAgentClient` gains `SetVolume`, `StepVolume`, `SetMute`, `ToggleMute`, `Launch` (client results). The Pi-side store came forward from 4.5: `PcControlState` (Core) keeps each PC's audio and launchers, caches icons in `<DataDir>/icons/<hash>.png` (hash = 16 hex, so no path tricks), forgets the audio (not the launchers) when a PC goes offline. The hub accepts messages up to 1 MB (icons as base64; the default 32 KB would reject them). 8 tests (contracts and state) and 1 hub test with a 100 KB icon. The installed v0.1.0 agents keep working: the Pi sends no commands until 4.5.
 
-### 4.2 Agent: volume and mute
+### 4.2 Agent: volume and mute ✅
 
 **Why:** the panel's slider and mute act on the PC's default output device, and follow changes made on the PC.
 
 **Steps:**
-- [ ] Core Audio through **NAudio** (`NAudio.Wasapi`, `MMDeviceEnumerator` → `AudioEndpointVolume`), a version at least two weeks old; or a thin COM interop if NAudio brings too much.
-- [ ] Set, step (±5 %), mute; `OnVolumeNotification` pushes changes (debounced to ~10/s); follow default-device changes (`IMMNotificationClient`): speakers → headset re-subscribes and pushes the new device's state.
-- [ ] Ignore the echo of our own changes (or let it through: the Pi only displays it).
-- [ ] Tests for the command handling with a fake endpoint; check by hand that the Windows volume flyout and the panel stay in step.
+- [x] Core Audio through a **thin COM interop** instead of NAudio (see Decisions).
+- [x] Set, step (±5 %), mute; `OnVolumeNotification` pushes changes (debounced to ~10/s); follow default-device changes (`IMMNotificationClient`): speakers → headset re-subscribes and pushes the new device's state.
+- [x] Ignore the echo of our own changes (or let it through: the Pi only displays it).
+- [x] Tests for the command handling with a fake endpoint; check by hand that the Windows volume flyout and the panel stay in step.
 
 **Record:** command → audible change latency, change on the PC → panel latency.
+
+**As built:** [Audio/CoreAudio.cs](../../src/DeskDashboard.KvmAgent/Audio/CoreAudio.cs) (`IMMDeviceEnumerator` default render endpoint, `IAudioEndpointVolume` scalar volume and mute with its change callback, `IMMNotificationClient` re-attaching on default-device changes, the device's friendly name), created on a thread-pool (MTA) thread. [Audio/AudioService.cs](../../src/DeskDashboard.KvmAgent/Audio/AudioService.cs): the commands (clamped, ±step), pushes coalesced to one per 100 ms ending with the latest state, a forced push on every hub (re)connect; our own changes echo back as a push, which is fine (the Pi only displays it). `PiConnection.RegisterCommands` answers the Pi's `SetVolume`/`StepVolume`/`SetMute`/`ToggleMute`/`Launch` client results (Launch says NotFound until 4.3). New CLI `KvmAgent volume [n|mute|unmute]`. Pi: `GET /api/v1/pc/{id}` (Control) returns what it knows. 4 tests.
+
+**On Home (2026-11-25):** reads "Speakers (Stage V2): 24%"; set 25 and back. Home's installed agent updated from the Pi's package: the Pi shows Home's audio, and a change on the PC reached the Pi's state in well under 0.3 s. Commands from the Pi are tested in 4.5; the headset switch in 4.9.
 
 ### 4.3 Agent: action model, launchers, icons
 
@@ -133,7 +137,7 @@ flowchart TD
 |---|---|
 | Panel launch tap → app window appears (Work) | |
 | Slider drag → audible change | |
-| Volume key on the PC → panel updates | |
+| Volume key on the PC → panel updates | Change on the PC → Pi state < 0.3 s (panel in 4.7) |
 | Page slide frame rate on the Pi | |
 | Agent memory with audio and launchers (Home / Work) | |
 | Pi RSS with both agents and icons cached | |
@@ -144,6 +148,7 @@ flowchart TD
 |---|---|---|
 | Multi-page swipe | Brought forward from Phase 6 | PC Controls lives on page 2 |
 | Commands | SignalR client results with a `CommandResult` | The panel shows ✓ / ⚠ from the PC's own answer |
+| Core Audio | Thin COM interop, not NAudio | NAudio's 3.x line had four releases in ten days (Oct 2026) and its API differs from what I could verify; the interop is ~200 lines and adds no dependency |
 
 ## Notes and surprises
 

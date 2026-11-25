@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using DeskDashboard.Contracts;
+using DeskDashboard.KvmAgent.Audio;
 using Microsoft.Extensions.Logging;
 
 namespace DeskDashboard.KvmAgent;
@@ -31,6 +32,7 @@ public static class Program
                 "test" => Test(configPath).GetAwaiter().GetResult(),
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
                 "release-keys" => ReleaseKeys(),
+                "volume" => Volume(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal))),
                 _ => Help(),
             };
         }
@@ -53,6 +55,7 @@ public static class Program
               KvmAgent.exe test            detect once, send one report, print the Pi's answer
               KvmAgent.exe toggle          ask the Pi to press the KVM button (then waits for confirmation)
               KvmAgent.exe release-keys    release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down
+              KvmAgent.exe volume [n|mute|unmute]   show or set this PC's volume (what the panel controls)
 
               --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
                                            then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
@@ -88,6 +91,13 @@ public static class Program
         using var http = new PiClient(options);
         var pi = new PiConnection(options, http, logger);
         var core = new AgentCore(options, new WmiPresenceDetector(() => options.Devices), pi, logger: logger);
+
+        // Volume and mute (Phase 4). Core Audio wants an MTA thread, so create it on the thread pool.
+        CoreAudio? coreAudio = null;
+        try { coreAudio = Task.Run(() => new CoreAudio()).GetAwaiter().GetResult(); }
+        catch (Exception ex) { logger.LogWarning("No volume control: {Error}", ex.Message); }
+        using var audio = coreAudio is null ? null : new AudioService(coreAudio, a => pi.PushAsync(nameof(IAgentHub.Audio), a), logger: logger);
+        pi.RegisterCommands(new AgentCommandHandler(audio));
         using var window = new AgentWindow(core, logger);
         window.Start();
 
@@ -155,6 +165,7 @@ public static class Program
         // On every (re)connect, send the whole state again: the Pi may have restarted meanwhile.
         pi.Connected += (_, _) => _ = Task.Run(async () =>
         {
+            if (audio is not null) await audio.PushNowAsync(force: true);
             if (!core.Started) return; // StartAsync sends the first report itself
             try { await core.ReportNowAsync(ReportReason.Startup, CancellationToken.None); }
             catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }
@@ -170,6 +181,7 @@ public static class Program
         tray?.Dispose();
         core.DisposeAsync().AsTask().GetAwaiter().GetResult();
         pi.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        coreAudio?.Dispose();
         logger.LogInformation("KvmAgent stopped");
         return 0;
     }
@@ -273,6 +285,16 @@ public static class Program
         }
         return ok ? 0 : 3;
     }
+
+    private static int Volume(string? arg) => Task.Run(() =>
+    {
+        using var audio = new CoreAudio();
+        if (arg is "mute" or "unmute") audio.SetMute(arg == "mute");
+        else if (int.TryParse(arg, out var v)) audio.SetVolume(v);
+        var s = audio.Read();
+        Console.WriteLine($"{s.DeviceName ?? "no device"}: {s.Volume}%{(s.Muted ? " (muted)" : "")}");
+        return 0;
+    }).GetAwaiter().GetResult();
 
     private static int ReleaseKeys()
     {
