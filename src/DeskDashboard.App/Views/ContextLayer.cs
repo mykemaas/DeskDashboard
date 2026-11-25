@@ -52,7 +52,8 @@ public sealed class ContextLayer : Panel
             BorderThickness = new Thickness(4, 0, 0, 0),
             Padding = new Thickness(16, 14, 16, 16),
             BoxShadow = BoxShadows.Parse("-24 0 48 0 #99000000"),
-            Child = new ContextPanelView(),
+            // A local null: until Panel is set, don't inherit MainView's DashboardViewModel (its bindings would fail).
+            Child = new ContextPanelView { DataContext = null },
         };
         _sheet.Bind(Border.BackgroundProperty, this.GetResourceObservable("SurfaceBrush"));
 
