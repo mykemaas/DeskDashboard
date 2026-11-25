@@ -40,12 +40,15 @@ public sealed class KvmApiTests : IAsyncLifetime
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Kvm:Machines:0:Id"] = "home", ["Kvm:Machines:0:DisplayName"] = "Home", ["Kvm:Machines:0:Port"] = "1", ["Kvm:Machines:0:Token"] = HomeToken,
+            ["Kvm:Switch:ConfirmSeconds"] = "2",
             ["Kvm:Machines:1:Id"] = "work", ["Kvm:Machines:1:DisplayName"] = "Work", ["Kvm:Machines:1:Port"] = "2", ["Kvm:Machines:1:Token"] = WorkToken,
         });
         builder.Services.Configure<DeskDashboard.Core.Settings.StorageOptions>(o => o.DataDir = _dataDir);
         builder.Services.AddOptions<KvmOptions>().Bind(builder.Configuration.GetSection(KvmOptions.SectionName));
         builder.Services.AddSingleton<KvmStateService>();
         builder.Services.AddSingleton<IKvmState>(sp => sp.GetRequiredService<KvmStateService>());
+        builder.Services.AddSingleton<IKvmSwitchDriver>(sp => new FakeKvmSwitchDriver());
+        builder.Services.AddSingleton<IKvmSwitch, KvmSwitchService>();
         // As the admin site sets it up: cookie by default, redirecting to /login.
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => o.LoginPath = "/login");
         builder.Services.AddAuthorization();
@@ -211,13 +214,29 @@ public sealed class KvmApiTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Hub_toggle_is_refused_until_the_switch_exists()
+    public async Task Hub_toggle_presses_the_button()
     {
         await using var hub = Hub(HomeToken);
         await hub.StartAsync();
 
+        // No agent confirms (fake driver, no simulation), so it's unconfirmed after the 2 s window, with one press.
         var result = await hub.InvokeAsync<SwitchResult>(nameof(IAgentHub.Toggle));
-        Assert.Equal(SwitchOutcome.Refused, result.Outcome);
+        Assert.Equal(SwitchOutcome.Unconfirmed, result.Outcome);
+        Assert.Equal(1, result.Pulses);
+    }
+
+    [Fact]
+    public async Task Select_endpoint_needs_auth_and_reports_the_outcome()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsync(KvmRoutes.Select("work"), null)).StatusCode);
+
+        await Client(HomeToken).PostAsJsonAsync(KvmRoutes.Report, Report("home"), Json);
+        var response = await Client(HomeToken).PostAsync(KvmRoutes.Select("home"), null);
+        var result = await response.Content.ReadFromJsonAsync<SwitchResult>(Json);
+        Assert.Equal(SwitchOutcome.AlreadySelected, result!.Outcome);
+
+        var unknown = await (await Client(HomeToken).PostAsync(KvmRoutes.Select("laptop"), null)).Content.ReadFromJsonAsync<SwitchResult>(Json);
+        Assert.Equal(SwitchOutcome.Refused, unknown!.Outcome);
     }
 
     private static async Task WaitUntil(Func<bool> condition)

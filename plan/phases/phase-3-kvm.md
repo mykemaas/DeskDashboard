@@ -92,20 +92,24 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **As built:** [src/DeskDashboard.App/Kvm](../../src/DeskDashboard.App/Kvm): `AgentTokenHandler` (scheme `AgentToken`, `machine` claim, constant-time match, `access_token` query accepted on `/hubs` only), `KvmApi.AddKvmApi()`/`MapKvmApi()`, `AgentHub`, `KvmStateBroadcaster`. An `AgentOrCookie` policy scheme forwards to the token handler when a bearer header is present, else to the cookie, so `Control` endpoints serve both. `/api/v1/screenshot` moved to `Control` too. `KvmMachine.NewToken()` lives in Core for the admin page. Dev tokens `dev-home-token`/`dev-work-token` in `appsettings.Development.json` drive [tools/fake-agents.http](../../tools/fake-agents.http). New test project `DeskDashboard.App.Tests` (TestServer + SignalR client over long polling): 12 tests. The hub's `Toggle` returns `Refused` until 3.4. On the Pi: `kvm/state` and the hub's negotiate return 401 without a token; no machine has a token until the admin page (3.6).
 
-### 3.4 `KvmSwitchService` with GPIO and fake drivers (Pi)
+### 3.4 `KvmSwitchService` with GPIO and fake drivers (Pi) ✅
 
 **Why:** the KVM button only toggles, so switching must be closed-loop ([09 § Closed-loop switching](../09-kvm-control-hardware.md#closed-loop-switching)).
 
 **Steps:**
-- [ ] `IKvmSwitchDriver.PulseAsync`. `GpioKvmSwitchDriver`: `System.Device.Gpio` (libgpiod) on GPIO17, opened at startup and driven low; on Windows or without `/dev/gpiochip0`, `FakeKvmSwitchDriver`, which logs and (in Development) simulates the other PC's reports after 2.5 s so the UI flow can be tested without hardware.
-- [ ] `SelectAsync(machineId)`: no-op if already selected and confirmed; else pulse, wait up to `ConfirmSeconds` for the target present or the previous PC absent; if the wrong PC is confirmed (state was unknown), wait out the lockout and pulse once more; at most `MaxPulses`. Returns a `SwitchResult`.
-- [ ] `ToggleAsync()` (hotkey): pulse once, then confirm the same way.
-- [ ] One switch at a time (a semaphore); the lockout applies across all callers, including the admin page's "Pulse once". Every pulse logged with its reason.
-- [ ] `POST /api/v1/kvm/select/{machineId}` and `POST /api/v1/kvm/toggle` (Control).
-- [ ] Tests with a fake driver and `FakeTimeProvider`: confirm, already selected, wrong PC then retry, nothing → unconfirmed, lockout, concurrency.
-- [ ] On the Pi: `curl` the toggle endpoint twice (even number, ending on Home) and watch the KVM.
+- [x] `IKvmSwitchDriver.PulseAsync`. `GpioKvmSwitchDriver`: `System.Device.Gpio` (libgpiod) on GPIO17, opened at startup and driven low; on Windows or without `/dev/gpiochip0`, `FakeKvmSwitchDriver`, which logs and (in Development) simulates the other PC's reports after 2.5 s so the UI flow can be tested without hardware.
+- [x] `SelectAsync(machineId)`: no-op if already selected and confirmed; else pulse, wait up to `ConfirmSeconds` for the target present or the previous PC absent; if the wrong PC is confirmed (state was unknown), wait out the lockout and pulse once more; at most `MaxPulses`. Returns a `SwitchResult`.
+- [x] `ToggleAsync()` (hotkey): pulse once, then confirm the same way.
+- [x] One switch at a time (a semaphore); the lockout applies across all callers, including the admin page's "Pulse once". Every pulse logged with its reason.
+- [x] `POST /api/v1/kvm/select/{machineId}` and `POST /api/v1/kvm/toggle` (Control).
+- [x] Tests with a fake driver and `FakeTimeProvider`: confirm, already selected, wrong PC then retry, nothing → unconfirmed, lockout, concurrency.
+- [x] On the Pi: `curl` the toggle endpoint twice (even number, ending on Home) and watch the KVM.
 
 **Record:** pulse-to-confirm time. **Done when:** an API call switches the real KVM and the state confirms.
+
+**As built:** `IKvmSwitchDriver`, `IKvmSwitch`, `KvmSwitchService` and `FakeKvmSwitchDriver` in Core; `GpioKvmSwitchDriver` in the App (`System.Device.Gpio` 4.2.0, default `GpioController`, pin opened low at startup, the press itself not cancellable). Confirmation = the target confirmed or inferred, or the previous PC online with no keyboard or mouse (covers an asleep target). A wrong PC is only judged when it's newly confirmed and isn't the previous one. Toggle from an unknown state confirms wherever the press lands. Endpoints `POST /api/v1/kvm/select/{id}` and `/toggle` (`Control`); the hub's `Toggle` calls the service. 13 tests in `KvmSwitchTests` (fake time), 2 more in `KvmApiTests`.
+
+**On the Pi (2026-11-25):** the real agent tokens were generated into `settings.json` (shown on the admin page in 3.6). Two `toggle` calls 10 s apart switched the KVM to Work and back to Home: the KVM keyboard left and returned to this PC (Home), the second time 3.75 s after the request started (~2.7 s after the press, net of SSH and curl), matching Phase 0.7. Both answered `Unconfirmed` because no agent is running yet; confirm times come in 3.10.
 
 ### 3.5 KVM widget (panel)
 

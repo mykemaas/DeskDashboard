@@ -51,6 +51,8 @@ public static class Program
         web.MapKvmApi();
         web.MapDeskDashAdmin();
         var log = web.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeskDashboard");
+        // Open the KVM button's GPIO pin now (driven low), not on the first tap.
+        web.Services.GetRequiredService<DeskDashboard.Core.Kvm.IKvmSwitch>();
 
         // Start Kestrel and the background services without blocking; the UI owns the main thread.
         web.StartAsync().GetAwaiter().GetResult();

@@ -70,14 +70,23 @@ public static class KvmApi
 
         app.MapGet(KvmRoutes.State, (IKvmState kvm) => kvm.Current).RequireAuthorization(ControlPolicy);
 
+        app.MapPost(KvmRoutes.SelectTemplate, (string machineId, HttpContext http, IKvmSwitch kvm) =>
+            kvm.SelectAsync(machineId, Caller(http), http.RequestAborted)).RequireAuthorization(ControlPolicy);
+
+        app.MapPost(KvmRoutes.Toggle, (HttpContext http, IKvmSwitch kvm) =>
+            kvm.ToggleAsync(Caller(http), http.RequestAborted)).RequireAuthorization(ControlPolicy);
+
         app.MapHub<AgentHub>(KvmRoutes.Hub);
         return app;
     }
+
+    /// <summary>"api (home)" for an agent's token, "api (admin)" for the admin cookie: who asked for a press, in the log.</summary>
+    private static string Caller(HttpContext http) => $"api ({http.User.AgentMachineId() ?? "admin"})";
 }
 
 /// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
 [Authorize(Policy = KvmApi.AgentPolicy)]
-public sealed class AgentHub(KvmStateService kvm, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
 {
     private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
 
@@ -106,9 +115,7 @@ public sealed class AgentHub(KvmStateService kvm, ILogger<AgentHub> logger) : Hu
         return Task.CompletedTask;
     }
 
-    // Phase 3.4 wires this to KvmSwitchService.ToggleAsync.
-    public Task<SwitchResult> Toggle() =>
-        Task.FromResult(new SwitchResult(SwitchOutcome.Refused, null, 0, null, "Switching isn't available yet."));
+    public Task<SwitchResult> Toggle() => kvmSwitch.ToggleAsync($"hotkey ({MachineId})", Context.ConnectionAborted);
 }
 
 /// <summary>Pushes every KVM state change to the connected agents (their tray icons).</summary>

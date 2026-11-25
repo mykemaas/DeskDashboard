@@ -118,6 +118,9 @@ public static class DeskDashHosting
         services.AddOptions<KvmOptions>().Bind(configuration.GetSection(KvmOptions.SectionName)).ValidateDataAnnotations();
         services.AddSingleton<KvmStateService>();
         services.AddSingleton<IKvmState>(sp => sp.GetRequiredService<KvmStateService>());
+        services.AddSingleton<IKvmSwitchDriver>(DeskDashboard.App.Kvm.GpioKvmSwitchDriver.Create);
+        services.AddSingleton<KvmSwitchService>();
+        services.AddSingleton<IKvmSwitch>(sp => sp.GetRequiredService<KvmSwitchService>());
 
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();

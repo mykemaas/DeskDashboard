@@ -20,6 +20,7 @@
     <PackageReference Include="Avalonia.LinuxFramebuffer" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
+    <PackageReference Include="System.Device.Gpio" />
   </ItemGroup>
 
   <ItemGroup>
