@@ -32,18 +32,21 @@ jobs:
           dotnet restore tests/DeskDashboard.Core.Tests
           dotnet restore tests/DeskDashboard.Widgets.Tests
           dotnet restore tests/DeskDashboard.App.Tests
+          dotnet restore tests/DeskDashboard.Snapshot.Tests
 
       - name: Build (includes the theme check)
         run: |
           dotnet build tests/DeskDashboard.Core.Tests -c Release --no-restore
           dotnet build tests/DeskDashboard.Widgets.Tests -c Release --no-restore
           dotnet build tests/DeskDashboard.App.Tests -c Release --no-restore
+          dotnet build tests/DeskDashboard.Snapshot.Tests -c Release --no-restore
 
       - name: Test
         run: |
           dotnet test tests/DeskDashboard.Core.Tests -c Release --no-build --logger trx --results-directory TestResults
           dotnet test tests/DeskDashboard.Widgets.Tests -c Release --no-build --logger trx --results-directory TestResults
           dotnet test tests/DeskDashboard.App.Tests -c Release --no-build --logger trx --results-directory TestResults
+          dotnet test tests/DeskDashboard.Snapshot.Tests -c Release --no-build --logger trx --results-directory TestResults
 
       - name: Upload test results
         if: always()
@@ -51,4 +54,12 @@ jobs:
         with:
           name: test-results-linux
           path: TestResults/*.trx
+          retention-days: 7
+
+      - name: Upload snapshot renders (to compare when a snapshot test fails)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots-actual
+          path: tests/DeskDashboard.Snapshot.Tests/bin/Release/net10.0/snapshots-actual/*.png
           retention-days: 7

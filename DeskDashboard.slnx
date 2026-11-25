@@ -16,6 +16,7 @@
     <Project Path="tests/DeskDashboard.App.Tests/DeskDashboard.App.Tests.csproj" />
     <Project Path="tests/DeskDashboard.Core.Tests/DeskDashboard.Core.Tests.csproj" />
     <Project Path="tests/DeskDashboard.KvmAgent.Tests/DeskDashboard.KvmAgent.Tests.csproj" />
+    <Project Path="tests/DeskDashboard.Snapshot.Tests/DeskDashboard.Snapshot.Tests.csproj" />
     <Project Path="tests/DeskDashboard.Widgets.Tests/DeskDashboard.Widgets.Tests.csproj" />
   </Folder>
 </Solution>
