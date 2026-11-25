@@ -79,12 +79,12 @@ flowchart LR
 - [x] Layout: nav for Status, Location & Time, System (placeholders until 2.8/2.9), sign out.
 - [ ] Measure the memory cost on the Pi (budget 250 MB total).
 
-### 2.8 Location & Time page
+### 2.8 Location & Time page ✅ (exit test on the panel pending)
 
-- [ ] City/ZIP search via the Open-Meteo **Geocoding API**; pick a result to fill name, lat, lon; manual lat/lon.
-- [ ] Units (°F/°C, mph/km/h), 12/24-hour, date format.
-- [ ] **System time zone**: picker, defaulting to the zone from the geocoding result; applied through `org.freedesktop.timedate1.SetTimezone` (D-Bus, `Tmds.DBus`) allowed by the existing polkit rule. On Windows: a no-op with a message.
-- [ ] Save through `SettingsStore` → `IOptionsMonitor` → the weather tile and clock update with no restart.
+- [x] City/ZIP search via the Open-Meteo **Geocoding API** (`GeocodingClient`); pick a result to fill name, lat, lon; manual lat/lon.
+- [x] Units (°F/°C, mph/km/h), 12/24-hour, date format (6 presets with a live preview). 12/24-hour and the date format moved to a global `Clock` section; a clock instance can still override them.
+- [x] **System time zone**: picker with search, suggesting the zone from the geocoding result; applied with `timedatectl set-timezone` (no D-Bus library needed), allowed by the existing polkit rule (checked on the Pi). .NET's cached local zone is cleared and clocks redraw at once. On Windows: read-only, with a message.
+- [x] Save through `SettingsStore` → `IOptionsMonitor` → the weather tile and clock update with no restart. The page shows the live weather line for the saved location.
 
 ### 2.9 Status and System pages
 

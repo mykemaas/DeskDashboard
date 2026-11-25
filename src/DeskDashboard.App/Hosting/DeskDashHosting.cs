@@ -97,12 +97,15 @@ public static class DeskDashHosting
         services.AddSingleton<ITimeSyncStatus>(sp => sp.GetRequiredService<TimeSyncMonitor>());
         services.AddHostedService(sp => sp.GetRequiredService<TimeSyncMonitor>());
 
+        services.Configure<ClockSettings>(configuration.GetSection(ClockSettings.SectionName));
         services.AddOptions<WeatherOptions>().Bind(configuration.GetSection(WeatherOptions.SectionName)).ValidateDataAnnotations();
         services.AddHttpClient<OpenMeteoClient>(http =>
         {
             http.Timeout = TimeSpan.FromSeconds(20);
             http.DefaultRequestHeaders.UserAgent.ParseAdd($"DeskDashboard/{typeof(DeskDashHosting).Assembly.GetName().Version?.ToString(3)}");
         });
+        services.AddHttpClient<GeocodingClient>(http => http.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<ITimeZoneService, TimeZoneService>();
         services.AddSingleton<WeatherService>();
         services.AddSingleton<IWeatherService>(sp => sp.GetRequiredService<WeatherService>());
         services.AddHostedService(sp => sp.GetRequiredService<WeatherService>());

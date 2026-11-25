@@ -71,6 +71,38 @@ public class ClockFormatterTests
 
 public class ClockWidgetViewModelTests
 {
+    [AvaloniaFact]
+    public void Follows_the_global_clock_settings_and_updates_when_they_change()
+    {
+        var defaults = new TestMonitor<ClockSettings>(new ClockSettings { Format24h = false, DateFormat = "dddd, MMM d" });
+        var vm = new ClockWidgetViewModel(new ClockWidgetOptions(), new FakeSync(), TimeAt(22, 42), defaults: defaults);
+        Assert.Equal("10:42", vm.Time);
+        Assert.True(vm.ShowAmPm);
+
+        defaults.Set(new ClockSettings { Format24h = true, DateFormat = "yyyy-MM-dd" });
+        Assert.Equal("22:42", vm.Time);
+        Assert.False(vm.ShowAmPm);
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}$", vm.Date);
+    }
+
+    [AvaloniaFact]
+    public void An_instance_setting_overrides_the_global_one()
+    {
+        var defaults = new TestMonitor<ClockSettings>(new ClockSettings { Format24h = true });
+        var vm = new ClockWidgetViewModel(new ClockWidgetOptions { Format24h = false }, new FakeSync(), TimeAt(22, 42), defaults: defaults);
+        Assert.Equal("10:42", vm.Time);
+    }
+
+    private sealed class TestMonitor<T>(T value) : Microsoft.Extensions.Options.IOptionsMonitor<T>
+    {
+        private readonly List<Action<T, string?>> _listeners = [];
+        public T CurrentValue { get; private set; } = value;
+        public T Get(string? name) => CurrentValue;
+        public IDisposable OnChange(Action<T, string?> listener) { _listeners.Add(listener); return new Nothing(); }
+        public void Set(T value) { CurrentValue = value; foreach (var l in _listeners) l(value, null); }
+        private sealed class Nothing : IDisposable { public void Dispose() { } }
+    }
+
     private sealed class FakeSync : ITimeSyncStatus
     {
         public bool IsSynchronized { get; set; } = true;

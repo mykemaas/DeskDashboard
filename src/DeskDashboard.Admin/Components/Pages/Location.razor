@@ -1,4 +1,272 @@
 @page "/location"
+@using System.Globalization
+@using DeskDashboard.Core.Settings
+@using DeskDashboard.Core.Time
+@using DeskDashboard.Core.Weather
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject GeocodingClient Geo
+@inject SettingsStore Store
+@inject IOptionsMonitor<WeatherOptions> WeatherOptions
+@inject IOptionsMonitor<ClockSettings> ClockOptions
+@inject IWeatherService Weather
+@inject ITimeZoneService Zones
+@inject ISnackbar Snackbar
+@inject TimeProvider Time
+
 <PageTitle>Location &amp; Time · DeskDashboard</PageTitle>
 <MudText Typo="Typo.h4" GutterBottom="true">Location &amp; Time</MudText>
-<MudText Color="Color.Secondary">Arrives in Phase 2.8.</MudText>
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-5" Outlined="true">
+            <MudText Typo="Typo.h6" GutterBottom="true">Weather location</MudText>
+
+            <MudStack Row="true" AlignItems="AlignItems.End">
+                <MudTextField T="string" @bind-Value="_query" Label="Search by city or postal code" Variant="Variant.Outlined"
+                              Immediate="true" OnKeyUp="OnSearchKey" Class="flex-grow-1" />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SearchAsync" Disabled="_searching"
+                           StartIcon="@Icons.Material.Filled.Search">Search</MudButton>
+            </MudStack>
+
+            @if (_searching)
+            {
+                <MudProgressLinear Indeterminate="true" Class="mt-2" />
+            }
+            @if (_results is { Count: > 0 })
+            {
+                <MudList T="GeoPlace" Dense="true" Class="mt-2" SelectedValueChanged="Pick">
+                    @foreach (var place in _results)
+                    {
+                        <MudListItem T="GeoPlace" Value="place" Icon="@Icons.Material.Outlined.Place"
+                                     SecondaryText="@($"{place.Latitude:0.###}, {place.Longitude:0.###} · {place.TimeZone}")">
+                            @place.Description
+                        </MudListItem>
+                    }
+                </MudList>
+            }
+            else if (_results is { Count: 0 })
+            {
+                <MudText Color="Color.Secondary" Class="mt-2">No places found for "@_lastQuery".</MudText>
+            }
+
+            <MudGrid Spacing="2" Class="mt-2">
+                <MudItem xs="12">
+                    <MudTextField T="string" @bind-Value="_name" Label="Name shown on the panel" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem xs="6">
+                    <MudNumericField T="double" @bind-Value="_lat" Label="Latitude" Variant="Variant.Outlined" Min="-90" Max="90" Format="0.#####" HideSpinButtons="true" />
+                </MudItem>
+                <MudItem xs="6">
+                    <MudNumericField T="double" @bind-Value="_lon" Label="Longitude" Variant="Variant.Outlined" Min="-180" Max="180" Format="0.#####" HideSpinButtons="true" />
+                </MudItem>
+                <MudItem xs="12">
+                    <MudRadioGroup T="string" @bind-Value="_units">
+                        <MudRadio T="string" Value="@("imperial")">°F, mph</MudRadio>
+                        <MudRadio T="string" Value="@("metric")">°C, km/h</MudRadio>
+                    </MudRadioGroup>
+                </MudItem>
+            </MudGrid>
+
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveLocationAsync" Disabled="_saving"
+                           StartIcon="@Icons.Material.Filled.Save">Save location</MudButton>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@WeatherLine</MudText>
+            </MudStack>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-5" Outlined="true">
+            <MudText Typo="Typo.h6" GutterBottom="true">Time and date</MudText>
+            <MudSwitch T="bool" @bind-Value="_format24h" Color="Color.Primary" Label="24-hour clock" />
+            <MudSelect T="string" @bind-Value="_dateFormat" Label="Date format" Variant="Variant.Outlined" Class="mt-3">
+                @foreach (var f in DateFormats)
+                {
+                    <MudSelectItem T="string" Value="f">@Preview(f)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="SaveClockAsync" Class="mt-3"
+                       StartIcon="@Icons.Material.Filled.Save">Save time format</MudButton>
+
+            <MudDivider Class="my-5" />
+
+            <MudText Typo="Typo.h6" GutterBottom="true">Time zone</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">
+                The Pi's system time zone. It's currently <b>@Zones.CurrentZoneId</b>.
+            </MudText>
+            <MudAutocomplete T="string" @bind-Value="_zone" SearchFunc="SearchZones" Label="Time zone" Variant="Variant.Outlined"
+                             MaxItems="null" ResetValueOnEmptyText="false" CoerceText="true" Disabled="!Zones.CanSet" />
+            @if (_suggestedZone is not null && _suggestedZone != _zone && Zones.CanSet)
+            {
+                <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="() => _zone = _suggestedZone" Class="mt-1">
+                    Use @_suggestedZone (from the location)
+                </MudButton>
+            }
+            @if (!Zones.CanSet)
+            {
+                <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">The time zone can only be changed on the Pi.</MudAlert>
+            }
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ApplyZoneAsync" Class="mt-3"
+                       Disabled="@(!Zones.CanSet || _zone == Zones.CurrentZoneId)" StartIcon="@Icons.Material.Filled.Schedule">Apply time zone</MudButton>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private static readonly string[] DateFormats = ["dddd, MMM d", "dddd, MMMM d", "ddd, MMM d", "ddd d MMM", "d MMMM yyyy", "yyyy-MM-dd"];
+
+    private string _locationId = "desk";
+    private string? _query;
+    private string? _lastQuery;
+    private bool _searching;
+    private bool _saving;
+    private IReadOnlyList<GeoPlace>? _results;
+    private string _name = "";
+    private double _lat;
+    private double _lon;
+    private string _units = "imperial";
+    private bool _format24h;
+    private string _dateFormat = "dddd, MMM d";
+    private string? _zone;
+    private string? _suggestedZone;
+
+    protected override void OnInitialized()
+    {
+        var weather = WeatherOptions.CurrentValue;
+        _locationId = weather.Locations.Keys.FirstOrDefault() ?? "desk";
+        if (weather.Locations.TryGetValue(_locationId, out var loc))
+        {
+            _name = loc.Name;
+            _lat = loc.Latitude;
+            _lon = loc.Longitude;
+        }
+        _units = weather.IsMetric ? "metric" : "imperial";
+        var clock = ClockOptions.CurrentValue;
+        _format24h = clock.Format24h;
+        _dateFormat = DateFormats.Contains(clock.DateFormat) ? clock.DateFormat : DateFormats[0];
+        _zone = Zones.CurrentZoneId;
+        Weather.Updated += OnWeatherUpdated;
+    }
+
+    private string WeatherLine
+    {
+        get
+        {
+            var state = Weather.Get(_locationId);
+            if (state is null || !state.IsConfigured) return "Not set up yet.";
+            if (state.Snapshot is { } s)
+            {
+                var ago = (Time.GetUtcNow() - s.FetchedAt).TotalMinutes;
+                return $"Now in {state.LocationName}: {Math.Round(s.Current.Temperature)}{s.TemperatureUnit}, {WmoCodes.Label(s.Current.WeatherCode)} (updated {(ago < 1 ? "just now" : $"{(int)ago} min ago")})";
+            }
+            return state.LastError is { } err ? $"Weather: {err}" : "Fetching weather…";
+        }
+    }
+
+    private async Task OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchAsync();
+    }
+
+    private async Task SearchAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_query)) return;
+        _searching = true;
+        _lastQuery = _query.Trim();
+        try
+        {
+            _results = await Geo.SearchAsync(_lastQuery);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _results = null;
+            Snackbar.Add($"Search failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _searching = false;
+        }
+    }
+
+    private void Pick(GeoPlace? place)
+    {
+        if (place is null) return;
+        _name = place.Name;
+        _lat = Math.Round(place.Latitude, 4);
+        _lon = Math.Round(place.Longitude, 4);
+        _suggestedZone = place.TimeZone is { } tz && Zones.Zones.Contains(tz) ? tz : null;
+        _results = null;
+    }
+
+    private async Task SaveLocationAsync()
+    {
+        _saving = true;
+        try
+        {
+            var current = WeatherOptions.CurrentValue;
+            var locations = new Dictionary<string, WeatherLocation>(current.Locations, StringComparer.OrdinalIgnoreCase)
+            {
+                [_locationId] = new WeatherLocation { Name = _name.Trim(), Latitude = _lat, Longitude = _lon },
+            };
+            var updated = new WeatherOptions { RefreshMinutes = current.RefreshMinutes, Units = _units, Locations = locations };
+            var problems = Validate(locations[_locationId]);
+            if (problems is not null)
+            {
+                Snackbar.Add(problems, Severity.Warning);
+                return;
+            }
+            var result = await Store.SaveSectionAsync(DeskDashboard.Core.Weather.WeatherOptions.SectionName, updated);
+            if (result.Saved)
+                Snackbar.Add("Saved. The panel's weather updates in a few seconds.", Severity.Success);
+            else
+                Snackbar.Add(string.Join(" ", result.Errors.Select(e => e.ErrorMessage)), Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private static string? Validate(WeatherLocation loc)
+    {
+        if (string.IsNullOrWhiteSpace(loc.Name)) return "Give the location a name.";
+        if (!loc.IsConfigured) return "Pick a place or enter a latitude and longitude.";
+        return null;
+    }
+
+    private async Task SaveClockAsync()
+    {
+        var result = await Store.SaveSectionAsync(ClockSettings.SectionName, new ClockSettings { Format24h = _format24h, DateFormat = _dateFormat });
+        Snackbar.Add(result.Saved ? "Saved. The clock updates now." : "Couldn't save the time format.", result.Saved ? Severity.Success : Severity.Error);
+    }
+
+    private async Task ApplyZoneAsync()
+    {
+        if (_zone is null) return;
+        var error = await Zones.SetAsync(_zone);
+        if (error is null)
+            Snackbar.Add($"Time zone set to {_zone}.", Severity.Success);
+        else
+            Snackbar.Add(error, Severity.Error);
+    }
+
+    private Task<IEnumerable<string>> SearchZones(string? text, CancellationToken ct)
+    {
+        var zones = Zones.Zones;
+        IEnumerable<string> found = string.IsNullOrWhiteSpace(text)
+            ? zones
+            : zones.Where(z => z.Contains(text.Replace(' ', '_'), StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(found);
+    }
+
+    private string Preview(string format)
+    {
+        var now = TimeZoneInfo.ConvertTime(Time.GetUtcNow(), TimeZoneInfo.Local);
+        return now.ToString(format, CultureInfo.InvariantCulture);
+    }
+
+    private void OnWeatherUpdated(object? sender, string id) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Weather.Updated -= OnWeatherUpdated;
+}

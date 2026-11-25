@@ -4,6 +4,7 @@ using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Core.Time;
 using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Widgets;
+using Microsoft.Extensions.Options;
 
 namespace DeskDashboard.Widgets.Clock;
 
@@ -24,6 +25,9 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     private readonly IOverlayService? _overlay;
     private readonly ISystemStatus? _system;
     private readonly IAppControl? _app;
+    private readonly IOptionsMonitor<ClockSettings>? _defaults;
+    private readonly IDisposable? _defaultsChange;
+    private readonly ITimeZoneService? _zones;
     private int _disposed;
 
     public ClockWidgetViewModel(
@@ -32,8 +36,12 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
         TimeProvider? time = null,
         IOverlayService? overlay = null,
         ISystemStatus? system = null,
-        IAppControl? app = null)
+        IAppControl? app = null,
+        IOptionsMonitor<ClockSettings>? defaults = null,
+        ITimeZoneService? zones = null)
     {
+        _defaults = defaults;
+        _zones = zones;
         _overlay = overlay;
         _system = system;
         _app = app;
@@ -50,6 +58,13 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
         _sync.Changed += OnSyncChanged;
         Refresh();
         Status = WidgetStatus.Ok; // the clock always runs, even offline
+        // Saving 12/24-hour or the date format on the admin site updates the clock at once.
+        _defaultsChange = defaults?.OnChange(_ => OnUi(() =>
+        {
+            Refresh();
+            OnPropertyChanged(nameof(ShowAmPm));
+        }));
+        if (_zones is not null) _zones.Changed += OnZoneChanged;
         Arm();
     }
 
@@ -74,7 +89,12 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     [ObservableProperty]
     public partial bool ShowSeconds { get; private set; }
 
-    public bool ShowAmPm => !_options.Format24h;
+    /// <summary>The instance's own setting, else the global Clock section, else 12-hour.</summary>
+    private bool Format24h => _options.Format24h ?? _defaults?.CurrentValue.Format24h ?? false;
+
+    private string DateFormat => _options.DateFormat ?? _defaults?.CurrentValue.DateFormat ?? "dddd, MMM d";
+
+    public bool ShowAmPm => !Format24h;
 
     public bool ShowDate => _options.ShowDate;
 
@@ -117,7 +137,7 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
 
     private void Refresh()
     {
-        var text = ClockFormatter.Format(Now, _options.Format24h, ShowSeconds, _options.ShowDate, _options.DateFormat);
+        var text = ClockFormatter.Format(Now, Format24h, ShowSeconds, _options.ShowDate, DateFormat);
         Time = text.Time;
         Seconds = text.Seconds;
         AmPm = text.AmPm;
@@ -136,12 +156,21 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     // NTP sync can jump the clock by hours on a Pi with no RTC: redraw and re-align straight away.
     private void OnSyncChanged(object? sender, EventArgs e) => OnUi(Tick);
 
+    /// <summary>The system zone changed (admin site): redraw now and re-arm on the new local boundary.</summary>
+    private void OnZoneChanged(object? sender, EventArgs e) => OnUi(() =>
+    {
+        Refresh();
+        Arm();
+    });
+
     public override ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
             _sync.Changed -= OnSyncChanged;
             _timer.Dispose();
+            _defaultsChange?.Dispose();
+            if (_zones is not null) _zones.Changed -= OnZoneChanged;
         }
         return base.DisposeAsync();
     }
