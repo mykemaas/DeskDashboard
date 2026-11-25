@@ -1,0 +1,91 @@
+<!-- KVM diagnostics (long-press on the KVM widget; plan/04-widgets.md § KVM, Touch): one column per PC, then the
+     selection summary and "Press the KVM button once". The right column leaves room for the overlay's close button. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kvm="using:DeskDashboard.Widgets.Kvm"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Kvm.KvmDiagnosticsView"
+             x:DataType="kvm:KvmDiagnosticsViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.k">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+    </Style>
+    <Style Selector="TextBlock.v">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="ui|LineIcon.home">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.work">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="Button.sw">
+      <Setter Property="Height" Value="64" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="18,0" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.sw.armed">
+      <Setter Property="Background" Value="{DynamicResource WarnBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="*,400" ColumnSpacing="28">
+    <ItemsControl Grid.Column="0" ItemsSource="{Binding Rows}" VerticalAlignment="Center">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <UniformGrid Rows="1" ColumnSpacing="28" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="kvm:KvmDiagnosticsRow">
+          <StackPanel Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <ui:LineIcon Width="28" Height="28" Data="{DynamicResource IconMonitor}"
+                           Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+              <TextBlock Text="{Binding Name}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <Ellipse Width="10" Height="10" VerticalAlignment="Center" Margin="6,0,0,0"
+                       Fill="{Binding DotKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+              <TextBlock Text="{Binding Power}" FontSize="18" VerticalAlignment="Center" Foreground="{DynamicResource Text2Brush}" />
+            </StackPanel>
+            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+              <TextBlock Grid.Row="0" Classes="k" Text="Last report" />
+              <TextBlock Grid.Row="0" Grid.Column="1" Classes="v" Text="{Binding LastReport}" />
+              <TextBlock Grid.Row="1" Classes="k" Text="Input" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="v" Text="{Binding Input}" />
+              <TextBlock Grid.Row="2" Classes="k" Text="Connection" />
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="v" Text="{Binding Connection}" />
+              <TextBlock Grid.Row="3" Classes="k" Text="Agent" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="v" Text="{Binding Agent}" />
+            </Grid>
+          </StackPanel>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <StackPanel Grid.Column="1" Spacing="10" VerticalAlignment="Center" Margin="0,0,66,0">
+      <TextBlock Text="KVM" FontSize="{DynamicResource FontSizeMicro}" FontWeight="SemiBold" LetterSpacing="1"
+                 Foreground="{DynamicResource Text3Brush}" />
+      <TextBlock Text="{Binding Selection}" FontSize="16" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding SwitchKind}" Classes="k" />
+      <Button Classes="sw" Classes.armed="{Binding IsPulseArmed}" Command="{Binding PulseCommand}" IsEnabled="{Binding CanPulse}">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <ui:LineIcon Data="{DynamicResource IconRefresh}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
+          <TextBlock Text="{Binding PulseLabel}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <TextBlock Text="{Binding PulseResult}" Classes="k" TextWrapping="Wrap" IsVisible="{Binding PulseResult, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </Grid>
+</UserControl>

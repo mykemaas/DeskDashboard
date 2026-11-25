@@ -111,17 +111,19 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **On the Pi (2026-11-25):** the real agent tokens were generated into `settings.json` (shown on the admin page in 3.6). Two `toggle` calls 10 s apart switched the KVM to Work and back to Home: the KVM keyboard left and returned to this PC (Home), the second time 3.75 s after the request started (~2.7 s after the press, net of SSH and curl), matching Phase 0.7. Both answered `Unconfirmed` because no agent is running yet; confirm times come in 3.10.
 
-### 3.5 KVM widget (panel)
+### 3.5 KVM widget (panel) ✅
 
 **Why:** the panel's main control.
 
 **Steps:**
-- [ ] `KvmWidget` replaces the placeholder: two `KvmButton`s per [design/02 § KVM button](../design/02-components.md#kvm-button-kvmbutton) (142 px each, 12 px gap): selected confirmed / inferred, not selected, switching (dashed accent border, static 4 px bar), not confirmed / ambiguous (⚠ + reason), offline (55 %). Power dot colours from the tokens.
-- [ ] Tap the other PC → `SelectAsync`; "Switching…" then ✓ or "Switched? (unconfirmed)". Tapping the selected PC does nothing.
-- [ ] Long-press → diagnostics overlay: per machine, last report and reason, power state, agent version, keyboard/mouse flags, connection (hub or HTTP); a **Pulse once** button (two-tap confirm) to resync.
-- [ ] Widget tests (headless): each visual state from a state snapshot; tap calls the switch service; tapping the selected PC doesn't.
+- [x] `KvmWidget` replaces the placeholder: two `KvmButton`s per [design/02 § KVM button](../design/02-components.md#kvm-button-kvmbutton) (142 px each, 12 px gap): selected confirmed / inferred, not selected, switching (dashed accent border, static 4 px bar), not confirmed / ambiguous (⚠ + reason), offline (55 %). Power dot colours from the tokens.
+- [x] Tap the other PC → `SelectAsync`; "Switching…" then ✓ or "Switched? (unconfirmed)". Tapping the selected PC does nothing.
+- [x] Long-press → diagnostics overlay: per machine, last report and reason, power state, agent version, keyboard/mouse flags, connection (hub or HTTP); a **Pulse once** button (two-tap confirm) to resync.
+- [x] Widget tests (headless): each visual state from a state snapshot; tap calls the switch service; tapping the selected PC doesn't.
 
 **Done when:** the panel shows the fake-agent states correctly on the dev PC.
+
+**As built:** [src/DeskDashboard.Widgets/Kvm](../../src/DeskDashboard.Widgets/Kvm): `KvmWidgetViewModel` (type `kvm`, `WidgetChrome.None`, replaces the placeholder in the Home layout), `KvmButtonState.From` (a pure mapping from the state snapshot to one button: fill, inferred 70 %, dashed switching border with the static bar, warn border, offline 55 %, state line, dot, glyphs), `KvmDiagnosticsViewModel`. New icons `IconMonitor`, `IconKeyboard`, `IconMouse`. Taps reach the view model through `WidgetHost` (so the tap after a long-press stays swallowed) and the view model picks the button from the tap's height. Two decisions: an **Unknown** selection with a last known PC is *not* filled (fill means confirmed) but gets the warn border and "Last known · not confirmed"; a PC that never reported says "No agent". "Not confirmed · tap to retry" stays until a confirmed report arrives. Checked on the dev PC with the simulating fake driver (screenshots of every state: no agents, Home selected, switching, Work confirmed 2.7 s later, display off, diagnostics). 20 tests in `KvmWidgetTests`.
 
 ### 3.6 Admin KVM page
 

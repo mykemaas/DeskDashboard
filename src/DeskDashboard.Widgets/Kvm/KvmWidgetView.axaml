@@ -1,0 +1,143 @@
+<!-- KVM widget (plan/design/02-components.md § KVM button; mockup .kvm-btn in plan/design/mockups/assets/components.css):
+     two buttons splitting the height with a 12 px gap. No card: the buttons are the cards (WidgetChrome.None).
+     Taps reach the view model through WidgetHost (which also swallows the tap after a long-press), not the buttons. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kvm="using:DeskDashboard.Widgets.Kvm"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Kvm.KvmWidgetView"
+             x:DataType="kvm:KvmWidgetViewModel">
+  <UserControl.Styles>
+    <!-- Not selected (default) -->
+    <Style Selector="Border.kvm">
+      <Setter Property="CornerRadius" Value="{DynamicResource CardRadius}" />
+      <Setter Property="ClipToBounds" Value="True" />
+    </Style>
+    <Style Selector="Border.kvm Border#Fill">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+    </Style>
+    <Style Selector="Border.kvm Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="Border.kvm TextBlock#NameText">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Border.kvm TextBlock#Sub">
+      <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+    </Style>
+    <Style Selector="Border.kvm StackPanel#Right ui|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+    </Style>
+    <Style Selector="Border.kvm.home ui|LineIcon#Pc">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work ui|LineIcon#Pc">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+
+    <!-- Selected: filled with the accent, ink text -->
+    <Style Selector="Border.kvm.home.selected Border#Fill">
+      <Setter Property="Background" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work.selected Border#Fill">
+      <Setter Property="Background" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.home.selected Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work.selected Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.home.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource HomeInkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.home.selected ui|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource HomeInkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource WorkInkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work.selected ui|LineIcon">
+      <Setter Property="Foreground" Value="{DynamicResource WorkInkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.selected TextBlock#Sub, Border.kvm.selected StackPanel#Right">
+      <Setter Property="Opacity" Value="0.85" />
+    </Style>
+    <!-- Selected but inferred (asleep or off): the fill at 70 % -->
+    <Style Selector="Border.kvm.inferred Border#Fill">
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+
+    <!-- Switching: dashed accent border and a static bar along the bottom -->
+    <Style Selector="Border.kvm.switching Border#Frame">
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.kvm.home Rectangle#Dash">
+      <Setter Property="Stroke" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work Rectangle#Dash">
+      <Setter Property="Stroke" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.home Border#Bar">
+      <Setter Property="Background" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="Border.kvm.work Border#Bar">
+      <Setter Property="Background" Value="{DynamicResource WorkBrush}" />
+    </Style>
+
+    <!-- Not confirmed / ambiguous: warning border -->
+    <Style Selector="Border.kvm.warn Border#Frame">
+      <Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}" />
+    </Style>
+
+    <!-- Offline and not selected -->
+    <Style Selector="Border.kvm.offline">
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+  </UserControl.Styles>
+
+  <ItemsControl ItemsSource="{Binding Buttons}">
+    <ItemsControl.ItemsPanel>
+      <ItemsPanelTemplate>
+        <UniformGrid Columns="1" RowSpacing="12" />
+      </ItemsPanelTemplate>
+    </ItemsControl.ItemsPanel>
+    <ItemsControl.ItemTemplate>
+      <DataTemplate x:DataType="kvm:KvmButtonState">
+        <Border Classes="kvm"
+                Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}"
+                Classes.selected="{Binding Selected}" Classes.inferred="{Binding Inferred}"
+                Classes.switching="{Binding Switching}" Classes.warn="{Binding Warn}" Classes.offline="{Binding Offline}">
+          <Panel>
+            <Border Name="Fill" />
+            <Border Name="Frame" BorderThickness="2" CornerRadius="{DynamicResource CardRadius}" />
+            <Rectangle Name="Dash" IsVisible="{Binding Switching}" Margin="1" StrokeThickness="2" StrokeDashArray="4,3"
+                       RadiusX="19" RadiusY="19" />
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="22,0">
+              <ui:LineIcon Name="Pc" Grid.Column="0" Width="32" Height="32" Data="{DynamicResource IconMonitor}" VerticalAlignment="Center" />
+              <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Name="NameText" Text="{Binding Name}" FontSize="{DynamicResource FontSizeTitle}" FontWeight="SemiBold"
+                           LetterSpacing="0.3" TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                           Fill="{Binding DotKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+                  <TextBlock Name="Sub" Text="{Binding StateLine}" FontSize="{DynamicResource FontSizeCaption}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </StackPanel>
+              <StackPanel Name="Right" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconKeyboard}" IsVisible="{Binding ShowKeyboard}" />
+                <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconMouse}" IsVisible="{Binding ShowMouse}" />
+                <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconRefresh}" IsVisible="{Binding ShowRefresh}" />
+                <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconAlert}" IsVisible="{Binding ShowAlert}"
+                             Foreground="{DynamicResource WarnBrush}" />
+              </StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="62*,38*" VerticalAlignment="Bottom" IsVisible="{Binding Switching}">
+              <Border Name="Bar" Height="4" CornerRadius="0,2,2,0" />
+            </Grid>
+          </Panel>
+        </Border>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>
