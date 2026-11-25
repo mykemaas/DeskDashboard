@@ -1,0 +1,67 @@
+<!-- "More" (mockup 04-pc-controls, state C): every launcher of the target PC, 104 px tiles in two rows, scrolling
+     sideways past 18. Launching one closes the overlay. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="using:DeskDashboard.Widgets.PcControls"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.PcControls.MoreLaunchersView"
+             x:DataType="pc:MoreLaunchersViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://DeskDashboard.Widgets/PcControls/PcControlsStyles.axaml" />
+    <Style Selector="Button.tile">
+      <Setter Property="Width" Value="118" />
+      <Setter Property="Height" Value="104" />
+      <Setter Property="Padding" Value="6" />
+    </Style>
+    <!-- 104 px tiles: a smaller icon so two-line names fit -->
+    <Style Selector="StackPanel.face">
+      <Setter Property="Spacing" Value="5" />
+    </Style>
+    <Style Selector="Border.icon">
+      <Setter Property="Width" Value="40" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="CornerRadius" Value="10" />
+    </Style>
+    <Style Selector="TextBlock.name">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="LineHeight" Value="17" />
+    </Style>
+    <Style Selector="ui|LineIcon.home">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="TextBlock.home">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.work">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.work">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="32,*" RowSpacing="10" Margin="0,0,66,0">
+    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+      <ui:LineIcon Width="20" Height="20" Data="{DynamicResource IconMonitor}" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding MachineName}" FontSize="22" FontWeight="SemiBold" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding Caption}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+    </StackPanel>
+    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" ui:Swipe.NoSwipe="True">
+      <!-- Two rows, filled left to right; wider than the sheet → scrolls sideways -->
+      <ItemsControl ItemsSource="{Binding Tiles}" Width="{Binding GridWidth}" HorizontalAlignment="Left">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="pc:LauncherTile">
+            <Button Classes="tile" Classes.ok="{Binding IsOk}" Classes.fail="{Binding IsFail}"
+                    Command="{Binding $parent[ItemsControl].((pc:MoreLaunchersViewModel)DataContext).LaunchCommand}" CommandParameter="{Binding}">
+              <pc:LauncherTileFace />
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

@@ -124,13 +124,17 @@ flowchart TD
 
 **60 fps check (the design checklist item):** a frame counter logs each slide. The first version slid with a UI-thread `DoubleTransition` on a `TranslateTransform`: **39–52 fps on the Pi** after warm-up, dips to 20. Moving the strip by layout and letting a **compositor implicit animation** on the visual's Offset do the slide gives **20–22 frames per 300 ms slide, 62–69 fps** (every render tick; the panel runs at 57.7 Hz). On the dev PC: drag, mid-drag, page 2, dots tap (wraps to Home), and the 30 s return all checked by screenshot.
 
-### 4.7 PC Controls widget
+### 4.7 PC Controls widget ✅
 
 **Steps:**
-- [ ] Target header (PC name in its accent), volume row per [design/02 § Volume row](../design/02-components.md#volume-row) (mute 72, −/+ 64, slider fills, 40 px value; drag anywhere on the 56 px row; ≤ 10 updates/s, final value on release), launcher tiles (120 px, the PC's icons, ✓ / ⚠ corner badge for 1.5 s), **More** overlay (104 px tiles, two rows, scrolls sideways past 18).
-- [ ] Follows the KVM selection; **long-press the PC name** targets the other PC without switching (with a clear "Controlling Home" header) until the next KVM switch or 30 s idle.
-- [ ] Asleep or offline target: controls at 35 % with the reason ("Work is asleep"), never hidden.
-- [ ] Widget tests (headless): states, throttled slider, tap → `Launch(id)`, long-press target swap.
+- [x] Target header (PC name in its accent), volume row per [design/02 § Volume row](../design/02-components.md#volume-row) (mute 72, −/+ 64, slider fills, 40 px value; drag anywhere on the 56 px row; ≤ 10 updates/s, final value on release), launcher tiles (120 px, the PC's icons, ✓ / ⚠ corner badge for 1.5 s), **More** overlay (104 px tiles, two rows, scrolls sideways past 18).
+- [x] Follows the KVM selection; **long-press the PC name** targets the other PC without switching (with a clear "Controlling Home" header) until the next KVM switch or 30 s idle.
+- [x] Asleep or offline target: controls at 35 % with the reason ("Work is asleep"), never hidden.
+- [x] Widget tests (headless): states, throttled slider, tap → `Launch(id)`, long-press target swap.
+
+**As built:** [src/DeskDashboard.Widgets/PcControls](../../src/DeskDashboard.Widgets/PcControls): `PcControlsWidgetViewModel` (type `pc-controls`; options `Target`, `MaxLaunchers`, `ShowVolume`), the view, `LauncherTileFace`, `MoreLaunchersViewModel`/view, shared button and tile styles; `VolumeSlider` in Core (custom-drawn, the whole 56 px row is the hit area). The slider opts out of page swiping with a new `ui:Swipe.NoSwipe` attached property that `PagesHost` checks, so dragging it never turns the page. Volume changes are optimistic, and the PC's own pushes are ignored for 0.8 s after a local change so the thumb doesn't jump back mid-drag. The view sets `TileCapacity` from its width; More appears only when something doesn't fit (or is "More only") and lists every launcher in two rows filled left to right. An unknown volume shows "–" (never another PC's number); an online PC with no launchers shows a hint pointing at the tray editor. The long-press override lapses on a KVM switch or after 30 s without a command. New icons: volume, volume-x, minus, plus, check, more. 11 tests.
+
+**Checked (2026-11-25):** on the dev PC with a real agent (Home's real volume, ten test launchers with real icons): the page, the More overlay (after fixing clipped two-line names), the long-press to Work (dimmed, "Work is offline · controls unavailable", volume "–"); a negative margin that clipped the left edge was removed. On the Pi, by `/api/v1/screenshot` with an agent token: the page with Home's 24 % and the empty-launchers hint.
 
 ### 4.8 Admin PC Controls page
 

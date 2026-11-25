@@ -1,0 +1,112 @@
+<!-- PC Controls (plan/design/02-components.md § Volume row, § Tile; mockup 04-pc-controls): header, volume row,
+     the PC's launchers and "More". Disabled controls dim to 35 % and the reason shows over the tiles (never hidden). -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="using:DeskDashboard.Widgets.PcControls"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.PcControls.PcControlsWidgetView"
+             x:DataType="pc:PcControlsWidgetViewModel">
+  <UserControl.Styles>
+    <StyleInclude Source="avares://DeskDashboard.Widgets/PcControls/PcControlsStyles.axaml" />
+    <Style Selector="ui|LineIcon.accent.home">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="TextBlock.accent.home">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.accent.work">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.accent.work">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="ui|VolumeSlider.home">
+      <Setter Property="Fill" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="ui|VolumeSlider.work">
+      <Setter Property="Fill" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.sub">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+    </Style>
+    <Style Selector=":is(Control).dim">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+    <!-- Header: long-press the name to control the other PC (handled by the widget host → OnLongPress) -->
+    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Height="30">
+      <ui:LineIcon Width="20" Height="20" Data="{DynamicResource IconMonitor}" VerticalAlignment="Center"
+                   Classes="accent" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+      <TextBlock Text="{Binding MachineName}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"
+                 Classes="accent" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+      <TextBlock Text="{Binding Subtitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 Classes="sub" Classes.accent="{Binding IsTargetingOther}" Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+    </StackPanel>
+
+    <!-- Volume row: mute 72 · − 64 · slider · + 64 · value 96 -->
+    <Grid Grid.Row="1" ColumnDefinitions="72,64,*,64,96" ColumnSpacing="14" IsVisible="{Binding ShowVolume}"
+          IsEnabled="{Binding VolumeEnabled}" Classes.dim="{Binding !VolumeEnabled}">
+      <Button Grid.Column="0" Classes="ctl" Classes.on="{Binding Muted}" Command="{Binding ToggleMuteCommand}">
+        <Panel>
+          <ui:LineIcon Width="26" Height="26" Data="{DynamicResource IconVolume}" IsVisible="{Binding !Muted}" />
+          <ui:LineIcon Width="26" Height="26" Data="{DynamicResource IconVolumeX}" IsVisible="{Binding Muted}" />
+        </Panel>
+      </Button>
+      <Button Grid.Column="1" Classes="ctl" Command="{Binding StepDownCommand}">
+        <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconMinus}" />
+      </Button>
+      <ui:VolumeSlider Grid.Column="2" Name="Slider" Value="{Binding Volume}" Muted="{Binding Muted}"
+                       Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+      <Button Grid.Column="3" Classes="ctl" Command="{Binding StepUpCommand}">
+        <ui:LineIcon Width="24" Height="24" Data="{DynamicResource IconPlus}" />
+      </Button>
+      <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <TextBlock Text="{Binding VolumeText}" FontSize="40" FontFeatures="tnum" VerticalAlignment="Center"
+                   Foreground="{DynamicResource TextBrush}" />
+        <TextBlock Text="%" FontSize="20" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Bottom" Margin="2,0,0,8" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Launchers: the PC's own, then More -->
+    <Panel Grid.Row="2" Name="TileArea">
+      <StackPanel Orientation="Horizontal" Spacing="12" IsEnabled="{Binding Available}" Classes.dim="{Binding !Available}">
+        <ItemsControl ItemsSource="{Binding Tiles}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="12" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pc:LauncherTile">
+              <Button Classes="tile" Classes.ok="{Binding IsOk}" Classes.fail="{Binding IsFail}"
+                      Command="{Binding $parent[ItemsControl].((pc:PcControlsWidgetViewModel)DataContext).LaunchCommand}"
+                      CommandParameter="{Binding}">
+                <pc:LauncherTileFace />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="tile" Command="{Binding OpenMoreCommand}" IsVisible="{Binding HasMore}">
+          <StackPanel Spacing="10" HorizontalAlignment="Center">
+            <ui:LineIcon Width="40" Height="40" Data="{DynamicResource IconMore}" HorizontalAlignment="Center" />
+            <TextBlock Text="More" HorizontalAlignment="Center" FontSize="15" FontWeight="SemiBold" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+      <TextBlock Text="{Binding EmptyHint}" IsVisible="{Binding EmptyHint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 VerticalAlignment="Center" HorizontalAlignment="Left" Margin="4,0,0,0"
+                 FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource Text3Brush}" />
+      <!-- Why the controls are unavailable -->
+      <Border IsVisible="{Binding Reason, Converter={x:Static ObjectConverters.IsNotNull}}" HorizontalAlignment="Center" VerticalAlignment="Center"
+              Background="{DynamicResource Surface3Brush}" CornerRadius="14" Padding="18,12">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <ui:LineIcon Width="20" Height="20" Data="{DynamicResource IconWxMoon}" Foreground="{DynamicResource Text2Brush}" />
+          <TextBlock Text="{Binding Reason}" FontSize="17" VerticalAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </Panel>
+  </Grid>
+</UserControl>

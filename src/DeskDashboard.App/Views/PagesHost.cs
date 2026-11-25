@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Avalonia.Rendering.Composition;
 using Avalonia.Rendering.Composition.Animations;
 using DeskDashboard.Core.Layout;
@@ -169,6 +170,9 @@ public sealed class PagesHost : Panel
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
         if ((Dashboard?.Pages.Count ?? 0) < 2) return;
+        // Controls that drag sideways themselves (the volume slider) opt out of page swiping.
+        for (var v = e.Source as Visual; v is not null && v != this; v = v.GetVisualParent())
+            if (v is Control c && DeskDashboard.Core.UI.Swipe.GetNoSwipe(c)) return;
         _pressAt = e.GetPosition(this);
         _pointer = e.Pointer;
         _tracking = true;

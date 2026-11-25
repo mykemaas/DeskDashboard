@@ -62,6 +62,8 @@ public sealed class PcControlService(
 
     public PcControlSnapshot Get(string machineId) => state.Get(machineId);
 
+    public string? IconPath(string hash) => state.HasIcon(hash) ? state.IconPath(hash) : null;
+
     public Task<CommandResult> SetVolumeAsync(string? machineId, int volume, CancellationToken ct = default) =>
         SendAsync(machineId, $"volume {volume}", c => c.SetVolume(Math.Clamp(volume, 0, 100)), ct);
 

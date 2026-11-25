@@ -1,0 +1,31 @@
+<!-- A launcher tile's face (design/02 § Tile): the PC's icon (48 px, 12 px radius) or a monogram, the name (at most two
+     lines), and the corner badge: ✓ on ok, ⚠ on warn, shown for 1.5 s after a tap. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pc="using:DeskDashboard.Widgets.PcControls"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.PcControls.LauncherTileFace"
+             x:DataType="pc:LauncherTile">
+  <Panel>
+    <StackPanel Classes="face" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <Border Classes="icon" Width="48" Height="48" CornerRadius="12" ClipToBounds="True" HorizontalAlignment="Center">
+        <Panel>
+          <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" Stretch="Uniform" />
+          <Border IsVisible="{Binding !HasIcon}" Background="{DynamicResource Surface3Brush}">
+            <TextBlock Text="{Binding Monogram}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </Panel>
+      </Border>
+      <TextBlock Classes="name" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"
+                 MaxLines="2" TextTrimming="CharacterEllipsis" MaxWidth="104" HorizontalAlignment="Center" />
+    </StackPanel>
+    <Border Width="22" Height="22" CornerRadius="11" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
+            Background="{DynamicResource OkBrush}" IsVisible="{Binding IsOk}">
+      <ui:LineIcon Width="14" Height="14" StrokeThickness="3" Data="{DynamicResource IconCheck}" Foreground="#003311" />
+    </Border>
+    <Border Width="22" Height="22" CornerRadius="11" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-2,-2,0"
+            Background="{DynamicResource WarnBrush}" IsVisible="{Binding IsFail}">
+      <ui:LineIcon Width="14" Height="14" StrokeThickness="2.5" Data="{DynamicResource IconAlert}" Foreground="#2A1F00" />
+    </Border>
+  </Panel>
+</UserControl>

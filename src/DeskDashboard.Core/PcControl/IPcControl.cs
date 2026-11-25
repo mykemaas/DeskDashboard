@@ -14,6 +14,9 @@ public interface IPcControl
 
     PcControlSnapshot Get(string machineId);
 
+    /// <summary>The cached PNG for a launcher icon, or null if it hasn't arrived.</summary>
+    string? IconPath(string hash);
+
     Task<CommandResult> SetVolumeAsync(string? machineId, int volume, CancellationToken ct = default);
     Task<CommandResult> StepVolumeAsync(string? machineId, int delta, CancellationToken ct = default);
     Task<CommandResult> SetMuteAsync(string? machineId, bool muted, CancellationToken ct = default);
