@@ -56,6 +56,7 @@ public sealed class WeatherService : BackgroundService, IWeatherService
     private readonly SemaphoreSlim _wake = new(0, int.MaxValue);
     private readonly IDisposable? _onChange;
     private readonly Random _jitter;
+    private string _lastSignature;
 
     public WeatherService(
         OpenMeteoClient client,
@@ -73,8 +74,14 @@ public sealed class WeatherService : BackgroundService, IWeatherService
         _cachePath = Path.Combine(storage.Value.DataDir, CacheFileName);
         Sync(options.CurrentValue);
         LoadCache();
+        _lastSignature = Signature(options.CurrentValue);
+        // settings.json holds every admin setting, so this fires for unrelated saves too (the admin password, say).
+        // Only refetch when the weather settings themselves changed.
         _onChange = options.OnChange(o =>
         {
+            var signature = Signature(o);
+            if (signature == _lastSignature) return;
+            _lastSignature = signature;
             _logger.LogInformation("Weather settings changed; refetching");
             Sync(o, forceRefresh: true);
             _wake.Release();
@@ -148,6 +155,11 @@ public sealed class WeatherService : BackgroundService, IWeatherService
         }
         Updated?.Invoke(this, id);
     }
+
+    private static string Signature(WeatherOptions o) =>
+        $"{o.RefreshMinutes}|{o.Units}|" + string.Join(";", o.Locations
+            .OrderBy(l => l.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(l => FormattableString.Invariant($"{l.Key}={l.Value.Name},{l.Value.Latitude},{l.Value.Longitude}")));
 
     /// <summary>30 s, 60 s, 120 s, … capped at 15 min, each ±20 % so several clients don't retry in step.</summary>
     internal TimeSpan Backoff(int failures)

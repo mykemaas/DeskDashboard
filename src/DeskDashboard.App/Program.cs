@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.LinuxFramebuffer;
 using Avalonia.Media;
 using Avalonia.Platform;
+using DeskDashboard.Admin;
 using DeskDashboard.App.Api;
 using DeskDashboard.App.Hosting;
 using DeskDashboard.Widgets;
@@ -34,10 +35,13 @@ public static class Program
         builder.Host.UseSystemd(); // no-op unless running under systemd
         builder.Services.AddDeskDashApp(builder.Configuration);
         builder.Services.AddBuiltInWidgets();
+        builder.Services.AddDeskDashAdmin();
         builder.WebHost.UseUrls(builder.Configuration["Api:Urls"] ?? "http://0.0.0.0:80");
 
         var web = builder.Build();
+        web.UseDeskDashAdmin();
         web.MapDeskDashApi();
+        web.MapDeskDashAdmin();
         var log = web.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeskDashboard");
 
         // Start Kestrel and the background services without blocking; the UI owns the main thread.

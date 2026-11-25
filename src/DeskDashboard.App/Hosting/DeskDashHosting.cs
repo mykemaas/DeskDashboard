@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Reflection;
 using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Core.Layout;
@@ -62,6 +63,12 @@ public static class DeskDashHosting
 
         // Make sure everyone sees the same resolved data dir.
         builder.Services.PostConfigure<StorageOptions>(o => o.DataDir = dataDir);
+
+        // Keys for the admin login cookie and anti-forgery tokens: next to settings.json, so sign-ins survive
+        // restarts and deploys (and nothing depends on the service user's home directory).
+        builder.Services.AddDataProtection()
+            .SetApplicationName("DeskDashboard")
+            .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
     }
 
     /// <summary>The configured data dir, or the default: /var/lib/deskdashboard on Linux, %LOCALAPPDATA%\DeskDashboard elsewhere.</summary>

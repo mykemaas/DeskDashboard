@@ -1,0 +1,31 @@
+@page "/login"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AuthLayout
+@inject AdminAccount Admin
+@inject NavigationManager Nav
+
+<PageTitle>Sign in · DeskDashboard</PageTitle>
+<h1>Sign in</h1>
+@if (Error is not null)
+{
+    <p class="auth-error">That password isn't right.</p>
+}
+<form method="post" action="account/login">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    <label for="password">Admin password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" autofocus required />
+    <button type="submit">Sign in</button>
+</form>
+
+@code {
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Admin.HasPasswordAsync())
+            Nav.NavigateTo("setup");
+    }
+}

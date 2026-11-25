@@ -1,0 +1,32 @@
+@page "/setup"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@layout AuthLayout
+@inject AdminAccount Admin
+@inject NavigationManager Nav
+
+<PageTitle>Set up · DeskDashboard</PageTitle>
+<h1>Set an admin password</h1>
+<p class="auth-note">This page only appears until a password is set. Until then, anyone on your network can reach it.</p>
+@if (Error is not null)
+{
+    <p class="auth-error">@Error</p>
+}
+<form method="post" action="account/setup">
+    <AntiforgeryToken />
+    <label for="password">Password (at least @AdminAccount.MinimumLength characters)</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="@AdminAccount.MinimumLength" autofocus required />
+    <label for="confirm">Confirm password</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" required />
+    <button type="submit">Save and sign in</button>
+</form>
+
+@code {
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Admin.HasPasswordAsync())
+            Nav.NavigateTo("login");
+    }
+}

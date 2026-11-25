@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- The web admin site (plan/10-web-admin.md): Blazor, Interactive Server, hosted by DeskDashboard.App on port 80. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\DeskDashboard.Core\DeskDashboard.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="DeskDashboard.Admin.Tests" />
+  </ItemGroup>
+</Project>

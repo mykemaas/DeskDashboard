@@ -72,11 +72,11 @@ flowchart LR
 - [x] Admin URL as text and a **QR code** (QRCoder 1.6.0 for the encoding; a `QrCode` control draws the modules, black on white with the quiet zone). The QR encodes `http://<ip>/`, since phones resolve `.local` unreliably.
 - [x] Rows per [design/02 § Info sheet rows](../design/02-components.md#info-sheet-rows-sw): host name, IP, version, uptime, CPU temperature and throttling, Wi-Fi signal, time sync (from a shared `ISystemStatus`, also for the admin Status page), and "Restart dashboard" (two-tap confirm within 3 s; `IAppControl` stops the host and systemd restarts it). Night mode and screen off are shown disabled until Phase 6.
 
-### 2.7 Admin site skeleton and login (`DeskDashboard.Admin`)
+### 2.7 Admin site skeleton and login (`DeskDashboard.Admin`) ✅
 
-- [ ] Razor class library, Blazor Web App, Interactive Server, hosted by the App's Kestrel on port 80. MudBlazor.
-- [ ] First-run "set admin password" page (only until a password exists); PBKDF2 hash (`PasswordHasher`) in `settings.json`; cookie login with long sliding expiry; login rate limit; anti-forgery.
-- [ ] Layout: nav for Status, Location & Time, System (later pages appear in later phases).
+- [x] Razor class library, Blazor Web App, Interactive Server, hosted by the App's Kestrel on port 80. MudBlazor 9.12.0 (9.13/9.14 were under two weeks old). The App moved to `Microsoft.NET.Sdk.Web` with `RequiresAspNetWebAssets` so `blazor.web.js` and the library's static assets are published.
+- [x] First-run "set admin password" page (only until a password exists; 8+ characters); PBKDF2 hash (`PasswordHasher`) in `settings.json` (`Admin:PasswordHash`); cookie login (30-day sliding, `SameSite=Strict`); login rate limit 5/min per address; anti-forgery on every form; local-only `returnUrl`. Login and setup are static SSR forms posting to `/account/*` endpoints (a cookie can't be set from a live circuit). Data-protection keys live in `<DataDir>/keys`.
+- [x] Layout: nav for Status, Location & Time, System (placeholders until 2.8/2.9), sign out.
 - [ ] Measure the memory cost on the Pi (budget 250 MB total).
 
 ### 2.8 Location & Time page
@@ -120,6 +120,9 @@ flowchart LR
 |---|---|---|
 
 ## Notes and surprises
+
+- **`blazor.web.js` 404** (2.7): in .NET 10 it's a static web asset from `Microsoft.AspNetCore.App.Internal.Assets`, which the Web SDK only adds to projects that contain Razor components themselves. The components live in `DeskDashboard.Admin`, so the App sets `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`.
+- **Every settings save refetched the weather** (2.7): `IOptionsMonitor<WeatherOptions>` fires for any change to `settings.json` (saving the admin password, say). The service now compares a signature of its own settings first.
 
 - **Long-press never fired with a mouse** (2.6): Avalonia's `Holding` gesture checks `IsHoldWithMouseEnabled` on the element under the pointer (the clock's `TextBlock`), not on the `WidgetHost` that set it. `WidgetHost` now detects long-press itself: a 600 ms timer from the press, cancelled on release or a move over 10 px, and the tap that follows a long-press is swallowed. Same behaviour for touch and mouse.
 

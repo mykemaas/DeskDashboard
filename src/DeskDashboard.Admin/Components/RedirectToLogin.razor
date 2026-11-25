@@ -1,0 +1,16 @@
+@* Signed out: go to the login page, or to first-run setup if no password exists yet. *@
+@inject NavigationManager Nav
+@inject AdminAccount Admin
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Admin.HasPasswordAsync())
+        {
+            Nav.NavigateTo("setup", forceLoad: true);
+            return;
+        }
+        var returnUrl = "/" + Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo($"login?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+    }
+}

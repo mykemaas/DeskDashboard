@@ -4,6 +4,7 @@
     <Project Path="spikes/UsbDiscover/UsbDiscover.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/DeskDashboard.Admin/DeskDashboard.Admin.csproj" />
     <Project Path="src/DeskDashboard.App/DeskDashboard.App.csproj" />
     <Project Path="src/DeskDashboard.Core/DeskDashboard.Core.csproj" />
     <Project Path="src/DeskDashboard.Widgets/DeskDashboard.Widgets.csproj" />

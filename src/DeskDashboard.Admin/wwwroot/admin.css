@@ -1,0 +1,13 @@
+/* Login and first-run pages (static, no MudBlazor). Colours from plan/design/mockups/assets/tokens.css. */
+body { margin: 0; background: #0A0D12; color: #E8EDF3; font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
+.auth-card { width: 100%; max-width: 380px; background: #12171F; border: 1px solid #222A35; border-radius: 20px; padding: 28px; box-sizing: border-box; }
+.auth-brand { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9AA7B6; margin-bottom: 8px; }
+.auth h1 { font-size: 24px; margin: 0 0 16px; font-weight: 600; }
+.auth form { display: flex; flex-direction: column; gap: 8px; }
+.auth label { font-size: 14px; color: #9AA7B6; margin-top: 8px; }
+.auth input { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #2B3442; background: #0E1218; color: inherit; }
+.auth input:focus { outline: 2px solid #4FC3F7; border-color: transparent; }
+.auth button { margin-top: 16px; font: inherit; font-weight: 600; padding: 12px; border: 0; border-radius: 10px; background: #4FC3F7; color: #06222F; cursor: pointer; }
+.auth-error { color: #FF8A80; margin: 0 0 8px; }
+.auth-note { color: #9AA7B6; font-size: 14px; margin: 0 0 8px; }

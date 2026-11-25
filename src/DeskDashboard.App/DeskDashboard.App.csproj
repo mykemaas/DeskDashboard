@@ -1,15 +1,17 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- The Pi's single process: Avalonia UI + Generic Host + Kestrel (API now, admin site in Phase 2). -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The Pi's single process: Avalonia UI + Generic Host + Kestrel (agent API + Blazor admin site).
+       The Web SDK collects and publishes the admin site's static web assets (blazor.web.js, MudBlazor). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>DeskDashboard.App</AssemblyName>
     <RootNamespace>DeskDashboard.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The Razor components live in DeskDashboard.Admin, so ask for blazor.web.js (a static web asset in .NET 10) explicitly. -->
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
     <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</RepoRoot>
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.LinuxFramebuffer" />
@@ -18,20 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The implicit usings Microsoft.NET.Sdk.Web would add. -->
-    <Using Include="Microsoft.AspNetCore.Builder" />
-    <Using Include="Microsoft.AspNetCore.Hosting" />
-    <Using Include="Microsoft.AspNetCore.Http" />
-    <Using Include="Microsoft.AspNetCore.Routing" />
-    <Using Include="Microsoft.Extensions.Configuration" />
-    <Using Include="Microsoft.Extensions.DependencyInjection" />
-    <Using Include="Microsoft.Extensions.Hosting" />
-    <Using Include="Microsoft.Extensions.Logging" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\DeskDashboard.Core\DeskDashboard.Core.csproj" />
     <ProjectReference Include="..\DeskDashboard.Widgets\DeskDashboard.Widgets.csproj" />
+    <ProjectReference Include="..\DeskDashboard.Admin\DeskDashboard.Admin.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,34 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="AdminTheme.Theme" IsDarkMode="true" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="true">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawer = !_drawer" />
+        <MudText Typo="Typo.h6" Class="ml-2">DeskDashboard</MudText>
+        <MudSpacer />
+        <form method="post" action="account/logout">
+            <AntiforgeryToken />
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Logout">Sign out</MudButton>
+        </form>
+    </MudAppBar>
+    <MudDrawer @bind-Open="_drawer" ClipMode="DrawerClipMode.Always" Elevation="0" Variant="DrawerVariant.Responsive">
+        <MudNavMenu>
+            <MudNavLink Href="" Match="NavLinkMatch.All" Icon="@Icons.Material.Outlined.MonitorHeart">Status</MudNavLink>
+            <MudNavLink Href="location" Icon="@Icons.Material.Outlined.Place">Location &amp; Time</MudNavLink>
+            <MudNavLink Href="system" Icon="@Icons.Material.Outlined.SettingsApplications">System</MudNavLink>
+        </MudNavMenu>
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawer = true;
+}

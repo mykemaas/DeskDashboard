@@ -204,6 +204,23 @@ public sealed class WeatherTests : IDisposable
     }
 
     [Fact]
+    public async Task An_unrelated_settings_save_does_not_refetch()
+    {
+        var handler = new FakeHandler(_ => Reply(HttpStatusCode.OK, Fixture));
+        using var service = CreateService(handler, out _, out var options);
+        var first = WaitForUpdate(service, s => s.Snapshot is not null);
+        await service.StartAsync(CancellationToken.None);
+        await first;
+
+        // Same weather settings, new object: what IOptionsMonitor delivers when another section of settings.json changes.
+        options.Set(new WeatherOptions { Locations = { ["desk"] = new WeatherLocation { Name = Berlin.Name, Latitude = Berlin.Latitude, Longitude = Berlin.Longitude } } });
+        await Task.Delay(100);
+
+        Assert.Equal(1, handler.Calls);
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task An_unconfigured_location_says_so_and_never_calls_the_API()
     {
         var handler = new FakeHandler(_ => Reply(HttpStatusCode.OK, Fixture));

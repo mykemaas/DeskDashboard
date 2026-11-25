@@ -14,6 +14,7 @@
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="QRCoder" Version="1.6.0" />
+    <PackageVersion Include="MudBlazor" Version="9.12.0" />
 
     <!-- Hosting, config -->
     <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="$(ExtensionsVersion)" />
