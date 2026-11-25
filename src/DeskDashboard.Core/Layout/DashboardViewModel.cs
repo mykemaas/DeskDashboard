@@ -43,6 +43,50 @@ public sealed partial class DashboardViewModel : ObservableObject, IAsyncDisposa
     [ObservableProperty]
     public partial PageViewModel? CurrentPage { get; set; }
 
+    /// <summary>The current page's index (0 = Home), or -1 with no pages.</summary>
+    public int CurrentIndex => CurrentPage is { } p ? Pages.IndexOf(p) : -1;
+
+    partial void OnCurrentPageChanged(PageViewModel? value)
+    {
+        OnPropertyChanged(nameof(CurrentIndex));
+        RestartIdle();
+    }
+
+    /// <summary>How long without input on another page before going back to Home (design/03: 30 s).</summary>
+    public static TimeSpan ReturnHomeAfter { get; set; } = TimeSpan.FromSeconds(30);
+
+    private ITimer? _idle;
+    private TimeProvider _time = TimeProvider.System;
+
+    /// <summary>For tests: the clock the idle return uses.</summary>
+    public TimeProvider Time
+    {
+        get => _time;
+        set { _time = value; _idle?.Dispose(); _idle = null; }
+    }
+
+    /// <summary>Shows page <paramref name="index"/> (clamped).</summary>
+    public void GoTo(int index)
+    {
+        if (Pages.Count == 0) return;
+        CurrentPage = Pages[Math.Clamp(index, 0, Pages.Count - 1)];
+    }
+
+    /// <summary>The page dots' tap: the next page, wrapping round to Home.</summary>
+    public void NextPageWrapping() => GoTo(Pages.Count == 0 ? 0 : (CurrentIndex + 1) % Pages.Count);
+
+    public void GoHome() => GoTo(0);
+
+    /// <summary>Any touch on the panel: restarts the 30 s countdown back to Home.</summary>
+    public void NoteActivity() => RestartIdle();
+
+    private void RestartIdle()
+    {
+        if (CurrentIndex <= 0) { _idle?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan); return; }
+        _idle ??= _time.CreateTimer(_ => Dispatcher.UIThread.Post(GoHome), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _idle.Change(ReturnHomeAfter, Timeout.InfiniteTimeSpan);
+    }
+
     /// <summary>Builds the pages if the layout changed since the last load. Call on the UI thread.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {
@@ -126,6 +170,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IAsyncDisposa
     public async ValueTask DisposeAsync()
     {
         _changeSubscription.Dispose();
+        _idle?.Dispose();
         foreach (var slot in Pages.SelectMany(p => p.Slots))
             await DisposeQuietly(slot.ViewModel);
         Pages.Clear();

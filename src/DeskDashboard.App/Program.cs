@@ -51,6 +51,8 @@ public static class Program
         web.MapKvmApi();
         web.MapDeskDashAdmin();
         var log = web.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeskDashboard");
+        var uiLog = web.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeskDashboard.UI");
+        DeskDashboard.App.Views.PagesHost.Log = message => uiLog.LogInformation("{Message}", message);
         // Open the KVM button's GPIO pin now (driven low), not on the first tap.
         web.Services.GetRequiredService<DeskDashboard.Core.Kvm.IKvmSwitch>();
 

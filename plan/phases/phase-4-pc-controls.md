@@ -109,16 +109,20 @@ flowchart TD
 
 **On the Pi (2026-11-25):** Home updated from the package. `POST /api/v1/pc/home/volume/25` then `/24`: Ok in **86 ms and 29 ms**, Home's volume followed; `launch/zoom` came back as Home's own `NotFound: No launcher 'zoom' on this PC.`; Home's real (empty) launcher list replaced the 4.3 test list. Work answered a harmless `volume/step/0` with Ok and reports its audio (Realtek, 70 %), so its installed agent already has 4.2's volume support.
 
-### 4.6 Panel: pages, swipe, page dots *(brought forward from Phase 6)*
+### 4.6 Panel: pages, swipe, page dots *(brought forward from Phase 6)* ✅
 
 **Why:** PC Controls lives on page 2 ([design/03](../design/03-screens-and-flows.md)): Home ⇄ PC Controls.
 
 **Steps:**
-- [ ] Horizontal swipe on the page area (custom recogniser: > 60 px horizontal, mostly horizontal, < 600 ms), 300 ms slide with the design's ease, snaps; taps and long-presses inside widgets still work.
-- [ ] Page dots per [design/02 § Page dots](../design/02-components.md#page-dots); tapping them goes to the next page.
-- [ ] 30 s without input on another page → back to Home.
-- [ ] Layout: page `controls` = KVM (300 px, compact) + `pc-controls` (*).
-- [ ] Check on the Pi that the slide holds 60 fps (the design checklist item that moved to this phase), else fall back to a short fade.
+- [x] Horizontal swipe on the page area (custom recogniser: > 60 px horizontal, mostly horizontal, < 600 ms), 300 ms slide with the design's ease, snaps; taps and long-presses inside widgets still work.
+- [x] Page dots per [design/02 § Page dots](../design/02-components.md#page-dots); tapping them goes to the next page.
+- [x] 30 s without input on another page → back to Home.
+- [x] Layout: page `controls` = KVM (300 px, compact) + `pc-controls` (*).
+- [x] Check on the Pi that the slide holds 60 fps (the design checklist item that moved to this phase), else fall back to a short fade.
+
+**As built:** [PagesHost and PageDots](../../src/DeskDashboard.App/Views/PagesHost.cs) (App) and `DashboardViewModel` navigation (`GoTo`, `NextPageWrapping`, `GoHome`, `NoteActivity`, a 30 s idle timer that only runs off Home). Every page sits in one horizontal strip; a drag over 16 px that is at least 1.5× more horizontal than vertical captures the pointer (so the widget underneath loses its tap and long-press), past 60 px it turns the page, otherwise it springs back; the ends resist (30 %). The dots' tap area is ~24 px tall around 6 px dots. New layout page `controls`: a second KVM instance at 300 px + a placeholder for PC Controls (4.7). `POST /api/v1/ui/page/{n}` (Control) shows a page, for testing and the admin site. 3 tests (navigation, the idle return with fake time, Home never times out).
+
+**60 fps check (the design checklist item):** a frame counter logs each slide. The first version slid with a UI-thread `DoubleTransition` on a `TranslateTransform`: **39–52 fps on the Pi** after warm-up, dips to 20. Moving the strip by layout and letting a **compositor implicit animation** on the visual's Offset do the slide gives **20–22 frames per 300 ms slide, 62–69 fps** (every render tick; the panel runs at 57.7 Hz). On the dev PC: drag, mid-drag, page 2, dots tap (wraps to Home), and the 30 s return all checked by screenshot.
 
 ### 4.7 PC Controls widget
 
@@ -150,7 +154,7 @@ flowchart TD
 | Panel launch tap → app window appears (Work) | |
 | Slider drag → audible change | Command → PC volume set: 29–86 ms (API, Home); panel in 4.7 |
 | Volume key on the PC → panel updates | Change on the PC → Pi state < 0.3 s (panel in 4.7) |
-| Page slide frame rate on the Pi | |
+| Page slide frame rate on the Pi | 62–69 fps (compositor animation); 39–52 fps with a UI-thread transition |
 | Agent memory with audio and launchers (Home / Work) | |
 | Pi RSS with both agents and icons cached | |
 
@@ -164,6 +168,7 @@ flowchart TD
 
 ## Notes and surprises
 
+- **The page slide missed frames on the Pi** (4.6): a UI-thread transition ran at ~40 fps. A compositor implicit animation on the strip's Offset (placed by layout) runs on the render thread at full rate.
 - **`KvmAgent.exe --config x` showed the help and exited** (4.3): the command was taken as the first argument that isn't an option, so the config path became the "command". Now the command is `args[0]` unless it's an option.
 - **The installer couldn't find its own files in some folders** (found by you): PowerShell treats `[` `]` in paths as wildcards, so from a folder like `agent [work]` `Test-Path` said KvmAgent.exe wasn't there. Every path in `install-agent.ps1` is now `-LiteralPath`; checked from folders with brackets and with spaces.
 

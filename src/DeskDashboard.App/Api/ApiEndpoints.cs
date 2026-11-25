@@ -40,6 +40,13 @@ public static class ApiEndpoints
                 : Results.StatusCode(StatusCodes.Status503ServiceUnavailable))
             .RequireAuthorization(Kvm.KvmApi.ControlPolicy);
 
+        // Show a page on the panel (0 = Home): testing and the admin site. Admin cookie or agent token.
+        api.MapPost("/ui/page/{index:int}", async (int index, DeskDashboard.Core.Layout.DashboardViewModel dashboard) =>
+        {
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => dashboard.GoTo(index));
+            return new { page = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => dashboard.CurrentIndex) };
+        }).RequireAuthorization(Kvm.KvmApi.ControlPolicy);
+
         api.MapGet("/settings/export", async (SettingsStore store, HttpContext http) =>
         {
             var json = (await store.ReadAsync(http.RequestAborted)).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });

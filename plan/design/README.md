@@ -78,5 +78,5 @@ These can't be settled in a browser. Checked in Phase 2 with the real panel and 
 - [ ] *(Phase 6)* Night palette text-3 (contrast 2.3:1) is still visible. It's only used for hints, but confirm it isn't invisible.
 - [x] 56 px targets near the bezel edges are easy to hit, given the touch layer's accuracy at the panel's edges.
 - [x] Inter renders crisply at the panel's density (about 127 ppi) with Avalonia's Skia text rendering, and the tabular numerals don't shift.
-- [ ] The 250 ms slide-in holds 60 fps on the Pi 4. If not, fall back to a 120 ms fade. *(Phase 5: the slide is only for context panels. Overlays use the 160 ms fade, added in Phase 2 after the panel check showed none.)*
+- [x] The 250 ms slide-in holds 60 fps on the Pi 4. If not, fall back to a 120 ms fade. **Phase 4.6:** the page slide (300 ms) holds 62–69 fps on the Pi as a compositor implicit animation (a UI-thread transition managed ~40); context panels in Phase 5 should slide the same way.
 - [x] The weather icons' tints are distinguishable on this LCD's viewing angle (it's viewed from above).

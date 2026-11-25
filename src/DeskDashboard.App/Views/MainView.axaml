@@ -12,8 +12,9 @@
              FontSize="{DynamicResource FontSizeBody}"
              ClipToBounds="True">
   <Panel>
-    <!-- Layer 1: the current page -->
-    <views:PageView Page="{Binding CurrentPage}" Margin="{DynamicResource Gutter}" />
+    <!-- Layer 1: the pages, side by side; swipe between them (Home, PC Controls) -->
+    <views:PagesHost Dashboard="{Binding}" />
+    <views:PageDots Name="Dots" Count="{Binding Pages.Count}" Current="{Binding CurrentIndex}" />
     <!-- Layer 3: one overlay at a time (the service is set by App) -->
     <ui:OverlayHost Name="Overlay" />
   </Panel>
