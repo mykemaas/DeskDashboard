@@ -17,7 +17,15 @@ public class WidgetHost : ContentControl
     internal static readonly TimeSpan LoadingCaptionDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan StaleTextRefresh = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a press must be held to count as a long-press (WidgetViewModel.OnLongPress).</summary>
+    public static readonly TimeSpan LongPressDuration = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>A press that moves further than this (px) is a drag, not a long-press.</summary>
+    internal const double LongPressSlop = 10;
+
     private Point _pressPosition;
+    private DispatcherTimer? _longPressTimer;
+    private bool _longPressFired;
     private IDisposable? _loadingTimer;
     private DispatcherTimer? _staleTimer;
 
@@ -53,12 +61,14 @@ public class WidgetHost : ContentControl
 
     public WidgetHost()
     {
-        InputElement.SetIsHoldingEnabled(this, true);
-        InputElement.SetIsHoldWithMouseEnabled(this, true); // so long-press can be tried with a mouse on the dev PC
+        // Long-press is detected here rather than with Avalonia's Holding gesture: Holding checks its mouse switch on
+        // the element under the pointer (a TextBlock, say), so it never fired with a mouse, and its timing differs
+        // between touch and mouse. This timer behaves the same for both.
         Tapped += OnTapped;
-        Holding += OnHolding;
-        // Holding events carry no position, so remember where the press started.
-        AddHandler(PointerPressedEvent, (_, e) => _pressPosition = e.GetPosition(this), handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerMovedEvent, OnMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => CancelLongPress(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, (_, _) => CancelLongPress(), RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     public WidgetStatus Status
@@ -174,22 +184,49 @@ public class WidgetHost : ContentControl
 
     private bool IsAttachedToVisualTree() => TopLevel.GetTopLevel(this) is not null;
 
+    private void OnPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _pressPosition = e.GetPosition(this);
+        _longPressFired = false;
+        CancelLongPress();
+        _longPressTimer = new DispatcherTimer { Interval = LongPressDuration };
+        _longPressTimer.Tick += (_, _) =>
+        {
+            CancelLongPress();
+            if (Content is not WidgetViewModel vm) return;
+            _longPressFired = true; // the release that follows must not also count as a tap
+            vm.OnLongPress(_pressPosition);
+        };
+        _longPressTimer.Start();
+    }
+
+    private void OnMoved(object? sender, PointerEventArgs e)
+    {
+        if (_longPressTimer is null) return;
+        var p = e.GetPosition(this);
+        if (Math.Abs(p.X - _pressPosition.X) > LongPressSlop || Math.Abs(p.Y - _pressPosition.Y) > LongPressSlop)
+            CancelLongPress();
+    }
+
+    private void CancelLongPress()
+    {
+        _longPressTimer?.Stop();
+        _longPressTimer = null;
+    }
+
     private void OnTapped(object? sender, TappedEventArgs e)
     {
+        if (_longPressFired)
+        {
+            _longPressFired = false;
+            e.Handled = true;
+            return;
+        }
         if (Content is WidgetViewModel vm && vm.Status != WidgetStatus.Error)
         {
             vm.OnTap(e.GetPosition(this));
             if (vm.HasDetailView)
                 RaiseEvent(new DetailRequestedEventArgs(DetailRequestedEvent, vm));
-            e.Handled = true;
-        }
-    }
-
-    private void OnHolding(object? sender, HoldingRoutedEventArgs e)
-    {
-        if (e.HoldingState == HoldingState.Started && Content is WidgetViewModel vm)
-        {
-            vm.OnLongPress(_pressPosition);
             e.Handled = true;
         }
     }

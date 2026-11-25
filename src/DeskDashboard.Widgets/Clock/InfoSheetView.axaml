@@ -1,0 +1,97 @@
+<!-- Info sheet (plan/10-web-admin.md § Touchscreen settings; mockup DD.infoSheet in plan/design/mockups/assets/overlays.js):
+     QR | admin address | status | actions. The right column leaves room for the overlay's close button. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:clock="using:DeskDashboard.Widgets.Clock"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Clock.InfoSheetView"
+             x:DataType="clock:InfoSheetViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.k">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{DynamicResource Text3Brush}" />
+    </Style>
+    <Style Selector="TextBlock.v">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.sw">
+      <Setter Property="Height" Value="64" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="18,0" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!-- Disabled rows (Phase 6 features): keep the surface, dim everything (Fluent's default brightens them). -->
+    <Style Selector="Button.sw:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="Button.sw:disabled">
+      <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.sw.armed">
+      <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="Auto,430,300,*" ColumnSpacing="28" Margin="-4,-4,0,-4">
+    <!-- QR code: scan with a phone to open the admin site -->
+    <Border Grid.Column="0" Width="232" Height="232" VerticalAlignment="Center">
+      <clock:QrCode Text="{Binding AdminUrl}" />
+    </Border>
+
+    <!-- Admin address -->
+    <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center">
+      <TextBlock Text="ADMIN SITE" FontSize="{DynamicResource FontSizeMicro}" FontWeight="SemiBold" LetterSpacing="1"
+                 Foreground="{DynamicResource Text3Brush}" />
+      <TextBlock Text="{Binding HostName}" FontSize="34" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding Address}" FontSize="22" Foreground="{DynamicResource Text2Brush}" />
+      <TextBlock Text="Scan with your phone, or type the address in a browser on the same network."
+                 FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource Text3Brush}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <!-- Status -->
+    <Grid Grid.Column="2" ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6" VerticalAlignment="Center">
+      <TextBlock Grid.Row="0" Classes="k" Text="Version" />
+      <TextBlock Grid.Row="0" Grid.Column="1" Classes="v" Text="{Binding Version}" />
+      <TextBlock Grid.Row="1" Classes="k" Text="Uptime" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Classes="v" Text="{Binding Uptime}" />
+      <TextBlock Grid.Row="2" Classes="k" Text="CPU temp" />
+      <TextBlock Grid.Row="2" Grid.Column="1" Classes="v" Text="{Binding CpuTemp}" TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Row="3" Classes="k" Text="Wi-Fi" />
+      <TextBlock Grid.Row="3" Grid.Column="1" Classes="v" Text="{Binding Wifi}" />
+      <TextBlock Grid.Row="4" Classes="k" Text="Time sync" />
+      <TextBlock Grid.Row="4" Grid.Column="1" Classes="v" Text="{Binding TimeSync}"
+                 Foreground="{Binding TimeSynced, Converter={x:Static clock:InfoSheetView.SyncBrush}}" />
+    </Grid>
+
+    <!-- Actions (night mode and screen off arrive in Phase 6) -->
+    <StackPanel Grid.Column="3" Spacing="10" VerticalAlignment="Center" Margin="0,0,66,0">
+      <Button Classes="sw" IsEnabled="False">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <ui:LineIcon Data="{DynamicResource IconWxMoon}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
+          <TextBlock Text="Night mode" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Button Classes="sw" IsEnabled="False">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <ui:LineIcon Data="{DynamicResource IconPower}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
+          <TextBlock Text="Screen off" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+      <Button Classes="sw" Classes.armed="{Binding IsRestartArmed}" Command="{Binding RestartCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <ui:LineIcon Data="{DynamicResource IconRefresh}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
+          <TextBlock Text="{Binding RestartLabel}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

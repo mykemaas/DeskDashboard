@@ -1,6 +1,8 @@
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Core.Time;
+using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Widgets;
 
 namespace DeskDashboard.Widgets.Clock;
@@ -19,10 +21,22 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     private readonly ITimeSyncStatus _sync;
     private readonly TimeZoneInfo? _zone;
     private readonly ITimer _timer;
+    private readonly IOverlayService? _overlay;
+    private readonly ISystemStatus? _system;
+    private readonly IAppControl? _app;
     private int _disposed;
 
-    public ClockWidgetViewModel(ClockWidgetOptions options, ITimeSyncStatus sync, TimeProvider? time = null)
+    public ClockWidgetViewModel(
+        ClockWidgetOptions options,
+        ITimeSyncStatus sync,
+        TimeProvider? time = null,
+        IOverlayService? overlay = null,
+        ISystemStatus? system = null,
+        IAppControl? app = null)
     {
+        _overlay = overlay;
+        _system = system;
+        _app = app;
         _options = options;
         _sync = sync;
         _time = time ?? TimeProvider.System;
@@ -83,6 +97,14 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
         ShowSeconds = !ShowSeconds;
         Refresh();
         Arm();
+    }
+
+    /// <summary>Long-press opens the info sheet: the admin URL and QR code, status, restart.</summary>
+    public override void OnLongPress(Point position)
+    {
+        if (_overlay is null || _system is null)
+            return;
+        _overlay.Show(new InfoSheetViewModel(_system.Read(), _app, _time));
     }
 
     private void Tick()

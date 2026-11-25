@@ -67,10 +67,10 @@ flowchart LR
 - [x] 24 h hourly temperature line + precipitation bars, 7-day list with each day's range on the week's scale, sunrise and sunset ([04](../04-widgets.md#weather-weather-phase-2), mockup).
 - [x] Drawn with Avalonia primitives (no chart library): `HourlyChart` and `RangeBar` controls.
 
-### 2.6 Clock long-press info sheet
+### 2.6 Clock long-press info sheet ✅
 
-- [ ] Admin URL as text and a **QR code** (a small encoder, e.g. QRCoder, rendered to an Avalonia bitmap).
-- [ ] Rows per [design/02 § Info sheet rows](../design/02-components.md#info-sheet-rows-sw): IP address, app version, "Restart dashboard" (two-tap confirm). Night mode and screen off stay disabled until Phase 6.
+- [x] Admin URL as text and a **QR code** (QRCoder 1.6.0 for the encoding; a `QrCode` control draws the modules, black on white with the quiet zone). The QR encodes `http://<ip>/`, since phones resolve `.local` unreliably.
+- [x] Rows per [design/02 § Info sheet rows](../design/02-components.md#info-sheet-rows-sw): host name, IP, version, uptime, CPU temperature and throttling, Wi-Fi signal, time sync (from a shared `ISystemStatus`, also for the admin Status page), and "Restart dashboard" (two-tap confirm within 3 s; `IAppControl` stops the host and systemd restarts it). Night mode and screen off are shown disabled until Phase 6.
 
 ### 2.7 Admin site skeleton and login (`DeskDashboard.Admin`)
 
@@ -120,6 +120,8 @@ flowchart LR
 |---|---|---|
 
 ## Notes and surprises
+
+- **Long-press never fired with a mouse** (2.6): Avalonia's `Holding` gesture checks `IsHoldWithMouseEnabled` on the element under the pointer (the clock's `TextBlock`), not on the `WidgetHost` that set it. `WidgetHost` now detects long-press itself: a 600 ms timer from the press, cancelled on release or a move over 10 px, and the tap that follows a long-press is swallowed. Same behaviour for touch and mouse.
 
 ## Exit criteria
 

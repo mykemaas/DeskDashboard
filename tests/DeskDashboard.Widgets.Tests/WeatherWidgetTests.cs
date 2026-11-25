@@ -1,7 +1,9 @@
 using Avalonia.Headless.XUnit;
+using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Weather;
 using DeskDashboard.Core.Widgets;
+using DeskDashboard.Widgets.Clock;
 using DeskDashboard.Widgets.Weather;
 using Microsoft.Extensions.Time.Testing;
 
@@ -255,5 +257,94 @@ public class OverlayServiceTests
 
         overlay.Close(); // closing nothing does nothing
         Assert.Equal(3, changes);
+    }
+}
+
+public class InfoSheetTests
+{
+    private static readonly SystemSnapshot Pi = new(
+        "deskdash", "192.168.1.132", "0.1.0", TimeSpan.FromMinutes(5), TimeSpan.FromHours(30.5), 52.4,
+        new ThrottleState(0x0), -58, true);
+
+    [AvaloniaFact]
+    public void Shows_the_admin_address_and_status()
+    {
+        var vm = new InfoSheetViewModel(Pi, null, new FakeTimeProvider());
+
+        Assert.Equal("http://192.168.1.132/", vm.AdminUrl);
+        Assert.Equal("deskdash.local", vm.HostName);
+        Assert.Equal("http://192.168.1.132", vm.Address);
+        Assert.Equal("1 d 6 h", vm.Uptime);
+        Assert.Equal("52 °C · not throttled", vm.CpuTemp);
+        Assert.Equal("-58 dBm", vm.Wifi);
+        Assert.Equal("NTP synced", vm.TimeSync);
+    }
+
+    [AvaloniaFact]
+    public void Restart_needs_a_second_tap_within_3_seconds()
+    {
+        var time = new FakeTimeProvider();
+        var app = new CountingAppControl();
+        var vm = new InfoSheetViewModel(Pi, app, time);
+
+        vm.RestartCommand.Execute(null);
+        Assert.True(vm.IsRestartArmed);
+        Assert.Equal(0, app.Restarts);
+
+        time.Advance(TimeSpan.FromSeconds(3.1)); // too slow: disarms
+        Assert.False(vm.IsRestartArmed);
+        Assert.Equal("Restart dashboard", vm.RestartLabel);
+
+        vm.RestartCommand.Execute(null);
+        vm.RestartCommand.Execute(null);
+        Assert.Equal(1, app.Restarts);
+        Assert.Equal("Restarting…", vm.RestartLabel);
+    }
+
+    [Fact]
+    public void The_QR_code_encodes_the_URL_with_a_quiet_zone()
+    {
+        var m = QrCode.Encode("http://192.168.1.132/")!;
+        var n = m.GetLength(0);
+        Assert.InRange(n, 21 + 8, 33 + 8); // version 1–3 plus 4 modules of quiet zone on each side
+        for (var i = 0; i < n; i++)
+            Assert.False(m[i, 0] || m[0, i]); // quiet zone is white
+        Assert.True(m[4, 4]); // top-left finder pattern starts right after the quiet zone
+        Assert.Null(QrCode.Encode(""));
+    }
+
+    [Theory]
+    [InlineData(0.5, "0 min")]
+    [InlineData(12, "12 min")]
+    [InlineData(252, "4 h 12 min")]
+    [InlineData(8880, "6 d 4 h")]
+    public void Uptime_text(double minutes, string expected) =>
+        Assert.Equal(expected, InfoSheetViewModel.FormatUptime(TimeSpan.FromMinutes(minutes)));
+
+    [Theory]
+    [InlineData("throttled=0x0", "not throttled")]
+    [InlineData("throttled=0xe0008", "throttled now")]
+    [InlineData("throttled=0x80000", "throttled since boot")]
+    [InlineData("throttled=0x50005", "under-voltage now")]
+    [InlineData("throttled=0x10000", "under-voltage since boot")]
+    public void Decodes_get_throttled(string output, string summary) =>
+        Assert.Equal(summary, ThrottleState.Parse(output)!.Summary);
+
+    [Fact]
+    public void Reads_the_Wi_Fi_signal_from_proc_net_wireless()
+    {
+        const string proc = """
+            Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
+             face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
+             wlan0: 0000   52.  -58.  -256        0      0      0      0     12        0
+            """;
+        Assert.Equal(-58, SystemStatus.WifiSignal(proc));
+        Assert.Null(SystemStatus.WifiSignal("no wireless here"));
+    }
+
+    private sealed class CountingAppControl : IAppControl
+    {
+        public int Restarts { get; private set; }
+        public void RestartApp() => Restarts++;
     }
 }

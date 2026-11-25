@@ -1,4 +1,5 @@
 using System.Reflection;
+using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Core.Layout;
 using DeskDashboard.Core.Settings;
 using DeskDashboard.Core.Time;
@@ -100,6 +101,8 @@ public static class DeskDashHosting
         services.AddHostedService(sp => sp.GetRequiredService<WeatherService>());
 
         services.AddSingleton<IOverlayService, OverlayService>();
+        services.AddSingleton<ISystemStatus, SystemStatus>();
+        services.AddSingleton<IAppControl, HostAppControl>();
         services.AddSingleton<DashboardViewModel>();
         return services;
     }
@@ -111,4 +114,14 @@ public static class DeskDashHosting
         Optional = true,
         ReloadOnChange = true,
     };
+}
+
+/// <summary>Restart = stop the host; systemd's Restart=always starts the app again.</summary>
+internal sealed class HostAppControl(IHostApplicationLifetime lifetime, ILogger<HostAppControl> logger) : IAppControl
+{
+    public void RestartApp()
+    {
+        logger.LogInformation("Restart requested");
+        lifetime.StopApplication();
+    }
 }

@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Built-in widgets (Clock now; Weather, Kvm, … later). -->
+  <!-- Built-in widgets (Clock, Weather; Kvm, … later). -->
   <ItemGroup>
     <ProjectReference Include="..\DeskDashboard.Core\DeskDashboard.Core.csproj" />
+    <!-- The info sheet's QR code. -->
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="DeskDashboard.Widgets.Tests" />
