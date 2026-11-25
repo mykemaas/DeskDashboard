@@ -93,7 +93,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IAsyncDisposa
         await _reloadGate.WaitAsync(ct);
         try
         {
-            var signature = Signature(_configuration.GetSection(DashboardLayout.SectionName));
+            var signature = Signature(DashboardLayout.ActiveSection(_configuration));
             if (signature == _layoutSignature)
                 return;
             _layoutSignature = signature;

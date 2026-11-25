@@ -19,8 +19,8 @@ namespace DeskDashboard.App.Views;
 /// The Slack arrival banner (plan/12-slack.md § On the panel; design/02 § Slack item and banner): 64 px, from x = 424 to
 /// the right edge (never over the clock), drops in from the top in 250 ms, stays <see cref="SlackDisplayOptions.BannerSeconds"/>,
 /// goes back up. A burst replaces the content and adds "+N more"; it never stacks. Only DMs and mentions (or DMs only),
-/// never while a context panel is showing (it would cover the meeting buttons), and not when turned off in the admin
-/// site. Tap: the Slack feed.
+/// never while a context panel is showing (it would cover the meeting buttons), not in night mode or with the screen
+/// off, and not when turned off in the admin site. Tap: the Slack feed.
 /// </summary>
 public sealed class SlackBanner : Panel
 {
@@ -82,6 +82,8 @@ public sealed class SlackBanner : Panel
     public IOptionsMonitor<IntegrationOptions>? Options { get; set; }
     public ContextPanelViewModel? ContextPanel { get; set; }
     public IKvmState? Kvm { get; set; }
+    public DeskDashboard.Core.Screen.NightModeService? Night { get; set; }
+    public DeskDashboard.Core.Screen.ScreenPowerService? Screen { get; set; }
 
     /// <summary>A tap on the banner (MainView opens the feed overlay).</summary>
     public Action? OpenFeed { get; set; }
@@ -102,7 +104,8 @@ public sealed class SlackBanner : Panel
     private void Show(SlackItem item)
     {
         var o = Options?.CurrentValue.Slack ?? new SlackDisplayOptions();
-        if (!o.ShouldBanner(item, ContextPanel?.IsShown == true)) return;
+        var quiet = Night?.IsNight == true || Screen?.Current.IsOn == false;
+        if (!o.ShouldBanner(item, ContextPanel?.IsShown == true, quiet)) return;
         var machine = Kvm?.Current.Machines.FirstOrDefault(m => string.Equals(m.Id, item.MachineId, StringComparison.OrdinalIgnoreCase));
         var home = machine is null ? !item.MachineId.Equals("work", StringComparison.OrdinalIgnoreCase) : machine.Port != 2;
         var accent = this.TryFindResource(home ? "HomeBrush" : "WorkBrush", ActualThemeVariant, out var b) ? b as IBrush : null;

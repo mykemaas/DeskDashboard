@@ -10,9 +10,13 @@ public partial class MainView : UserControl
     public MainView()
     {
         InitializeComponent();
-        // Any touch restarts the 30 s countdown back to Home (design/03).
-        AddHandler(PointerPressedEvent, (_, _) => (DataContext as DashboardViewModel)?.NoteActivity(),
-            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        // Any touch restarts the 30 s countdown back to Home (design/03) and the screen's grace period. A touch on
+        // the dark screen only wakes it: the screen layer's catcher takes it (plan/04 § Screen power).
+        AddHandler(PointerPressedEvent, (_, _) =>
+        {
+            ScreenPower.Service?.NoteTouch();
+            (DataContext as DashboardViewModel)?.NoteActivity();
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         Dots.Tapped += (_, e) => { (DataContext as DashboardViewModel)?.NextPageWrapping(); e.Handled = true; };
         // A tap on a widget with a detail view opens that detail in the overlay.
         AddHandler(WidgetHost.DetailRequestedEvent, (_, e) =>
@@ -44,9 +48,34 @@ public partial class MainView : UserControl
         Banner.Options = services.GetService(typeof(Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Integrations.IntegrationOptions>))
             as Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Integrations.IntegrationOptions>;
         Banner.Kvm = kvm;
+        Banner.Night = services.GetService(typeof(DeskDashboard.Core.Screen.NightModeService)) as DeskDashboard.Core.Screen.NightModeService;
+        Banner.Screen = services.GetService(typeof(DeskDashboard.Core.Screen.ScreenPowerService)) as DeskDashboard.Core.Screen.ScreenPowerService;
         Banner.ContextPanel = Context.Panel;
         Banner.OpenFeed = () => Overlay.Service?.Show(new DeskDashboard.Widgets.Slack.SlackFeedViewModel(slack, kvm, pc));
         Banner.Slack = slack;
+    }
+
+    /// <summary>Connects the screen layer to the screen-power service. When the screen turns off, overlays close and Home shows.</summary>
+    public void ConnectScreenPower(IServiceProvider services)
+    {
+        ScreenPower.Options = services.GetService(typeof(Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Screen.ScreenOptions>))
+            as Microsoft.Extensions.Options.IOptionsMonitor<DeskDashboard.Core.Screen.ScreenOptions>;
+        ScreenPower.Blackout = services.GetService(typeof(DeskDashboard.App.Screen.ScreenBlackout)) as DeskDashboard.App.Screen.ScreenBlackout;
+        ScreenPower.TurnedOff = () =>
+        {
+            Overlay.Service?.Close();
+            Banner.Hide();
+            (DataContext as DashboardViewModel)?.GoHome();
+        };
+        ScreenPower.Service = services.GetService(typeof(DeskDashboard.Core.Screen.ScreenPowerService)) as DeskDashboard.Core.Screen.ScreenPowerService;
+    }
+
+    /// <summary>Connects the night palette switch (with its cross-fade) to the night-mode service.</summary>
+    public void ConnectNightMode(IServiceProvider services)
+    {
+        Fade.Target = this;
+        Fade.CanAnimate = () => ScreenPower.Service?.Current.IsOn != false;
+        Fade.Night = services.GetService(typeof(DeskDashboard.Core.Screen.NightModeService)) as DeskDashboard.Core.Screen.NightModeService;
     }
 
     /// <summary>Connects the context layer to the app's context-panel view model.</summary>

@@ -28,7 +28,31 @@
       <Setter Property="FontSize" Value="18" />
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <!-- Disabled rows (Phase 6 features): keep the surface, dim everything (Fluent's default brightens them). -->
+    <!-- The switch in the Night mode row (mockup .tg): 56×32, knob left = off, right on ok-green = on. -->
+    <Style Selector="Border.tg">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+    </Style>
+    <Style Selector="Border.tg.on">
+      <Setter Property="Background" Value="{DynamicResource OkBrush}" />
+    </Style>
+    <Style Selector="Border.tg > Ellipse">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Margin" Value="4,0" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Fill" Value="{DynamicResource Text2Brush}" />
+    </Style>
+    <Style Selector="Border.tg.on > Ellipse">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Fill" Value="White" />
+    </Style>
+    <Style Selector="Button.sw">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <!-- Disabled rows (no service): keep the surface, dim everything (Fluent's default brightens them). -->
     <Style Selector="Button.sw:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
@@ -72,18 +96,24 @@
                  Foreground="{Binding TimeSynced, Converter={x:Static clock:InfoSheetView.SyncBrush}}" />
     </Grid>
 
-    <!-- Actions (night mode and screen off arrive in Phase 6) -->
+    <!-- Actions -->
     <StackPanel Grid.Column="3" Spacing="10" VerticalAlignment="Center" Margin="0,0,66,0">
-      <Button Classes="sw" IsEnabled="False">
-        <StackPanel Orientation="Horizontal" Spacing="14">
+      <Button Classes="sw" IsEnabled="{Binding CanNight}" Command="{Binding ToggleNightCommand}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
           <ui:LineIcon Data="{DynamicResource IconWxMoon}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
-          <TextBlock Text="Night mode" VerticalAlignment="Center" />
-        </StackPanel>
+          <TextBlock Grid.Column="1" Text="Night mode" VerticalAlignment="Center" />
+          <Border Grid.Column="2" Classes="tg" Classes.on="{Binding IsNight}" VerticalAlignment="Center">
+            <Ellipse VerticalAlignment="Center" />
+          </Border>
+        </Grid>
       </Button>
-      <Button Classes="sw" IsEnabled="False">
+      <Button Classes="sw" IsEnabled="{Binding CanScreenOff}" Command="{Binding ScreenOffCommand}">
         <StackPanel Orientation="Horizontal" Spacing="14">
-          <ui:LineIcon Data="{DynamicResource IconPower}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
-          <TextBlock Text="Screen off" VerticalAlignment="Center" />
+          <ui:LineIcon Data="{DynamicResource IconPower}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Screen off" />
+            <TextBlock Text="until a PC wakes" FontSize="13" FontWeight="Normal" Foreground="{DynamicResource Text3Brush}" />
+          </StackPanel>
         </StackPanel>
       </Button>
       <Button Classes="sw" Classes.armed="{Binding IsRestartArmed}" Command="{Binding RestartCommand}">

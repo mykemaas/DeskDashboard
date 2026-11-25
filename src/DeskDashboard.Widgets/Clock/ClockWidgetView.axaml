@@ -17,20 +17,41 @@
                VerticalAlignment="Top"
                Margin="4,0,0,0" />
 
-    <!-- Not synced, top right -->
-    <StackPanel Orientation="Horizontal"
-                Spacing="6"
-                IsVisible="{Binding IsNotSynced}"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Margin="0,0,0,0">
-      <ui:LineIcon Data="{DynamicResource IconAlert}" Width="16" Height="16" Foreground="{DynamicResource WarnBrush}" />
-      <TextBlock Text="NOT SYNCED"
-                 FontSize="{DynamicResource FontSizeMicro}"
-                 FontWeight="SemiBold"
-                 LetterSpacing="1"
-                 Foreground="{DynamicResource WarnBrush}"
-                 VerticalAlignment="Center" />
+    <!-- Top right: Pi health badge (only when something is wrong now), then Not synced -->
+    <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <!-- Warn colour, danger colour with .danger; DynamicResource so the night palette applies -->
+      <StackPanel Name="Health" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasHealthProblem}"
+                  Classes.danger="{Binding HealthIsDanger}">
+        <StackPanel.Styles>
+          <Style Selector="StackPanel#Health > ui|LineIcon">
+            <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
+          </Style>
+          <Style Selector="StackPanel#Health > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
+          </Style>
+          <Style Selector="StackPanel#Health.danger > ui|LineIcon">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+          </Style>
+          <Style Selector="StackPanel#Health.danger > TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+          </Style>
+        </StackPanel.Styles>
+        <ui:LineIcon Data="{DynamicResource IconActivity}" Width="16" Height="16" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding HealthBadge}"
+                   FontSize="{DynamicResource FontSizeMicro}"
+                   FontWeight="SemiBold"
+                   LetterSpacing="1"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsNotSynced}">
+        <ui:LineIcon Data="{DynamicResource IconAlert}" Width="16" Height="16" Foreground="{DynamicResource WarnBrush}" />
+        <TextBlock Text="NOT SYNCED"
+                   FontSize="{DynamicResource FontSizeMicro}"
+                   FontWeight="SemiBold"
+                   LetterSpacing="1"
+                   Foreground="{DynamicResource WarnBrush}"
+                   VerticalAlignment="Center" />
+      </StackPanel>
     </StackPanel>
 
     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">

@@ -13,7 +13,8 @@ public sealed record HealthResponse(
     string DisplayMode,
     double? FirstFrameMs,
     bool ClockSynchronized,
-    string Environment);
+    string Environment,
+    string Screen);
 
 /// <summary>The embedded HTTP API (plan/03-dashboard-app.md § Embedded HTTP API). Phase 1: health only.</summary>
 public static class ApiEndpoints
@@ -22,7 +23,8 @@ public static class ApiEndpoints
     {
         var api = app.MapGroup("/api/v1");
 
-        api.MapGet("/health", (AppInfo info, ITimeSyncStatus sync, TimeProvider time, IHostEnvironment env) =>
+        api.MapGet("/health", (AppInfo info, ITimeSyncStatus sync, TimeProvider time, IHostEnvironment env,
+            DeskDashboard.Core.Screen.ScreenPowerService screen) =>
             new HealthResponse(
                 "ok",
                 info.Version,
@@ -31,7 +33,21 @@ public static class ApiEndpoints
                 info.DisplayMode,
                 info.FirstFrameMs is { } ms ? Math.Round(ms) : null,
                 sync.IsSynchronized,
-                env.EnvironmentName));
+                env.EnvironmentName,
+                $"{screen.Current.State} ({screen.MethodName})"));
+
+        // Screen power, for testing and the admin site: off (until a PC wakes or a tap), on, keep-on/{true|false}.
+        api.MapPost("/screen/{action}/{arg?}", (string action, string? arg, DeskDashboard.Core.Screen.ScreenPowerService screen) =>
+        {
+            switch (action)
+            {
+                case "off": screen.TurnOffNow(); break;
+                case "on": screen.Wake("API"); break;
+                case "keep-on": screen.SetKeepOn(arg is not "false"); break;
+                default: return Results.NotFound();
+            }
+            return Results.Ok(new { state = screen.Current.State.ToString(), screen.Current.Reason });
+        }).RequireAuthorization(Kvm.KvmApi.ControlPolicy);
 
         // The admin cookie or an agent token (plan/design/02 § endpoints: "Cookie or bearer").
         api.MapGet("/screenshot", async (IScreenshotService screenshots, HttpContext http) =>

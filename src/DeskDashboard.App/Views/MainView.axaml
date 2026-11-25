@@ -21,5 +21,9 @@
     <views:SlackBanner Name="Banner" />
     <!-- Layer 3: one overlay at a time (the service is set by App) -->
     <ui:OverlayHost Name="Overlay" />
+    <!-- The night palette's cross-fade: a snapshot of the old palette fading out (set by App) -->
+    <views:NightFade Name="Fade" />
+    <!-- Screen power: the "Screen off in N s" toast, the black overlay, and the waking tap's catcher (set by App) -->
+    <views:ScreenLayer Name="ScreenPower" />
   </Panel>
 </UserControl>

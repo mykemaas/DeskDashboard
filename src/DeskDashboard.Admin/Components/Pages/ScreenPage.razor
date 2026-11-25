@@ -1,0 +1,196 @@
+@page "/screen"
+@using DeskDashboard.Core.Diagnostics
+@using DeskDashboard.Core.Screen
+@using DeskDashboard.Core.Settings
+@using DeskDashboard.Core.Weather
+@using Microsoft.Extensions.Configuration
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject ScreenPowerService Screen
+@inject NightModeService Night
+@inject SettingsStore Store
+@inject IOptionsMonitor<ScreenOptions> ScreenSettings
+@inject IOptionsMonitor<NightOptions> NightSettings
+@inject IOptionsMonitor<WeatherOptions> WeatherSettings
+@inject IConfiguration Configuration
+@inject IAppControl App
+@inject ISnackbar Snackbar
+
+<PageTitle>Screen · DeskDashboard</PageTitle>
+<MudText Typo="Typo.h4" GutterBottom="true">Screen</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    The panel goes dark when every PC is asleep, off or offline, and comes back when one wakes. A tap on the dark panel wakes it
+    for a while; that tap does nothing else. Night mode swaps in a dim, warm palette (the backlight itself can't be dimmed).
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Right now</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td style="width:140px"><b>Screen</b></td><td>@StateText(_status) · @_status.Reason</td></tr>
+                    <tr><td><b>Method</b></td><td>@Screen.MethodName</td></tr>
+                    <tr><td><b>Night mode</b></td><td>@(_night.IsNight ? "On" : "Off") · @_night.Reason</td></tr>
+                </tbody>
+            </MudSimpleTable>
+            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="2" Class="mt-3">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.PowerSettingsNew" OnClick="Screen.TurnOffNow">Screen off now</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.LightMode" OnClick="@(() => Screen.Wake("admin site"))">Screen on</MudButton>
+                <MudButton Variant="@(_status.Override == ScreenOverride.KeepOn ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Outlined.Lock" OnClick="@(() => Screen.SetKeepOn(_status.Override != ScreenOverride.KeepOn))">
+                    @(_status.Override == ScreenOverride.KeepOn ? "Kept on (tap to stop)" : "Keep on")
+                </MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.DarkMode" OnClick="Night.Toggle">
+                    @(_night.IsNight ? "Day now" : "Night now")
+                </MudButton>
+            </MudStack>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
+                "Screen off now" lasts until a PC wakes or the panel is tapped. "Keep on" lasts until you stop it or the dashboard restarts.
+                "Night now" lasts until the next automatic change.
+            </MudText>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Screen off</MudText>
+            <MudStack Row="true" Spacing="3" Wrap="Wrap.Wrap">
+                <MudNumericField T="int" @bind-Value="_grace" Label="Off after every PC is idle (s)" Min="10" Max="3600" Style="max-width:240px" />
+                <MudNumericField T="int" @bind-Value="_touchWake" Label="A tap wakes it for (s)" Min="5" Max="600" Style="max-width:200px" />
+                <MudNumericField T="int" @bind-Value="_countdown" Label="Countdown toast (s)" Min="0" Max="600" Style="max-width:200px" />
+            </MudStack>
+            <MudSwitch T="bool" @bind-Value="_displayOffIdle" Color="Color.Primary" Label="A PC with its display off counts as asleep" />
+            <MudSelect T="ScreenMethod" @bind-Value="_method" Label="How the screen goes dark" Style="max-width:340px">
+                <MudSelectItem Value="ScreenMethod.Auto">Automatic (DPMS on the panel)</MudSelectItem>
+                <MudSelectItem Value="ScreenMethod.Dpms">DPMS: backlight off</MudSelectItem>
+                <MudSelectItem Value="ScreenMethod.BlackOverlay">Black overlay: backlight stays on</MudSelectItem>
+                <MudSelectItem Value="ScreenMethod.None">Never turn the screen off</MudSelectItem>
+            </MudSelect>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
+                Changing between DPMS and the black overlay applies after a restart; "Never" applies at once.
+                Modern Standby PCs may never report sleeping, which is why "display off" counts by default.
+            </MudText>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Night mode</MudText>
+            <MudSelect T="NightMode" @bind-Value="_nightMode" Label="When" Style="max-width:340px">
+                <MudSelectItem Value="NightMode.Sun">Sunset to sunrise</MudSelectItem>
+                <MudSelectItem Value="NightMode.Schedule">Fixed times</MudSelectItem>
+                <MudSelectItem Value="NightMode.Off">Never automatically</MudSelectItem>
+            </MudSelect>
+            <MudStack Row="true" Spacing="3">
+                <MudTextField T="string" @bind-Value="_start" Label="From (HH:mm)" Disabled="_nightMode == NightMode.Off" Style="max-width:150px" />
+                <MudTextField T="string" @bind-Value="_end" Label="Until (HH:mm)" Disabled="_nightMode == NightMode.Off" Style="max-width:150px" />
+            </MudStack>
+            @if (_nightMode == NightMode.Sun && WeatherSettings.CurrentValue.Locations.Count > 1)
+            {
+                <MudSelect T="string" @bind-Value="_location" Label="Sunrise and sunset at" Style="max-width:340px">
+                    <MudSelectItem Value="@("")">The first weather location</MudSelectItem>
+                    @foreach (var (id, loc) in WeatherSettings.CurrentValue.Locations)
+                    {
+                        <MudSelectItem Value="@id">@loc.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">
+                With "sunset to sunrise", the fixed times are used until the first weather update. Slack banners don't show at night.
+            </MudText>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Rotation</MudText>
+            <MudSelect T="int" @bind-Value="_rotation" Label="Panel rotation" Style="max-width:240px">
+                <MudSelectItem Value="270">270° (as mounted)</MudSelectItem>
+                <MudSelectItem Value="90">90° (upside down)</MudSelectItem>
+            </MudSelect>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-2">Applies after a restart. Touch follows the rotation.</MudText>
+            @if (_restartNeeded)
+            {
+                <MudAlert Severity="Severity.Info" Class="mt-3" Dense="true">
+                    Saved. Restart the dashboard to apply it.
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" OnClick="App.RestartApp">Restart now</MudButton>
+                </MudAlert>
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+<MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveAsync">Save</MudButton>
+
+@code {
+    private ScreenStatus _status = null!;
+    private NightStatus _night = null!;
+    private Timer? _tick;
+    private int _grace, _touchWake, _countdown, _rotation, _savedRotation;
+    private bool _displayOffIdle, _restartNeeded;
+    private ScreenMethod _method, _savedMethod;
+    private NightMode _nightMode;
+    private string _start = "", _end = "", _location = "";
+
+    protected override void OnInitialized()
+    {
+        _status = Screen.Current;
+        _night = Night.Current;
+        var s = ScreenSettings.CurrentValue;
+        (_grace, _touchWake, _countdown, _displayOffIdle, _method) = (s.OffGraceSeconds, s.TouchWakeSeconds, s.CountdownSeconds, s.TreatDisplayOffAsAsleep, s.Method);
+        _savedMethod = _method;
+        var n = NightSettings.CurrentValue;
+        (_nightMode, _start, _end, _location) = (n.Mode, n.Start, n.End, n.Location);
+        _rotation = _savedRotation = Configuration.GetValue("Display:Rotation", 270);
+        Screen.Changed += OnScreen;
+        Night.Changed += OnNight;
+        // The countdown ticks once a second while the page is open.
+        _tick = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+    }
+
+    private static string StateText(ScreenStatus s) => s.State switch
+    {
+        ScreenState.On => "On",
+        ScreenState.Off => "Off",
+        ScreenState.Grace => s.OffAt is { } at ? $"Off in {Math.Max(0, (int)Math.Ceiling((at - DateTimeOffset.UtcNow).TotalSeconds))} s" : "Turning off",
+        ScreenState.TouchWake => s.OffAt is { } at ? $"Woken, off again in {Math.Max(0, (int)Math.Ceiling((at - DateTimeOffset.UtcNow).TotalSeconds))} s" : "Woken",
+        _ => s.State.ToString(),
+    };
+
+    private void OnScreen(object? sender, ScreenStatus e) { _status = e; InvokeAsync(StateHasChanged); }
+    private void OnNight(object? sender, NightStatus e) { _night = e; InvokeAsync(StateHasChanged); }
+
+    private async Task SaveAsync()
+    {
+        if (_nightMode != NightMode.Off && (!NightOptions.TryParseTime(_start, out _) || !NightOptions.TryParseTime(_end, out _)))
+        {
+            Snackbar.Add("Night times must look like 21:00.", Severity.Warning);
+            return;
+        }
+        var screen = await Store.SaveSectionAsync(ScreenOptions.SectionName, new ScreenOptions
+        {
+            OffGraceSeconds = Math.Clamp(_grace, 10, 3600),
+            TouchWakeSeconds = Math.Clamp(_touchWake, 5, 600),
+            CountdownSeconds = Math.Clamp(_countdown, 0, 600),
+            TreatDisplayOffAsAsleep = _displayOffIdle,
+            Method = _method,
+        });
+        var night = await Store.SaveSectionAsync(NightOptions.SectionName, new NightOptions
+        {
+            Mode = _nightMode, Start = _start.Trim(), End = _end.Trim(), Location = _location,
+        });
+        var rotation = _rotation == _savedRotation ? SettingsSaveResult.Ok : await Store.SaveSectionAsync("Display:Rotation", _rotation);
+        var saved = screen.Saved && night.Saved && rotation.Saved;
+        var hardwareChanged = _rotation != _savedRotation || (_method != _savedMethod && _method != ScreenMethod.None && _savedMethod != ScreenMethod.None);
+        if (saved && hardwareChanged) _restartNeeded = true;
+        (_savedRotation, _savedMethod) = (_rotation, _method);
+        Snackbar.Add(saved ? "Saved." : "Couldn't save.", saved ? Severity.Success : Severity.Error);
+    }
+
+    public void Dispose()
+    {
+        Screen.Changed -= OnScreen;
+        Night.Changed -= OnNight;
+        _tick?.Dispose();
+    }
+}

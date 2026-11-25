@@ -47,6 +47,8 @@ public partial class App : Application
         };
         _services.GetRequiredService<ScreenshotService>().Target = view;
         view.ConnectSlackBanner(_services);
+        view.ConnectScreenPower(_services);
+        view.ConnectNightMode(_services);
 
         // Subscribe before assigning the view: in DRM (single-view) mode the TopLevel already exists, so the view
         // is attached synchronously on assignment and a later subscription would miss the event.

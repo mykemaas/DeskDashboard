@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeskDashboard.Core.Diagnostics;
+using DeskDashboard.Core.Screen;
 using DeskDashboard.Core.Widgets;
 
 namespace DeskDashboard.Widgets.Clock;
@@ -9,7 +10,7 @@ namespace DeskDashboard.Widgets.Clock;
 /// <summary>
 /// The on-panel info sheet, opened by a long-press on the clock (plan/10-web-admin.md § Touchscreen settings;
 /// mockup DD.infoSheet): the admin URL as text and a QR code, a few status lines, and "Restart dashboard" with a
-/// two-tap confirm. Night mode and Screen off are shown disabled until Phase 6.
+/// two-tap confirm; a Night mode switch (until the next automatic change) and Screen off (until a PC wakes or a tap).
 /// </summary>
 public sealed partial class InfoSheetViewModel : WidgetViewModel
 {
@@ -19,10 +20,16 @@ public sealed partial class InfoSheetViewModel : WidgetViewModel
 
     private readonly IAppControl? _app;
     private readonly ITimer _disarm;
+    private readonly ScreenPowerService? _screen;
+    private readonly NightModeService? _night;
 
-    public InfoSheetViewModel(SystemSnapshot s, IAppControl? app, TimeProvider time)
+    public InfoSheetViewModel(SystemSnapshot s, IAppControl? app, TimeProvider time,
+        ScreenPowerService? screen = null, NightModeService? night = null)
     {
         _app = app;
+        _screen = screen;
+        _night = night;
+        if (_night is not null) _night.Changed += OnNightChanged;
         _disarm = time.CreateTimer(_ => OnUi(() => RestartLabel = RestartIdle), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         AdminUrl = s.AdminUrl;
         HostName = $"{s.HostName}.local";
@@ -47,6 +54,19 @@ public sealed partial class InfoSheetViewModel : WidgetViewModel
     public string Wifi { get; }
     public string TimeSync { get; }
     public bool TimeSynced { get; }
+
+    public bool CanNight => _night is not null;
+    public bool CanScreenOff => _screen is not null;
+    public bool IsNight => _night?.IsNight == true;
+
+    private void OnNightChanged(object? sender, NightStatus e) => OnUi(() => OnPropertyChanged(nameof(IsNight)));
+
+    [RelayCommand]
+    private void ToggleNight() => _night?.Toggle();
+
+    /// <summary>The screen layer closes this sheet and shows Home as the screen goes dark.</summary>
+    [RelayCommand]
+    private void ScreenOff() => _screen?.TurnOffNow();
 
     [ObservableProperty]
     public partial string RestartLabel { get; private set; } = RestartIdle;
@@ -78,6 +98,7 @@ public sealed partial class InfoSheetViewModel : WidgetViewModel
 
     public override ValueTask DisposeAsync()
     {
+        if (_night is not null) _night.Changed -= OnNightChanged;
         _disarm.Dispose();
         return base.DisposeAsync();
     }

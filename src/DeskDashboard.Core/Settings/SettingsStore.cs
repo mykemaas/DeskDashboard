@@ -93,6 +93,29 @@ public sealed class SettingsStore
         }
     }
 
+    /// <summary>Removes the section at <paramref name="sectionPath"/> (colon-separated), if present. Returns whether it was there.</summary>
+    public async Task<bool> RemoveSectionAsync(string sectionPath, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sectionPath);
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var root = await ReadAsync(ct);
+            var parts = sectionPath.Split(':', StringSplitOptions.RemoveEmptyEntries);
+            JsonObject? node = root;
+            foreach (var part in parts[..^1])
+                node = node?[part] as JsonObject;
+            if (node is null || !node.Remove(parts[^1])) return false;
+            await WriteAtomicAsync(root, ct);
+            _logger.LogInformation("Removed settings section {Section}", sectionPath);
+            return true;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>
     /// Replaces the whole file (settings import). The previous file is kept as <see cref="BackupPath"/>. If
     /// <paramref name="keepSection"/> is given and the new settings lack it, the current one is carried over

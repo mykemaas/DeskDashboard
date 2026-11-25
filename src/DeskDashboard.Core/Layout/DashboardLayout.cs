@@ -7,12 +7,22 @@ public sealed record DashboardLayout(IReadOnlyList<PageDefinition> Pages, IReadO
 {
     public const string SectionName = "Dashboard";
 
+    /// <summary>The layout saved by the admin Layout page (settings.json only). When it has pages, it replaces <see cref="SectionName"/>.</summary>
+    public const string CustomSectionName = "CustomLayout";
+
+    /// <summary>The section the pages come from: the admin site's custom layout if saved, else the shipped one.</summary>
+    public static IConfigurationSection ActiveSection(IConfiguration configuration)
+    {
+        var custom = configuration.GetSection(CustomSectionName);
+        return custom.GetSection("Pages").Exists() ? custom : configuration.GetSection(SectionName);
+    }
+
     /// <summary>Reads the layout. Never throws: bad entries are skipped and described in <see cref="Problems"/>.</summary>
     public static DashboardLayout Read(IConfiguration configuration)
     {
         var problems = new List<string>();
         var pages = new List<PageDefinition>();
-        var pageSections = configuration.GetSection(SectionName).GetSection("Pages").GetChildren().ToList();
+        var pageSections = ActiveSection(configuration).GetSection("Pages").GetChildren().ToList();
 
         for (int p = 0; p < pageSections.Count; p++)
         {

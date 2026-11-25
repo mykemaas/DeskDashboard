@@ -24,6 +24,9 @@ public sealed class AppInfo : IAppRuntimeInfo
 
     public string DisplayMode { get; set; } = "starting";
 
+    /// <summary>True when the UI runs on the panel through DRM (set before the host starts), false in a desktop window.</summary>
+    public bool UsesDrm { get; set; }
+
     /// <summary>Milliseconds from process start to the first rendered frame (target: under 5 s on the Pi).</summary>
     public double? FirstFrameMs { get; set; }
 }
@@ -134,8 +137,25 @@ public static class DeskDashHosting
             sp.GetRequiredService<DeskDashboard.Core.PcControl.IPcControl>(), sp.GetRequiredService<IOverlayService>(),
             sp.GetRequiredService<IOptionsMonitor<DeskDashboard.Core.ContextPanels.ContextPanelOptions>>(), sp.GetRequiredService<TimeProvider>()));
 
+        services.AddOptions<DeskDashboard.Core.Screen.ScreenOptions>().Bind(configuration.GetSection(DeskDashboard.Core.Screen.ScreenOptions.SectionName)).ValidateDataAnnotations();
+        services.AddSingleton<DeskDashboard.App.Screen.ScreenBlackout>();
+        services.AddSingleton<DeskDashboard.Core.Screen.IScreenPower>(DeskDashboard.App.Screen.ScreenPowerFactory.Create);
+        services.AddSingleton(sp => new DeskDashboard.Core.Screen.ScreenPowerService(
+            sp.GetRequiredService<IKvmState>(), sp.GetRequiredService<DeskDashboard.Core.Screen.IScreenPower>(),
+            sp.GetRequiredService<IOptionsMonitor<DeskDashboard.Core.Screen.ScreenOptions>>(),
+            sp.GetRequiredService<DeskDashboard.Core.ContextPanels.ContextPanelState>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<DeskDashboard.Core.Screen.ScreenPowerService>>()));
+
+        services.Configure<DeskDashboard.Core.Screen.NightOptions>(configuration.GetSection(DeskDashboard.Core.Screen.NightOptions.SectionName));
+        services.AddSingleton(sp => new DeskDashboard.Core.Screen.NightModeService(
+            sp.GetRequiredService<IOptionsMonitor<DeskDashboard.Core.Screen.NightOptions>>(), sp.GetRequiredService<IWeatherService>(),
+            sp.GetRequiredService<IOptionsMonitor<WeatherOptions>>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<DeskDashboard.Core.Screen.NightModeService>>()));
+
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();
+        services.AddSingleton<PiHealthMonitor>();
+        services.AddHostedService(sp => sp.GetRequiredService<PiHealthMonitor>());
         services.AddSingleton<IAppControl, HostAppControl>();
         services.AddSingleton<DashboardViewModel>();
         return services;

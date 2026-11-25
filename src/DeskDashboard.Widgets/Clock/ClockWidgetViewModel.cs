@@ -28,6 +28,9 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     private readonly IOptionsMonitor<ClockSettings>? _defaults;
     private readonly IDisposable? _defaultsChange;
     private readonly ITimeZoneService? _zones;
+    private readonly DeskDashboard.Core.Screen.ScreenPowerService? _screen;
+    private readonly DeskDashboard.Core.Screen.NightModeService? _night;
+    private readonly PiHealthMonitor? _health;
     private int _disposed;
 
     public ClockWidgetViewModel(
@@ -38,8 +41,19 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
         ISystemStatus? system = null,
         IAppControl? app = null,
         IOptionsMonitor<ClockSettings>? defaults = null,
-        ITimeZoneService? zones = null)
+        ITimeZoneService? zones = null,
+        DeskDashboard.Core.Screen.ScreenPowerService? screen = null,
+        DeskDashboard.Core.Screen.NightModeService? night = null,
+        PiHealthMonitor? health = null)
     {
+        _health = health;
+        if (_health is not null)
+        {
+            _health.Changed += OnHealthChanged;
+            ApplyHealth(_health.Current);
+        }
+        _screen = screen;
+        _night = night;
         _defaults = defaults;
         _zones = zones;
         _overlay = overlay;
@@ -89,6 +103,24 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     [ObservableProperty]
     public partial bool ShowSeconds { get; private set; }
 
+    /// <summary>The Pi health badge ("UNDER-VOLTAGE", "HOT 82 °C", "THROTTLED"), or empty when the Pi is fine.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasHealthProblem))]
+    public partial string HealthBadge { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool HealthIsDanger { get; private set; }
+
+    public bool HasHealthProblem => HealthBadge.Length > 0;
+
+    private void OnHealthChanged(object? sender, PiHealth e) => OnUi(() => ApplyHealth(e));
+
+    private void ApplyHealth(PiHealth h)
+    {
+        HealthBadge = h.Badge;
+        HealthIsDanger = h.Level == PiHealthLevel.Danger;
+    }
+
     /// <summary>The instance's own setting, else the global Clock section, else 12-hour.</summary>
     private bool Format24h => _options.Format24h ?? _defaults?.CurrentValue.Format24h ?? false;
 
@@ -124,7 +156,7 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     {
         if (_overlay is null || _system is null)
             return;
-        _overlay.Show(new InfoSheetViewModel(_system.Read(), _app, _time));
+        _overlay.Show(new InfoSheetViewModel(_system.Read(), _app, _time, _screen, _night));
     }
 
     private void Tick()

@@ -1,0 +1,256 @@
+@page "/layout"
+@using System.Globalization
+@using DeskDashboard.Core.Layout
+@using DeskDashboard.Core.Settings
+@using DeskDashboard.Core.Widgets
+@using Microsoft.Extensions.Configuration
+@inject IConfiguration Configuration
+@inject WidgetFactory Widgets
+@inject SettingsStore Store
+@inject ISnackbar Snackbar
+
+<PageTitle>Layout · DeskDashboard</PageTitle>
+<MudText Typo="Typo.h4" GutterBottom="true">Layout</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Each page is one row of widgets on the 1480 × 320 panel; swipe between pages there. A width is pixels (<code>400</code>) or a share
+    of what's left (<code>*</code>, <code>2*</code>). Nothing changes on the panel until you save.
+    @if (_isCustom) { <span>This is your own layout; <b>Reset to default</b> brings back the shipped one.</span> }
+    else { <span>This is the shipped layout.</span> }
+</MudText>
+
+@if (_check.Errors.Count > 0 || _check.Warnings.Count > 0)
+{
+    <MudPaper Outlined="true" Class="pa-3 mb-4">
+        @foreach (var e in _check.Errors) { <MudAlert Severity="Severity.Error" Dense="true" Class="mb-1">@e</MudAlert> }
+        @foreach (var w in _check.Warnings) { <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-1">@w</MudAlert> }
+    </MudPaper>
+}
+
+@for (int pi = 0; pi < _draft.Pages.Count; pi++)
+{
+    var pageIndex = pi;
+    var page = _draft.Pages[pi];
+    var columns = LayoutDraft.Columns(page, _types);
+    <MudPaper Outlined="true" Class="pa-4 mb-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-3">
+            <MudText Typo="Typo.h6">Page @(pageIndex + 1)@(pageIndex == 0 ? " (Home)" : "")</MudText>
+            <MudTextField T="string" Value="page.Id" ValueChanged="@(v => { page.Id = v; Changed(); })" Label="Id" Margin="Margin.Dense" Style="max-width:200px" Immediate="true" />
+            <MudSpacer />
+            <MudIconButton Icon="@Icons.Material.Outlined.ArrowUpward" Disabled="pageIndex == 0" OnClick="@(() => MovePage(pageIndex, -1))" title="Move earlier" />
+            <MudIconButton Icon="@Icons.Material.Outlined.ArrowDownward" Disabled="pageIndex == _draft.Pages.Count - 1" OnClick="@(() => MovePage(pageIndex, 1))" title="Move later" />
+            <MudIconButton Icon="@Icons.Material.Outlined.Delete" Color="Color.Error" Disabled="_draft.Pages.Count == 1" OnClick="@(() => { _draft.Pages.RemoveAt(pageIndex); Changed(); })" title="Remove page" />
+        </MudStack>
+
+        @* Preview: the panel at scale, with the same width rules as the panel's Grid *@
+        <div style="position:relative;width:100%;max-width:1480px;aspect-ratio:1480/320;background:#0A0D12;border-radius:12px;overflow:hidden;container-type:inline-size;margin-bottom:12px">
+            @{ double x = LayoutDraft.Gutter; }
+            @for (int c = 0; c < page.Widgets.Count; c++)
+            {
+                var w = page.Widgets[c];
+                var width = columns[c];
+                var known = _types.TryGetValue(w.Type, out var d);
+                <div style="position:absolute;left:@Pct(x);width:@Pct(width);top:@PctH(LayoutDraft.Gutter);height:@PctH(320 - 2 * LayoutDraft.Gutter);background:@(known ? "#141A22" : "#3A1414");border:1px solid #2A323D;border-radius:2.2cqw;color:#C9D2DC;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.6cqw;text-align:center;overflow:hidden">
+                    <div style="font-weight:600">@(known ? d!.DisplayName : w.Type)</div>
+                    <div style="opacity:.6">@width.ToString("0") px</div>
+                </div>
+                x += width + LayoutDraft.Gutter;
+            }
+        </div>
+
+        <MudSimpleTable Dense="true" Elevation="0" Hover="true">
+            <thead><tr><th>Widget</th><th>Id</th><th style="width:120px">Width</th><th>Options</th><th style="width:150px"></th></tr></thead>
+            <tbody>
+                @for (int wi = 0; wi < page.Widgets.Count; wi++)
+                {
+                    var widgetIndex = wi;
+                    var w = page.Widgets[wi];
+                    var fields = Fields(w.Type);
+                    var key = $"{pageIndex}/{widgetIndex}";
+                    <tr>
+                        <td>@(_types.TryGetValue(w.Type, out var d) ? d.DisplayName : w.Type)</td>
+                        <td><MudTextField T="string" Value="w.Id" ValueChanged="@(v => { w.Id = v; Changed(); })" Margin="Margin.Dense" Immediate="true" /></td>
+                        <td><MudTextField T="string" Value="w.Width" ValueChanged="@(v => { w.Width = v; Changed(); })" Margin="Margin.Dense" Immediate="true" /></td>
+                        <td>
+                            @if (fields.Count == 0) { <span class="text-secondary">None</span> }
+                            else
+                            {
+                                <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => Toggle(key))">
+                                    @(_open.Contains(key) ? "Hide" : $"{w.Options.Count(o => !string.IsNullOrEmpty(o.Value))} set · edit")
+                                </MudButton>
+                            }
+                        </td>
+                        <td style="text-align:right">
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Outlined.ArrowBack" Disabled="widgetIndex == 0" OnClick="@(() => MoveWidget(page, widgetIndex, -1))" title="Move left" />
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Outlined.ArrowForward" Disabled="widgetIndex == page.Widgets.Count - 1" OnClick="@(() => MoveWidget(page, widgetIndex, 1))" title="Move right" />
+                            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Outlined.Close" Color="Color.Error" OnClick="@(() => { page.Widgets.RemoveAt(widgetIndex); Changed(); })" title="Remove" />
+                        </td>
+                    </tr>
+                    @if (_open.Contains(key) && fields.Count > 0)
+                    {
+                        <tr>
+                            <td colspan="5" style="background:rgba(127,127,127,.06)">
+                                <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="4" Class="py-2">
+                                    @foreach (var f in fields)
+                                    {
+                                        var field = f;
+                                        var current = w.Options.GetValueOrDefault(field.Name);
+                                        @switch (field.Kind)
+                                        {
+                                            case OptionKind.Bool:
+                                                <MudSelect T="string" Value="@(current ?? "")" ValueChanged="@(v => SetOption(w, field, v))" Label="@field.Name" Dense="true" Style="min-width:180px">
+                                                    <MudSelectItem Value="@("")">Default@(field.Default is { } def ? $" ({def})" : "")</MudSelectItem>
+                                                    <MudSelectItem Value="@("true")">true</MudSelectItem>
+                                                    <MudSelectItem Value="@("false")">false</MudSelectItem>
+                                                </MudSelect>
+                                                break;
+                                            case OptionKind.Choice:
+                                                <MudSelect T="string" Value="@(current ?? "")" ValueChanged="@(v => SetOption(w, field, v))" Label="@field.Name" Dense="true" Style="min-width:180px">
+                                                    <MudSelectItem Value="@("")">Default@(field.Default is { } def ? $" ({def})" : "")</MudSelectItem>
+                                                    @foreach (var c in field.Choices) { <MudSelectItem Value="@c">@c</MudSelectItem> }
+                                                </MudSelect>
+                                                break;
+                                            default:
+                                                <MudTextField T="string" Value="@(current ?? "")" ValueChanged="@(v => SetOption(w, field, v))" Label="@field.Name"
+                                                              Placeholder="@(field.Default ?? "")" HelperText="@(field.Default is { Length: > 0 } def ? $"Default: {def}" : "Empty = default")"
+                                                              Dense="true" Immediate="true" Style="min-width:200px" />
+                                                break;
+                                        }
+                                    }
+                                </MudStack>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </MudSimpleTable>
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-2">
+            <MudSelect T="string" Value="@_addType.GetValueOrDefault(pageIndex)" ValueChanged="@(v => _addType[pageIndex] = v)" Label="Add a widget" Dense="true" Style="max-width:240px">
+                @foreach (var t in _types.Values.OrderBy(t => t.DisplayName)) { <MudSelectItem Value="@t.TypeId">@t.DisplayName</MudSelectItem> }
+            </MudSelect>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.Add" Disabled="string.IsNullOrEmpty(_addType.GetValueOrDefault(pageIndex))"
+                       OnClick="@(() => AddWidget(page, pageIndex))">Add</MudButton>
+        </MudStack>
+    </MudPaper>
+}
+
+<MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mb-4">
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Add" OnClick="AddPage">Add page</MudButton>
+    <MudSpacer />
+    <MudButton Variant="Variant.Text" OnClick="Load" Disabled="!_dirty">Revert</MudButton>
+    <MudButton Variant="Variant.Text" Color="Color.Warning" OnClick="ResetAsync" Disabled="!_isCustom">Reset to default</MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="!_check.CanSave">Save</MudButton>
+</MudStack>
+
+@if (_savedAt is not null)
+{
+    <MudText Typo="Typo.h6" GutterBottom="true">On the panel now</MudText>
+    <img src="@($"api/v1/screenshot?t={_savedAt}")" alt="Screenshot of the panel" style="width:100%;max-width:1480px;aspect-ratio:1480/320;border-radius:12px;background:#0A0D12;display:block" />
+    <MudText Typo="Typo.caption" Color="Color.Secondary">The panel shows the page it was on; swipe there to see the others.</MudText>
+}
+
+@code {
+    private LayoutDraft _draft = new();
+    private Dictionary<string, IWidgetDescriptor> _types = new(StringComparer.OrdinalIgnoreCase);
+    private LayoutCheck _check = new([], []);
+    private readonly HashSet<string> _open = [];
+    private readonly Dictionary<int, string> _addType = [];
+    private bool _dirty, _isCustom;
+    private long? _savedAt;
+
+    protected override void OnInitialized()
+    {
+        _types = Widgets.Descriptors.ToDictionary(d => d.TypeId, StringComparer.OrdinalIgnoreCase);
+        Load();
+    }
+
+    private void Load()
+    {
+        _draft = LayoutDraft.FromConfiguration(Configuration);
+        _isCustom = Configuration.GetSection(DashboardLayout.CustomSectionName).GetSection("Pages").Exists();
+        _open.Clear();
+        _dirty = false;
+        _check = _draft.Check(_types.Values);
+    }
+
+    private void Changed()
+    {
+        _dirty = true;
+        _check = _draft.Check(_types.Values);
+    }
+
+    private IReadOnlyList<OptionField> Fields(string type) =>
+        _types.TryGetValue(type, out var d) && d.OptionsType is { } t ? OptionField.For(t) : [];
+
+    private void Toggle(string key) { if (!_open.Remove(key)) _open.Add(key); }
+
+    private void SetOption(WidgetDraft w, OptionField field, string? value)
+    {
+        if (string.IsNullOrEmpty(value)) w.Options.Remove(field.Name);
+        else w.Options[field.Name] = value;
+        Changed();
+    }
+
+    private void MovePage(int index, int by)
+    {
+        (_draft.Pages[index], _draft.Pages[index + by]) = (_draft.Pages[index + by], _draft.Pages[index]);
+        _open.Clear();
+        Changed();
+    }
+
+    private void MoveWidget(PageDraft page, int index, int by)
+    {
+        (page.Widgets[index], page.Widgets[index + by]) = (page.Widgets[index + by], page.Widgets[index]);
+        _open.Clear();
+        Changed();
+    }
+
+    private void AddWidget(PageDraft page, int pageIndex)
+    {
+        var type = _addType[pageIndex];
+        var d = _types[type];
+        page.Widgets.Add(new WidgetDraft
+        {
+            Type = type,
+            Id = _draft.NewWidgetId(type),
+            Width = d.SizeHint.PreferredWidth is { } px ? px.ToString(CultureInfo.InvariantCulture) : "*",
+        });
+        Changed();
+    }
+
+    private void AddPage()
+    {
+        _draft.Pages.Add(new PageDraft { Id = _draft.NewPageId() });
+        Changed();
+    }
+
+    private async Task SaveAsync()
+    {
+        _check = _draft.Check(_types.Values);
+        if (!_check.CanSave) return;
+        var result = await Store.SaveSectionAsync(DashboardLayout.CustomSectionName, _draft.ToJson(_types.Values));
+        if (!result.Saved) { Snackbar.Add("Couldn't save.", Severity.Error); return; }
+        _dirty = false;
+        _isCustom = true;
+        Snackbar.Add("Saved. The panel is rebuilding its pages.", Severity.Success);
+        await ShowScreenshotSoon();
+    }
+
+    private async Task ResetAsync()
+    {
+        await Store.RemoveSectionAsync(DashboardLayout.CustomSectionName);
+        Snackbar.Add("Back to the shipped layout.", Severity.Success);
+        await Task.Delay(500); // the config reload is asynchronous
+        Load();
+        await ShowScreenshotSoon();
+    }
+
+    private async Task ShowScreenshotSoon()
+    {
+        await Task.Delay(1500); // the panel rebuilds its pages after the file change
+        _savedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        StateHasChanged();
+    }
+
+    private static string Pct(double px) => (px / 1480 * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+    private static string PctH(double px) => (px / 320 * 100).ToString("0.###", CultureInfo.InvariantCulture) + "%";
+}

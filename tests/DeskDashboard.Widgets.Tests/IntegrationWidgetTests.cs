@@ -160,8 +160,9 @@ public sealed class IntegrationWidgetTests
     [InlineData(SlackKind.Mention, true, true, false, false)]   // DMs only
     [InlineData(SlackKind.DirectMessage, false, false, false, false)] // banners off
     [InlineData(SlackKind.DirectMessage, true, false, true, false)]  // a context panel is up
-    public void Banner_quiet_rules(SlackKind kind, bool banners, bool dmsOnly, bool panel, bool shown) =>
-        Assert.Equal(shown, new SlackDisplayOptions { Banners = banners, DmsOnly = dmsOnly }.ShouldBanner(new SlackItem("work", N("1", kind), false), panel));
+    [InlineData(SlackKind.DirectMessage, true, false, false, false, true)] // night mode or the screen is off
+    public void Banner_quiet_rules(SlackKind kind, bool banners, bool dmsOnly, bool panel, bool shown, bool quiet = false) =>
+        Assert.Equal(shown, new SlackDisplayOptions { Banners = banners, DmsOnly = dmsOnly }.ShouldBanner(new SlackItem("work", N("1", kind), false), panel, quiet));
 
     // ---- Claude Code ------------------------------------------------------------------------------------------
 

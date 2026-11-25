@@ -26,10 +26,11 @@ public sealed class SlackDisplayOptions
 
     /// <summary>
     /// The banner's quiet rules (plan/12-slack.md § Quiet rules): only DMs and mentions (or DMs only), never while a
-    /// context panel is showing (it would cover the meeting buttons), and not when banners are off.
+    /// context panel is showing (it would cover the meeting buttons), not in night mode or while the screen is off
+    /// (<paramref name="quiet"/>; badges still update), and not when banners are off.
     /// </summary>
-    public bool ShouldBanner(SlackItem item, bool contextPanelShown) =>
-        Banners && !contextPanelShown && item.Notification.IsDirectOrMention &&
+    public bool ShouldBanner(SlackItem item, bool contextPanelShown, bool quiet = false) =>
+        Banners && !contextPanelShown && !quiet && item.Notification.IsDirectOrMention &&
         (!DmsOnly || item.Notification.Kind == SlackKind.DirectMessage);
 }
 

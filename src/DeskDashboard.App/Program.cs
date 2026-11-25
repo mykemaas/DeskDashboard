@@ -56,12 +56,14 @@ public static class Program
         // Open the KVM button's GPIO pin now (driven low), not on the first tap.
         web.Services.GetRequiredService<DeskDashboard.Core.Kvm.IKvmSwitch>();
 
-        // Start Kestrel and the background services without blocking; the UI owns the main thread.
-        web.StartAsync().GetAwaiter().GetResult();
-
         var display = web.Services.GetRequiredService<IOptions<DisplayOptions>>().Value;
         var info = web.Services.GetRequiredService<AppInfo>();
         var useDrm = args.Contains("--drm") || (OperatingSystem.IsLinux() && IsHeadless());
+        info.UsesDrm = useDrm; // before anything can resolve the screen power (it picks DPMS or the black overlay)
+
+        // Start Kestrel and the background services without blocking; the UI owns the main thread.
+        web.StartAsync().GetAwaiter().GetResult();
+
         info.DisplayMode = useDrm ? $"drm {display.DrmCard} rotation {display.Rotation} {display.RotationStrategy}" : "desktop";
         log.LogInformation("DeskDashboard {Version} starting UI: {Mode}", info.Version, info.DisplayMode);
 
