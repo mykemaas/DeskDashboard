@@ -77,7 +77,12 @@ public sealed class KvmApiTests : IAsyncLifetime
     public async ValueTask DisposeAsync()
     {
         await _app.DisposeAsync();
-        if (Directory.Exists(_dataDir)) Directory.Delete(_dataDir, recursive: true);
+        // The KVM state service may still be writing kvm-state.json as the host stops (seen in Linux CI): best effort.
+        for (var i = 0; i < 5 && Directory.Exists(_dataDir); i++)
+        {
+            try { Directory.Delete(_dataDir, recursive: true); }
+            catch (IOException) { await Task.Delay(100); }
+        }
     }
 
     private HttpClient Client(string? token = null)
