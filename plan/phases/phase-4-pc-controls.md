@@ -152,7 +152,7 @@ flowchart TD
 
 ## Notes and surprises
 
-*(Fill in as you go.)*
+- **The installer couldn't find its own files in some folders** (found by you): PowerShell treats `[` `]` in paths as wildcards, so from a folder like `agent [work]` `Test-Path` said KvmAgent.exe wasn't there. Every path in `install-agent.ps1` is now `-LiteralPath`; checked from folders with brackets and with spaces.
 
 ## Exit criteria
 

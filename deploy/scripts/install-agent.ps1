@@ -43,41 +43,42 @@ if ($Uninstall) {
     Write-Host "Removing the DeskDashboard KVM agent..."
     Stop-Agent
     try { Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction Stop; Write-Host "  task removed" } catch { }
-    if (Test-Path $shortcut) { Remove-Item $shortcut -Force; Write-Host "  startup shortcut removed" }
-    if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force; Write-Host "  $installDir removed" }
-    if ($RemoveConfig -and (Test-Path $configDir)) { Remove-Item $configDir -Recurse -Force; Write-Host "  $configDir removed" }
+    if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force; Write-Host "  startup shortcut removed" }
+    if (Test-Path -LiteralPath $installDir) { Remove-Item -LiteralPath $installDir -Recurse -Force; Write-Host "  $installDir removed" }
+    if ($RemoveConfig -and (Test-Path -LiteralPath $configDir)) { Remove-Item -LiteralPath $configDir -Recurse -Force; Write-Host "  $configDir removed" }
     Write-Host "Done."
     return
 }
 
 # ---- Sources -------------------------------------------------------------------------------------------------------
+# Every path is -LiteralPath: a folder named like "agent [work]" would otherwise be read as a wildcard pattern.
 $sourceExe = Join-Path $PSScriptRoot "KvmAgent.exe"
-if (-not (Test-Path $sourceExe)) { throw "KvmAgent.exe isn't next to this script ($PSScriptRoot). Unzip the whole package first." }
+if (-not (Test-Path -LiteralPath $sourceExe)) { throw "KvmAgent.exe isn't next to this script ($PSScriptRoot). Unzip the whole package first." }
 if (-not $ConfigPath) {
-    $candidate = Get-ChildItem $PSScriptRoot -Filter "*appsettings.json" -File | Select-Object -First 1
+    $candidate = Get-ChildItem -LiteralPath $PSScriptRoot -Filter "*appsettings.json" -File | Select-Object -First 1
     if ($candidate) { $ConfigPath = $candidate.FullName }
 }
-if (-not $ConfigPath -and -not (Test-Path $installedConfig)) {
+if (-not $ConfigPath -and -not (Test-Path -LiteralPath $installedConfig)) {
     throw "No config: download this PC's agent package (or config) from the admin site's KVM page."
 }
 
 # Files downloaded from the Pi carry the mark of the web; SmartScreen would block the exe.
-Get-ChildItem $PSScriptRoot -File | Unblock-File -ErrorAction SilentlyContinue
+Get-ChildItem -LiteralPath $PSScriptRoot -File | ForEach-Object { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue }
 
 # ---- Copy ----------------------------------------------------------------------------------------------------------
 Write-Host "Installing the DeskDashboard KVM agent for $env:USERNAME..."
 Stop-Agent
-New-Item -ItemType Directory -Force $installDir, $configDir | Out-Null
-Copy-Item $sourceExe $installedExe -Force
-Write-Host "  exe:    $installedExe ($((Get-Item $installedExe).VersionInfo.ProductVersion))"
+New-Item -ItemType Directory -Force -Path ([WildcardPattern]::Escape($installDir)), ([WildcardPattern]::Escape($configDir)) | Out-Null
+Copy-Item -LiteralPath $sourceExe -Destination $installedExe -Force
+Write-Host "  exe:    $installedExe ($((Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion))"
 if ($ConfigPath) {
-    $resolved = (Resolve-Path $ConfigPath).Path
+    $resolved = (Resolve-Path -LiteralPath $ConfigPath).Path
     if ($resolved -ne $installedConfig) {
-        if (Test-Path $installedConfig) { Copy-Item $installedConfig "$installedConfig.bak" -Force }
-        Copy-Item $resolved $installedConfig -Force
+        if (Test-Path -LiteralPath $installedConfig) { Copy-Item -LiteralPath $installedConfig -Destination "$installedConfig.bak" -Force }
+        Copy-Item -LiteralPath $resolved -Destination $installedConfig -Force
     }
 }
-$config = (Get-Content $installedConfig -Raw | ConvertFrom-Json).Agent
+$config = (Get-Content -LiteralPath $installedConfig -Raw | ConvertFrom-Json).Agent
 Write-Host "  config: $installedConfig (this PC is '$($config.MachineId)', reporting to $($config.DashboardUrl))"
 
 # ---- Check it can reach the Pi -------------------------------------------------------------------------------------
@@ -99,7 +100,7 @@ try {
     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
         -Description "Reports this PC's KVM and power state to the DeskDashboard Pi; Ctrl+Alt+Win+K switches the KVM." -Force | Out-Null
     $registered = $true
-    if (Test-Path $shortcut) { Remove-Item $shortcut -Force }
+    if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }
     Write-Host "  starts at logon: Task Scheduler task '$taskName'"
 } catch {
     Write-Warning "Couldn't register a scheduled task ($($_.Exception.Message)). Using a Startup-folder shortcut instead."
