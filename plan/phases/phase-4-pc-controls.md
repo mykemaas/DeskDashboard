@@ -1,0 +1,166 @@
+# Phase 4: PC Controls: volume, mute, and launchers
+
+**Status:** 📝 Planned · **Roadmap:** [07-roadmap.md § Phase 4](../07-roadmap.md)
+
+## Goal
+
+A second page on the panel controls whichever PC has the KVM: its volume (a slider that follows changes made on the PC), mute, and that PC's own launchers. Launchers are configured on each PC, in the agent's editor, and the Pi only ever sends their ids.
+
+**Exit criteria (from the roadmap):** while on Work, tap Zoom on the panel and Zoom opens on Work. Drag the volume slider and Work's volume follows. Switch to Home, and the panel shows Home's own launchers.
+
+## Prerequisites
+
+- Phase 3: both agents installed and connected over the hub (`/hubs/agent`), per-machine tokens, `KvmStateService` (which PC is selected), the admin site's per-PC agent package (how both PCs get the new agent).
+- Design: [design/02 § Tile](../design/02-components.md#tile-launcher-and-panel-button), [§ Volume row](../design/02-components.md#volume-row), [§ Page dots](../design/02-components.md#page-dots), [design/03](../design/03-screens-and-flows.md) (Home ⇄ PC Controls by swipe, 30 s idle back to Home), mockups [04-pc-controls](../design/mockups/04-pc-controls.html) and [10-agent-editor](../design/mockups/10-agent-editor.html).
+- [05 § Command channel](../05-kvm-agent.md#command-channel-pi--pc) and [11 § Action types](../11-context-panels.md#action-types-shared-with-launchers).
+
+## Task order
+
+```mermaid
+flowchart TD
+    C["4.1 Contracts: commands, audio, launchers"] --> A1["4.2 Agent: volume and mute"]
+    C --> A2["4.3 Agent: action model, launchers, icons"]
+    A2 --> E["4.4 Agent: Launchers editor"]
+    C --> S["4.5 Pi: PcControlService"]
+    A1 --> S
+    A2 --> S
+    P["4.6 Panel: pages, swipe, page dots"] --> W["4.7 PC Controls widget"]
+    S --> W
+    S --> AD["4.8 Admin PC Controls page"]
+    W --> X["4.9 On the panel, exit test"]
+    E --> X
+    AD --> X
+```
+
+4.6 (pages) has no dependencies and can be done first, on the dev PC.
+
+## Tasks
+
+### 4.1 Contracts: commands, audio state, launcher lists
+
+**Why:** the Pi ⇄ PC messages for this phase, shared by both sides.
+
+**Steps:**
+- [ ] `AudioStateDto(int Volume, bool Muted, string? DeviceName)`; agent → Pi `Audio(AudioStateDto)` on connect and on every change.
+- [ ] `LauncherDto(string Id, string Name, string? IconHash, bool OnPanel)` and `LauncherListDto(IReadOnlyList<LauncherDto>)`; agent → Pi `Launchers(...)` on connect and when `launchers.json` changes. Icons go once per hash: `Icon(string hash, byte[] png)` (64–96 px PNG), cached on the Pi by hash.
+- [ ] Pi → agent commands as **SignalR client results** (`Clients.Client(id).InvokeAsync<T>`): `SetVolume(int)`, `StepVolume(int)`, `SetMute(bool)`, `ToggleMute()`, `Launch(string id)`, each returning `CommandResult(Ok | Refused | NotFound | Failed, string? Message)`.
+- [ ] Round-trip tests.
+
+### 4.2 Agent: volume and mute
+
+**Why:** the panel's slider and mute act on the PC's default output device, and follow changes made on the PC.
+
+**Steps:**
+- [ ] Core Audio through **NAudio** (`NAudio.Wasapi`, `MMDeviceEnumerator` → `AudioEndpointVolume`), a version at least two weeks old; or a thin COM interop if NAudio brings too much.
+- [ ] Set, step (±5 %), mute; `OnVolumeNotification` pushes changes (debounced to ~10/s); follow default-device changes (`IMMNotificationClient`): speakers → headset re-subscribes and pushes the new device's state.
+- [ ] Ignore the echo of our own changes (or let it through: the Pi only displays it).
+- [ ] Tests for the command handling with a fake endpoint; check by hand that the Windows volume flyout and the panel stay in step.
+
+**Record:** command → audible change latency, change on the PC → panel latency.
+
+### 4.3 Agent: action model, launchers, icons
+
+**Why:** launchers are the first user of the shared action model; Phase 5's context panels reuse it ([11 § Action types](../11-context-panels.md#action-types-shared-with-launchers)).
+
+**Steps:**
+- [ ] Action model: `Launch` (path or target + arguments + `IfRunning`), `Url`, `Keys` (chords, scan codes), `Text`, `Volume`, `Mute`, `Multi` (a sequence with delays). Executors for all of them; Phase 4's launchers use Launch and Url.
+- [ ] `launchers.json` in the config folder (`%LOCALAPPDATA%\DeskDashboard\KvmAgent\`), watched and reloaded; schema per [05 § Program launchers](../05-kvm-agent.md#program-launchers-separate-for-each-pc), plus `OnPanel` (panel or "More" only).
+- [ ] Launch through `ShellExecute`: exe, `.lnk`, URLs and URI schemes, `shell:AppsFolder\<AUMID>`, folders. `IfRunning`: `Launch` / `Activate` (bring the window forward; see R29) / `Ignore`.
+- [ ] **Unknown ids are refused** (`NotFound`); the Pi never sends paths.
+- [ ] Icons: `IShellItemImageFactory` at 96 px → PNG, hashed (SHA-256, first 16 hex); `"Icon": "path.png"` overrides.
+- [ ] Tests: id lookup and refusal, `IfRunning`, json reload, Multi sequencing (fake executors).
+
+### 4.4 Agent: "Launchers & Panels…" editor
+
+**Why:** launchers are configured on each PC and only there; editing JSON by hand shouldn't be required ([mockup 10](../design/mockups/10-agent-editor.html)).
+
+**Steps:**
+- [ ] Tray menu → **Launchers & Panels…** opens a small WinForms window (one instance).
+- [ ] List with icon, name, target; add by **browsing** for an exe or `.lnk`, **picking a Start-menu app** (`shell:AppsFolder` enumeration, Store apps included), or typing a **URL**; edit name and arguments; `IfRunning`; **reorder** (the order is the panel's order); "on panel" vs "More only"; **Test** launches it now.
+- [ ] Saves `launchers.json` atomically; the watcher pushes the new list to the Pi.
+- [ ] The Panels tab is a placeholder until Phase 5.
+
+### 4.5 Pi: `PcControlService`
+
+**Why:** one place on the Pi that knows each PC's volume and launchers and sends commands to the right PC.
+
+**Steps:**
+- [ ] Per machine: latest `AudioStateDto`, launcher list, icon cache (`<DataDir>/icons/<hash>.png`, served at `/api/v1/icons/{hash}` for the admin site).
+- [ ] Target: the selected PC by default, or an explicit one (the widget's long-press). Commands to an offline PC fail fast with a message; nothing is queued.
+- [ ] Hub: track each machine's connection id(s); call the newest; 5 s timeout per command.
+- [ ] Optional HTTP: `POST /api/v1/pc/{machineId}/volume|mute|launch/{id}` (Control policy) for testing and Stream Deck-style use.
+- [ ] Tests: routing to the selected PC, explicit target, offline refusal, unknown launcher id refused by the agent and surfaced, state updates.
+
+### 4.6 Panel: pages, swipe, page dots *(brought forward from Phase 6)*
+
+**Why:** PC Controls lives on page 2 ([design/03](../design/03-screens-and-flows.md)): Home ⇄ PC Controls.
+
+**Steps:**
+- [ ] Horizontal swipe on the page area (custom recogniser: > 60 px horizontal, mostly horizontal, < 600 ms), 300 ms slide with the design's ease, snaps; taps and long-presses inside widgets still work.
+- [ ] Page dots per [design/02 § Page dots](../design/02-components.md#page-dots); tapping them goes to the next page.
+- [ ] 30 s without input on another page → back to Home.
+- [ ] Layout: page `controls` = KVM (300 px, compact) + `pc-controls` (*).
+- [ ] Check on the Pi that the slide holds 60 fps (the design checklist item that moved to this phase), else fall back to a short fade.
+
+### 4.7 PC Controls widget
+
+**Steps:**
+- [ ] Target header (PC name in its accent), volume row per [design/02 § Volume row](../design/02-components.md#volume-row) (mute 72, −/+ 64, slider fills, 40 px value; drag anywhere on the 56 px row; ≤ 10 updates/s, final value on release), launcher tiles (120 px, the PC's icons, ✓ / ⚠ corner badge for 1.5 s), **More** overlay (104 px tiles, two rows, scrolls sideways past 18).
+- [ ] Follows the KVM selection; **long-press the PC name** targets the other PC without switching (with a clear "Controlling Home" header) until the next KVM switch or 30 s idle.
+- [ ] Asleep or offline target: controls at 35 % with the reason ("Work is asleep"), never hidden.
+- [ ] Widget tests (headless): states, throttled slider, tap → `Launch(id)`, long-press target swap.
+
+### 4.8 Admin PC Controls page
+
+**Steps:**
+- [ ] Tabs for Home and Work: launchers read-only (icon, name, on panel or More), volume and mute with test buttons, test-launch per launcher.
+- [ ] The KVM page flags an agent older than the package on the Pi ("update available: download the package and run install.cmd"), since both agents need the Phase 4 version.
+
+### 4.9 On the panel, and the exit test
+
+- [ ] Update both agents from the admin site's package.
+- [ ] Set up Zoom (Work) and a few launchers on Home in the editor.
+- [ ] **Exit test:** on Work, tap Zoom on the panel → Zoom opens on Work. Drag the slider → Work's volume follows (and the Windows flyout agrees). Switch to Home → the panel shows Home's launchers.
+- [ ] Volume keys on the PC move the panel's slider; muting on the PC shows on the panel.
+- [ ] Headset unplugged/plugged: the panel follows the default device.
+- [ ] Swipe between pages, 30 s back to Home, 60 fps slide.
+
+## Results
+
+| Item | Value |
+|---|---|
+| Panel launch tap → app window appears (Work) | |
+| Slider drag → audible change | |
+| Volume key on the PC → panel updates | |
+| Page slide frame rate on the Pi | |
+| Agent memory with audio and launchers (Home / Work) | |
+| Pi RSS with both agents and icons cached | |
+
+## Decisions made
+
+| Decision | Value | Reason |
+|---|---|---|
+| Multi-page swipe | Brought forward from Phase 6 | PC Controls lives on page 2 |
+| Commands | SignalR client results with a `CommandResult` | The panel shows ✓ / ⚠ from the PC's own answer |
+
+## Notes and surprises
+
+*(Fill in as you go.)*
+
+## Exit criteria
+
+- [ ] While on Work, tap Zoom on the panel and Zoom opens on Work.
+- [ ] Drag the volume slider and Work's volume follows.
+- [ ] Switch to Home, and the panel shows Home's own launchers.
+
+## Docs to update when done
+
+| Doc | What changes |
+|---|---|
+| [04-widgets.md](../04-widgets.md) | PC Controls as built |
+| [05-kvm-agent.md](../05-kvm-agent.md) | Audio, launchers, editor, action model as built |
+| [11-context-panels.md](../11-context-panels.md) | Action model as built (what Phase 5 starts from) |
+| [10-web-admin.md](../10-web-admin.md) | PC Controls page as built |
+| [design/02-components.md](../design/02-components.md) | Any spec changes found on the panel (slider, tiles, page dots) |
+| [08-risks-and-open-questions.md](../08-risks-and-open-questions.md) | R29, R30 |
+| [07-roadmap.md](../07-roadmap.md) | Tick Phase 4; move "Multiple pages with swipe" out of Phase 6 |
