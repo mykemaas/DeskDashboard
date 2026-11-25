@@ -125,7 +125,7 @@ flowchart TD
 - [x] Deploy. Both PCs to sleep → dark within about a minute (record the time). Wake either PC → on (record). Tap while dark → on, the tap did nothing else. *(2026-11-25; see Results. Found and fixed the frozen-picture bug on the way: see Notes.)*
 - [ ] ~~Context panel while dark → on.~~ Skipped on the panel at your call; covered by `ScreenPowerTests.A_context_panel_on_the_selected_pc_wakes_the_screen`.
 - [x] Night: the cross-fade "worked beautifully" (you, 2026-11-25). The two palette items carried from Phase 2 (day palette too bright at night? text-3 visible?) weren't reported as problems; left open in design/README for whenever night mode has been lived with.
-- [x] Idle CPU with the screen off: **~1.2 % of one core** (60 s, steady; rendering is stalled while dark). With the screen on it's 6–8 % a few minutes after start, over the 5 % budget: carried to Phase 7.
+- [x] Idle CPU with the screen off: **6.8 % of one core** (whole process, 5 min dark throughout, 16:33–16:38). About the same as with the screen on (6.4 % at 14 min), so the cost isn't rendering. Over the 5 % budget: carried to Phase 7. *(An earlier 1.2 % came from per-thread deltas, which miss short-lived threads.)*
 
 ### 6.10 `docs/`
 - [x] `docs/pi-setup.md`, `docs/power-wiring.md`, `docs/kvm-interface.md`, `docs/agent-install.md`, `docs/adding-a-widget.md`, from the validated plan ([02](../02-raspberry-pi-setup.md), [09](../09-kvm-control-hardware.md), [05](../05-kvm-agent.md), [04 § Guidance](../04-widgets.md)). `docs/README.md` as the index.
@@ -137,7 +137,7 @@ flowchart TD
 | Both PCs asleep → screen dark | **60 s** after the last PC went idle (Home's display off 16:23:44 → DPMS off 16:24:44; Work's display already off), as set. A grace was also cancelled by Home waking 48 s in |
 | PC wakes → screen on | **Same second** (Home display on 16:25:08 → DPMS on 16:25:08); the stuck-render kick fired and recovered, no restart |
 | Tap while dark → picture | Immediate (DPMS on), with the right time after 2 min dark; the stuck render loop is detected and kicked within 0.6 s |
-| Idle CPU, screen on / off | **Off: ~1.2 %** of one core (60 s, steady). On, no admin page open (deployed 2026-11-25): 17 % of one core over the first 30 s, falling to 8 % three minutes after start, almost all on the UI thread; 316 MB RSS, 62 °C, `throttled=0x0`. 6.4 % at 14 min. Over the 5 % budget: Phase 7 |
+| Idle CPU, screen on / off | **Off: 6.8 %** of one core (whole process, 5 min dark throughout). On, no admin page open (deployed 2026-11-25): 17 % of one core over the first 30 s, falling to 8 % three minutes after start, almost all on the UI thread; 316 MB RSS, 62 °C, `throttled=0x0`. 6.4 % at 14 min. Over the 5 % budget: Phase 7 |
 | Night palette: day too bright at night? | Not reported as a problem; left open |
 | Night palette: text-3 visible? | Not reported as a problem; left open |
 

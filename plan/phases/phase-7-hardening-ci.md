@@ -41,8 +41,8 @@ flowchart TD
 ## Tasks
 
 ### 7.1 Idle CPU with the screen on
-- [ ] Measure at steady state (≥ 30 min after start, no admin page open), per thread, screen on: Phase 6 saw 6–8 % (6.4 % at 14 min), almost all on the main thread. Screen off: ~1.2 %.
-- [ ] Find what redraws or polls: Avalonia's render loop with no dirty regions should cost almost nothing. Suspects: a running transition or animation that never ends (countdown pill, night fade, slide), a binding updating every second, the KVM widget's timers, `PiHealthMonitor`'s `vcgencmd` process every 30 s.
+- [ ] Measure at steady state (≥ 30 min after start, no admin page open), whole process: Phase 6 saw 6.4 % (screen on, 14 min) and **6.8 % with the screen dark** (5 min), so rendering isn't the cost. Per-thread deltas mislead here: they miss short-lived threads (thread-pool workers, child processes).
+- [ ] Find the background work: child processes on timers (`vcgencmd` every 30 s for the health badge and on each Status/info-sheet read, `timedatectl` for time sync), the KVM state tick (5 s), SignalR/Kestrel keep-alives, thread-pool churn. Tools: `perf`/`dotnet-trace` on the Pi, or count process spawns (`execsnoop`).
 - [ ] Fix, and record before/after in Results. **Done when:** under 5 % at steady state.
 
 ### 7.2 systemd watchdog
