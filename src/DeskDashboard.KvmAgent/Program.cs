@@ -1,0 +1,235 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using DeskDashboard.Contracts;
+using Microsoft.Extensions.Logging;
+
+namespace DeskDashboard.KvmAgent;
+
+/// <summary>
+/// <c>KvmAgent.exe</c> runs the agent in the background; <c>list</c>, <c>discover</c>, <c>test</c> and <c>toggle</c>
+/// are the CLI (plan/05-kvm-agent.md § CLI modes). Any command takes <c>--config path</c>.
+/// </summary>
+public static class Program
+{
+    private const string MutexName = @"Local\DeskDashboard.KvmAgent";
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal))?.ToLowerInvariant() ?? "run";
+        string? Opt(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        var configPath = Opt("--config");
+
+        if (command != "run") ConsoleOutput.Attach();
+        try
+        {
+            return command switch
+            {
+                "run" => Run(configPath),
+                "list" => List(),
+                "discover" => Discover(int.Parse(Opt("--rounds") ?? "1"), int.Parse(Opt("--settle") ?? "4")),
+                "test" => Test(configPath).GetAwaiter().GetResult(),
+                "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
+                _ => Help(),
+            };
+        }
+        catch (Exception ex) when (command != "run")
+        {
+            Console.Error.WriteLine($"{ex.GetType().Name}: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static int Help()
+    {
+        Console.WriteLine($"""
+            DeskDashboard KVM agent {AgentCore.Version}
+
+              KvmAgent.exe                 run in the background (started at logon by install-agent.ps1)
+              KvmAgent.exe list            print the present USB devices: VID:PID, name, device id
+              KvmAgent.exe discover        switch the KVM away and back with its own button; prints what moved
+                [--rounds N] [--settle s]
+              KvmAgent.exe test            detect once, send one report, print the Pi's answer
+              KvmAgent.exe toggle          ask the Pi to press the KVM button (then waits for confirmation)
+
+              --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
+                                           then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
+            From PowerShell, add "| Out-Host" so the prompt waits for the output.
+            """);
+        return 1;
+    }
+
+    // ---- run -------------------------------------------------------------------------------------------------
+
+    private static int Run(string? configPath)
+    {
+        using var single = new Mutex(initiallyOwned: true, MutexName, out var first);
+        if (!first) return 0; // already running for this user
+
+        var logs = new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, console: false);
+        var logger = logs.CreateLogger("KvmAgent");
+        var (options, path, tried) = AgentOptions.Load(configPath);
+        if (options is null)
+        {
+            logger.LogError("No config found. Tried: {Paths}", string.Join("; ", tried));
+            return 2;
+        }
+        if (options.Validate() is { Count: > 0 } problems)
+        {
+            logger.LogError("Config {Path} isn't usable: {Problems}", path, string.Join(" ", problems));
+            return 2;
+        }
+        logger.LogInformation("KvmAgent {Version} starting as {Machine}, reporting to {Url} (config {Path})",
+            AgentCore.Version, options.MachineId, options.DashboardUrl, path);
+
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        using var pi = new PiClient(options);
+        var core = new AgentCore(options, new WmiPresenceDetector(() => options.Devices), pi, logger: logger);
+        using var window = new AgentWindow(core, logger);
+        window.Start();
+        _ = Task.Run(async () =>
+        {
+            try { await core.StartAsync(); }
+            catch (Exception ex) { logger.LogError(ex, "Startup detection failed"); }
+        });
+        Application.Run(new ApplicationContext());
+        core.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        logger.LogInformation("KvmAgent stopped");
+        return 0;
+    }
+
+    // ---- list / discover --------------------------------------------------------------------------------------
+
+    private static int List()
+    {
+        foreach (var d in WmiPresenceDetector.Snapshot().Values.OrderBy(d => d.VidPid))
+            Console.WriteLine($"{d.VidPid}  {d.Name,-45} {d.DeviceId}");
+        return 0;
+    }
+
+    /// <summary>
+    /// Snapshot, wait for the USB set to change (you press the KVM's own button; no keypress here, since the keyboard
+    /// moves with the KVM), wait for it to settle, then the same coming back. Prints the devices that left and returned,
+    /// and the matcher entries to paste into the config.
+    /// </summary>
+    private static int Discover(int rounds, int settleSeconds)
+    {
+        HashSet<string>? moved = null;
+        var stable = true;
+        Dictionary<string, UsbDevice> here = [];
+        for (var r = 1; r <= rounds; r++)
+        {
+            Console.WriteLine($"--- round {r}/{rounds}");
+            here = WmiPresenceDetector.Snapshot();
+            var away = WaitForChange(here, "Press the KVM's front button to switch to the OTHER PC", settleSeconds);
+            var back = WaitForChange(away, "Now press it again to come BACK to this PC", settleSeconds);
+            var left = here.Keys.Except(away.Keys, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var returned = back.Keys.Except(away.Keys, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Console.WriteLine("left when switched away:");
+            foreach (var id in left.Order()) Console.WriteLine($"  {here[id].VidPid}  {here[id].Name,-45} {id}");
+            if (!left.SetEquals(returned)) { stable = false; Console.WriteLine("!! the devices that came back differ from the ones that left"); }
+            if (moved is not null && !moved.SetEquals(left)) { stable = false; Console.WriteLine("!! a different set moved than in round 1"); }
+            moved ??= left;
+        }
+        var matchers = (moved ?? []).Select(id => here[id]).DistinctBy(d => d.VidPid).OrderBy(d => d.VidPid)
+            .Select(d => new { Role = GuessRole(d.Name), d.Vid, d.Pid }).ToList();
+        Console.WriteLine(stable ? "STABLE. Suggested \"Devices\" for the config:" : "NOT STABLE: check the devices before using them.");
+        Console.WriteLine(JsonSerializer.Serialize(matchers, new JsonSerializerOptions { WriteIndented = true }));
+        return stable ? 0 : 2;
+    }
+
+    private static string GuessRole(string name) =>
+        name.Contains("hub", StringComparison.OrdinalIgnoreCase) ? "Hub" :
+        name.Contains("keyboard", StringComparison.OrdinalIgnoreCase) ? "Keyboard" :
+        name.Contains("receiver", StringComparison.OrdinalIgnoreCase) || name.Contains("mouse", StringComparison.OrdinalIgnoreCase) ? "Receiver" :
+        "Hub";
+
+    private static Dictionary<string, UsbDevice> WaitForChange(Dictionary<string, UsbDevice> before, string prompt, int settleSeconds)
+    {
+        Console.WriteLine($"{prompt} (waiting for the USB devices to change)");
+        var deadline = DateTime.UtcNow.AddMinutes(3);
+        var current = WmiPresenceDetector.Snapshot();
+        while (current.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(before.Keys))
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("No USB change within 3 minutes.");
+            Thread.Sleep(500);
+            current = WmiPresenceDetector.Snapshot();
+        }
+        var stableSince = DateTime.UtcNow;
+        while (DateTime.UtcNow - stableSince < TimeSpan.FromSeconds(settleSeconds))
+        {
+            Thread.Sleep(500);
+            var next = WmiPresenceDetector.Snapshot();
+            if (!next.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(current.Keys)) { current = next; stableSince = DateTime.UtcNow; }
+        }
+        Console.WriteLine($"(changed and settled: {before.Count} -> {current.Count} devices)");
+        return current;
+    }
+
+    // ---- test / toggle ----------------------------------------------------------------------------------------
+
+    private static AgentOptions LoadOrThrow(string? configPath, bool requireDevices = true)
+    {
+        var (options, path, tried) = AgentOptions.Load(configPath);
+        if (options is null) throw new FileNotFoundException("No config found. Tried: " + string.Join("; ", tried));
+        var problems = options.Validate().Where(p => requireDevices || !p.Contains("Devices", StringComparison.Ordinal)).ToList();
+        if (problems.Count > 0) throw new InvalidOperationException($"{path}: {string.Join(" ", problems)}");
+        Console.WriteLine($"config: {path}");
+        return options;
+    }
+
+    private static async Task<int> Test(string? configPath)
+    {
+        var options = LoadOrThrow(configPath);
+        var presence = await new WmiPresenceDetector(() => options.Devices).DetectAsync(CancellationToken.None);
+        Console.WriteLine($"this PC: {options.MachineId}; KVM input {(presence.Any ? "PRESENT" : "absent")} ({string.Join(", ", presence.Matched)})");
+        using var pi = new PiClient(options);
+        var report = new KvmReport(options.MachineId, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName,
+            presence.KeyboardPresent, presence.MousePresent, DisplayOn: true, DateTimeOffset.Now, ReportReason.Startup, AgentCore.Version);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var (ok, status, state) = await pi.ReportAsync(report, CancellationToken.None);
+        Console.WriteLine($"POST {options.DashboardUrl}{KvmRoutes.Report}: {status} in {sw.ElapsedMilliseconds} ms");
+        if (state is not null)
+        {
+            Console.WriteLine($"Pi: selected {state.SelectedMachineId ?? "none"} ({state.Confidence})");
+            foreach (var m in state.Machines)
+                Console.WriteLine($"  {m.DisplayName,-8} {(m.Online ? "online " : "offline")} {m.Power,-10} input {(m.KeyboardPresent || m.MousePresent ? "yes" : "no")}");
+        }
+        return ok ? 0 : 3;
+    }
+
+    private static async Task<int> Toggle(string? configPath)
+    {
+        var options = LoadOrThrow(configPath, requireDevices: false);
+        using var pi = new PiClient(options);
+        var result = await pi.ToggleAsync(CancellationToken.None);
+        Console.WriteLine(result is null ? "no answer" :
+            $"{result.Outcome}: {result.MachineId ?? "-"}, {result.Pulses} press(es){(result.ConfirmMilliseconds is { } ms ? $", confirmed after {ms:0} ms" : "")}{(result.Message is { } msg ? $" ({msg})" : "")}");
+        return result?.Outcome is SwitchOutcome.Confirmed or SwitchOutcome.AlreadySelected ? 0 : 3;
+    }
+}
+
+/// <summary>A WinExe has no console: attach to the parent's for the CLI commands, unless output is already redirected.</summary>
+internal static class ConsoleOutput
+{
+    private const int AttachParentProcess = -1;
+    private const int StdOutputHandle = -11;
+
+    public static void Attach()
+    {
+        var handle = GetStdHandle(StdOutputHandle);
+        if (handle != 0 && handle != -1) return; // redirected (a pipe or file): Console already works
+        if (AttachConsole(AttachParentProcess))
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true });
+            Console.SetError(new StreamWriter(Console.OpenStandardError()) { AutoFlush = true });
+            Console.WriteLine();
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool AttachConsole(int processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint GetStdHandle(int handle);
+}

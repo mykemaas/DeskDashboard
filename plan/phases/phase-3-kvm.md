@@ -139,18 +139,22 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **As built:** [Kvm.razor](../../src/DeskDashboard.Admin/Components/Pages/Kvm.razor): live state table (power, keyboard/mouse, last report, connection, agent version; ages tick every 5 s), Switch to Home / Work, Press button once (confirm dialog); per PC: name, port, token (masked with reveal), Generate / Rotate (confirm), Download agent config. The download is `GET /admin/kvm/agent-config/{id}` (admin cookie only, 409 without a token), built by `AgentConfigFile` in Core with the Pi's IPv4 address. **Decision:** no free colour picker. The panel's accents are theme tokens with day and night variants, so the colour follows the port (1 blue, 2 orange). The Status page gained a KVM card. Checked on the dev PC with a throwaway admin password: page 200, download 302 signed out / 200 signed in / 404 unknown PC, select with the cookie confirmed. 3 tests in `AgentConfigFileTests`.
 
-### 3.7 KvmAgent: detection, power, CLI
+### 3.7 KvmAgent: detection, power, CLI ✅
 
 **Why:** the PCs are the only source of truth for the selection (no status line on the KVM).
 
 **Steps:**
-- [ ] New `src/DeskDashboard.KvmAgent` (`net10.0-windows`, WinForms, no main window), single-instance by named mutex, config from `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json` with a `%LOCALAPPDATA%` fallback (no admin needed), logs as rolling files in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`.
-- [ ] `IUsbPresenceDetector`: WMI snapshot of `USB\VID_` devices against the matchers; `WM_DEVICECHANGE` (receiver and keyboard interface notifications) → 1 s debounce → snapshot; a 5 s poll as a safety net. Port from the UsbDiscover spike.
-- [ ] Power: `GUID_CONSOLE_DISPLAY_STATE` (display on/off/dimmed), `PowerModeChanged` (suspend/resume), `SessionEnding` (shutdown). Each produces a report with the right `Reason`.
-- [ ] Report logic in a testable class (no Win32): what to send for each event, change detection, heartbeat every 15 s. Tests in `tests/DeskDashboard.KvmAgent.Tests` (`net10.0-windows`).
-- [ ] CLI: `list`, `discover` (the keypress-free version from Phase 0.8: snapshot, then watch for the burst of changes when you switch with the KVM's own button), `test` (one HTTP report, print the result), `toggle`.
+- [x] New `src/DeskDashboard.KvmAgent` (`net10.0-windows`, WinForms, no main window), single-instance by named mutex, config from `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json` with a `%LOCALAPPDATA%` fallback (no admin needed), logs as rolling files in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`.
+- [x] `IUsbPresenceDetector`: WMI snapshot of `USB\VID_` devices against the matchers; `WM_DEVICECHANGE` (receiver and keyboard interface notifications) → 1 s debounce → snapshot; a 5 s poll as a safety net. Port from the UsbDiscover spike.
+- [x] Power: `GUID_CONSOLE_DISPLAY_STATE` (display on/off/dimmed), `PowerModeChanged` (suspend/resume), `SessionEnding` (shutdown). Each produces a report with the right `Reason`.
+- [x] Report logic in a testable class (no Win32): what to send for each event, change detection, heartbeat every 15 s. Tests in `tests/DeskDashboard.KvmAgent.Tests` (`net10.0-windows`).
+- [x] CLI: `list`, `discover` (the keypress-free version from Phase 0.8: snapshot, then watch for the burst of changes when you switch with the KVM's own button), `test` (one HTTP report, print the result), `toggle`.
 
 **Record:** detection delay from `WM_DEVICECHANGE` to report. **Done when:** `test` and `list` work on this PC against the Pi.
+
+**As built:** [src/DeskDashboard.KvmAgent](../../src/DeskDashboard.KvmAgent) (`KvmAgent.exe`, a WinExe so logon starts it with no console; the CLI attaches to the parent console, or writes to redirected output). `AgentCore` holds all behaviour with no Win32 (startup, debounce, poll, heartbeat, display/suspend/resume/shutdown, retry of the newest report with 2/5/10/30 s backoff), `AgentWindow` turns the Win32 notifications into calls on it, `WmiPresenceDetector` and `Presence` do the matching (Hub = keyboard and mouse, Keyboard, Receiver/Mouse = mouse), `PiClient` is the HTTP side, `FileLoggerProvider` the rolling logs. Config: `--config`, then `%LOCALAPPDATA%`, `%ProgramData%`, next to the exe; the admin page's download loads unchanged (tested). Reports go over HTTP until the hub client in 3.8. 16 tests in `DeskDashboard.KvmAgent.Tests` (`net10.0-windows`, so CI needs a Windows runner in Phase 7). From PowerShell the CLI needs `| Out-Host` so the prompt waits.
+
+**On this PC (Home, 2026-11-25):** `list` shows the three matchers; `test` → `200 OK in 165 ms`, Pi: Home selected (confirmed). With the agent running, two `KvmAgent toggle` calls: **Home → Work confirmed after 4.07 s** (Home's report of the keyboard leaving confirms Work, which has no agent yet) and **Work → Home after 1.97 s**. The agent saw the USB change, debounced 1 s and reported within ~30 ms. On arrival the receiver and hub enumerate before the keyboard, so the first report can say keyboard no / mouse yes; the 5 s poll sends the keyboard a moment later.
 
 ### 3.8 KvmAgent: hub client, hotkey, tray
 
@@ -187,9 +191,9 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 | Item | Value |
 |---|---|
-| Tap → confirmed (10 rounds, min / median / max) | |
+| Tap → confirmed (10 rounds, min / median / max) | API toggle with Home's agent only: 4.07 s (to Work), 1.97 s (to Home). Panel taps in 3.10 |
 | Hotkey → switched and confirmed | |
-| Report latency (PC event → Pi state) | |
+| Report latency (PC event → Pi state) | USB change → report sent ≈ 1.0 s (the debounce) + ~30 ms; HTTP report 165 ms |
 | Offline detection (clean disconnect / power loss) | |
 | Agent memory and CPU (Home / Work) | |
 | Pi RSS and idle CPU with both agents connected | |
