@@ -30,6 +30,7 @@ public static class Program
                 "discover" => Discover(int.Parse(Opt("--rounds") ?? "1"), int.Parse(Opt("--settle") ?? "4")),
                 "test" => Test(configPath).GetAwaiter().GetResult(),
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
+                "release-keys" => ReleaseKeys(),
                 _ => Help(),
             };
         }
@@ -51,6 +52,7 @@ public static class Program
                 [--rounds N] [--settle s]
               KvmAgent.exe test            detect once, send one report, print the Pi's answer
               KvmAgent.exe toggle          ask the Pi to press the KVM button (then waits for confirmation)
+              KvmAgent.exe release-keys    release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down
 
               --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
                                            then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
@@ -98,11 +100,22 @@ public static class Program
             window.BeginInvoke(() => tray.Update(state, tooltip));
         }
 
+        var hotkey = Hotkey.Parse(options.ToggleHotkey);
+
+        void ReleaseStuckKeys(string why)
+        {
+            var released = KeyboardState.ReleaseStuckModifiers();
+            if (released.Count > 0) logger.LogInformation("Released stuck keys ({Why}): {Keys}", why, string.Join(", ", released));
+        }
+
         void Toggle() => _ = Task.Run(async () =>
         {
             try
             {
-                logger.LogInformation("Hotkey: asking the Pi to switch the KVM");
+                // Switch only once the hotkey's keys are up, so this PC sees their key-ups before the keyboard moves away.
+                var waited = await KeyboardState.WaitForReleaseAsync(hotkey?.Key ?? Keys.None, TimeSpan.FromSeconds(3));
+                ReleaseStuckKeys("before switching"); // anything still down after 3 s
+                logger.LogInformation("Hotkey: asking the Pi to switch the KVM (keys released after {Ms:0} ms)", waited.TotalMilliseconds);
                 var r = await pi.ToggleAsync(CancellationToken.None);
                 logger.LogInformation("Toggle: {Outcome} {Machine}{Message}", r?.Outcome, r?.MachineId, r?.Message is { } m ? $" ({m})" : "");
                 if (r is { Outcome: not (SwitchOutcome.Confirmed or SwitchOutcome.AlreadySelected) } && tray is not null)
@@ -117,11 +130,18 @@ public static class Program
 
         if (options.ShowTrayIcon)
             tray = new TrayIcon(Toggle, () => _ = Task.Run(() => core.ReportNowAsync(ReportReason.Heartbeat, CancellationToken.None)),
-                Path.GetDirectoryName(path)!, FileLoggerProvider.DefaultDirectory);
+                () => ReleaseStuckKeys("tray menu"), Path.GetDirectoryName(path)!, FileLoggerProvider.DefaultDirectory);
 
-        if (Hotkey.Parse(options.ToggleHotkey) is { } hotkey)
+        // The keyboard just came back from the other PC: keys held while it left never got their key-up here.
+        core.InputArrived += (_, _) => _ = Task.Run(async () =>
         {
-            if (!window.RegisterHotkey(hotkey, Toggle))
+            await Task.Delay(300);
+            ReleaseStuckKeys("keyboard arrived");
+        });
+
+        if (hotkey is { } hk)
+        {
+            if (!window.RegisterHotkey(hk, Toggle))
                 logger.LogWarning("Hotkey {Hotkey} is taken by another app; switch from the tray icon instead", options.ToggleHotkey);
         }
         else
@@ -252,6 +272,13 @@ public static class Program
                 Console.WriteLine($"  {m.DisplayName,-8} {(m.Online ? "online " : "offline")} {m.Power,-10} input {(m.KeyboardPresent || m.MousePresent ? "yes" : "no")}");
         }
         return ok ? 0 : 3;
+    }
+
+    private static int ReleaseKeys()
+    {
+        var released = KeyboardState.ReleaseStuckModifiers();
+        Console.WriteLine(released.Count == 0 ? "No keys were stuck." : $"Released: {string.Join(", ", released)}");
+        return 0;
     }
 
     private static async Task<int> Toggle(string? configPath)

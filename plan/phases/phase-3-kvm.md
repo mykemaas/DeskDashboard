@@ -171,14 +171,18 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 **On this PC (2026-11-25):** connected over WebSockets; through a Pi app restart it fell back to HTTP and reconnected 8 s after the app's first frame. **Hotkey Home → Work confirmed in 4.1 s, Work → Home in 3.7 s** (simulated keypresses, ending on Home). Footprint: **25 MB private, 80 MB working set, 0.23 % of one core idle**.
 
-### 3.9 `install-agent.ps1` and both PCs
+### 3.9 `install-agent.ps1`, agent download from the admin site, both PCs
+
+**Why:** each PC needs the agent installed without admin rights, and getting it onto the Work laptop should be a download from the admin site rather than copying files around.
 
 **Steps:**
-- [ ] Publish single-file, self-contained `win-x64`.
-- [ ] `deploy/scripts/install-agent.ps1 [-ConfigPath <downloaded appsettings.json>] [-Update] [-Uninstall]`: copy to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`, place the config, register a Task Scheduler task (at logon, current user, restart every 1 min on failure), start it. No admin rights. Fallback if Task Scheduler is blocked by policy: a Startup-folder shortcut.
-- [ ] Install on Home (this PC), then on Work (you copy the zip and config over; the Work laptop may have corporate restrictions, see R28).
+- [ ] Publish single-file, self-contained `win-x64` (compressed), so the PCs need no .NET install.
+- [ ] `deploy.ps1` also publishes the agent and copies `KvmAgent.exe` and `install-agent.ps1` to the Pi (`/opt/deskdashboard/agent/`).
+- [ ] **Admin KVM page: "Download agent package"** per PC: a zip built on the fly with `KvmAgent.exe`, `install-agent.ps1`, that PC's `appsettings.json` (URL, token, devices) and a short README. Admin cookie only (it holds the token). The agent version is shown on the page.
+- [ ] `deploy/scripts/install-agent.ps1 [-ConfigPath <appsettings.json>] [-Update] [-Uninstall]`: defaults to the `appsettings.json` next to it; `Unblock-File` (downloaded files carry the mark of the web); copies to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`, puts the config in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\`, registers a Task Scheduler task (at logon, current user, restart every 1 min on failure), starts it. No admin rights. Fallback if Task Scheduler is blocked by policy: a Startup-folder shortcut.
+- [ ] Install on Home (this PC), then on Work from the admin site's download (the Work laptop may have corporate restrictions, see R28).
 
-**Done when:** both agents start at logon and show as online on the panel.
+**Done when:** both agents start at logon and show as online on the panel, and the Work install needed nothing but the admin site.
 
 ### 3.10 On the panel, and the exit test
 
@@ -216,6 +220,7 @@ Machines stay a config list in port order; the admin page edits them in place ra
 ## Notes and surprises
 
 - **.NET 10's cookie handler returns 401 for API endpoints** (3.3) instead of redirecting to `/login`, so an anonymous `GET /api/v1/kvm/state` is 401 even through the cookie side of `AgentOrCookie`. Pages and the screenshot image still redirect.
+- **Stuck modifier keys after a hotkey switch** (3.8, found by you): the switch fired on the hotkey's key-*down*, so if Ctrl/Alt/Win were still held when the KVM moved the keyboard (~2.5 s later), Home never got their key-ups and Windows kept them down until they were pressed again. The agent now waits until the hotkey's keys are released (up to 3 s) before asking the Pi to switch, and when the KVM's keyboard arrives back it sends key-up for any modifier still marked down (with an unassigned key first, so a released Win doesn't open the Start menu). Also on demand: tray \"Release stuck keys\" and `KvmAgent release-keys`. Checked with simulated stuck Ctrl and Win, and a hotkey held for 1.5 s (switched after the release, confirmed, nothing left down).
 - **The hotkey's own confirmation deadlocked** (3.8): SignalR runs one hub call per connection at a time by default, so Home's "keyboard left" report queued behind Home's `Toggle`, which was waiting for exactly that report: every hotkey switch ended `Unconfirmed` after 5 s although the KVM had switched. The hub now allows 2 parallel calls per client (`MaximumParallelInvocationsPerClient`); a regression test fails without it.
 - **SignalR client 10.0.0 has a DoS advisory** (GHSA-334f-vvp4-7g6p, CVE-2026-70159; fixed in 10.0.13). `ExtensionsVersion` moved to 10.0.13 for all projects (matching the Pi's runtime); `TimeProvider.Testing` stays 10.0.0 (separate versioning).
 - **Test hosts shared `kvm-state.json`** (3.3): with no `StorageOptions` configured, DI's default `DataDir` is the same for every test app. Each test now sets its own temp dir.

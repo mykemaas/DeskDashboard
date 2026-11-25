@@ -74,6 +74,9 @@ public sealed class AgentCore : IAsyncDisposable
     /// <summary>Raised after every send attempt (the tray icon).</summary>
     public event EventHandler? StatusChanged;
 
+    /// <summary>The KVM's keyboard or mouse just arrived on this PC (it was absent). Used to release stuck keys.</summary>
+    public event EventHandler? InputArrived;
+
     public async Task StartAsync(CancellationToken ct = default)
     {
         _presence = await _detector.DetectAsync(ct);
@@ -112,7 +115,9 @@ public sealed class AgentCore : IAsyncDisposable
     {
         if (!_started) return;
         _displayOn = true;
+        var before = _presence;
         _presence = await _detector.DetectAsync(_stop.Token);
+        if (_presence.Any && !before.Any) InputArrived?.Invoke(this, EventArgs.Empty);
         await SendAsync(ReportReason.Resume, _stop.Token);
     }
 
@@ -130,7 +135,9 @@ public sealed class AgentCore : IAsyncDisposable
     {
         var now = await _detector.DetectAsync(ct);
         var changed = now.KeyboardPresent != _presence.KeyboardPresent || now.MousePresent != _presence.MousePresent;
+        var arrived = now.Any && !_presence.Any;
         _presence = now;
+        if (arrived) InputArrived?.Invoke(this, EventArgs.Empty);
         if (changed)
         {
             _logger.LogInformation("KVM input {State} ({Matched})", now.Any ? "present" : "absent", string.Join(", ", now.Matched));

@@ -28,10 +28,11 @@ internal sealed class TrayIcon : IDisposable
     private readonly Dictionary<TrayState, Icon> _icons = [];
     private TrayState? _shown;
 
-    public TrayIcon(Action switchKvm, Action sendTest, string configFolder, string logFolder)
+    public TrayIcon(Action switchKvm, Action sendTest, Action releaseKeys, string configFolder, string logFolder)
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("Switch KVM", null, (_, _) => switchKvm());
+        menu.Items.Add("Release stuck keys", null, (_, _) => releaseKeys());
         menu.Items.Add("Send test report", null, (_, _) => sendTest());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Open config folder", null, (_, _) => Open(configFolder));

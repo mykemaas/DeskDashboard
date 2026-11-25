@@ -150,6 +150,28 @@ public sealed class AgentCoreTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Input_arriving_raises_the_event_once_and_leaving_does_not()
+    {
+        var arrived = 0;
+        _core.InputArrived += (_, _) => Interlocked.Increment(ref arrived);
+        await _core.StartAsync();
+
+        _detector.Present = true;
+        _core.OnDevicesChanged();
+        await Advance(TimeSpan.FromSeconds(1.2));
+        Assert.Equal(1, arrived);
+
+        _detector.Present = false;
+        _core.OnDevicesChanged();
+        await Advance(TimeSpan.FromSeconds(1.2));
+        Assert.Equal(1, arrived);
+
+        _detector.Present = true; // back while asleep
+        await _core.OnResumeAsync();
+        Assert.Equal(2, arrived);
+    }
+
+    [Fact]
     public async Task Nothing_is_sent_before_startup()
     {
         _core.OnDevicesChanged();
