@@ -1,0 +1,42 @@
+{
+  "Id": "sc2-cheats",
+  "Name": "StarCraft II Cheats",
+  "Match": { "Process": "SC2_x64.exe", "Mode": "Foreground" },
+  "Priority": 50,
+  "Game": true,
+  "HeaderNote": "Cheats disable achievements",
+  "Groups": [
+    { "Name": "Combat", "Buttons": [
+      { "Id": "god",  "Label": "God mode",     "Icon": "shield", "Action": { "Chat": "TerribleTerribleDamage" }, "Toggle": true },
+      { "Id": "fog",  "Label": "No fog",       "Icon": "eye",    "Action": { "Chat": "TookTheRedPill" },         "Toggle": true },
+      { "Id": "cool", "Label": "No cooldowns", "Icon": "bolt",   "Action": { "Chat": "HanShotFirst" },           "Toggle": true },
+      { "Id": "heal", "Label": "Fast heal",    "Icon": "heart",  "Action": { "Chat": "ImADoctorNotARoachJim" },  "Toggle": true }
+    ]},
+    { "Name": "Economy", "Buttons": [
+      { "Id": "min",    "Label": "+5000 minerals", "Icon": "gem",   "Action": { "Chat": "SpectralTiger" } },
+      { "Id": "gas",    "Label": "+5000 gas",      "Icon": "fuel",  "Action": { "Chat": "RealMenDrillDeep" } },
+      { "Id": "both",   "Label": "+5000 both",     "Icon": "coins", "Action": { "Chat": "WhoRunBartertown" } },
+      { "Id": "free",   "Label": "Free units",     "Icon": "tag",   "Action": { "Chat": "MoreDotsMoreDots" },    "Toggle": true },
+      { "Id": "supply", "Label": "No supply",      "Icon": "house", "Action": { "Chat": "Bunker55AliveInside" }, "Toggle": true }
+    ]},
+    { "Name": "Tech", "Buttons": [
+      { "Id": "tech", "Label": "All tech",     "Icon": "tree",  "Action": { "Chat": "SoSayWeAll" } },
+      { "Id": "upg",  "Label": "All upgrades", "Icon": "up",    "Action": { "Chat": "IAmIronMan" } },
+      { "Id": "fast", "Label": "Fast build",   "Icon": "clock", "Action": { "Chat": "CatFoodForPrawnGuns" }, "Toggle": true }
+    ]},
+    { "Name": "Game", "Buttons": [
+      { "Id": "win",   "Label": "Win now",             "Icon": "trophy",   "Action": { "Chat": "WhatIsBestInLife" }, "Confirm": true, "Style": "Danger" },
+      { "Id": "lose",  "Label": "Lose now",            "Icon": "flag",     "Action": { "Chat": "LetsJustBugOutAndCallItEven" }, "Confirm": true, "Style": "Danger" },
+      { "Id": "nowin", "Label": "Keep playing",        "Icon": "infinity", "Action": { "Chat": "TyuHasLeftTheGame" } },
+      { "Id": "nodef", "Label": "Never lose",          "Icon": "life",     "Action": { "Chat": "NeverGiveUpNeverSurrender" } },
+      { "Id": "song",  "Label": "Terran Up the Night", "Icon": "music",    "Action": { "Chat": "OverEngineeredCodPiece" } }
+    ]},
+    { "Name": "Story", "Buttons": [
+      { "Id": "credits",  "Label": "+5M credits",  "Icon": "coins", "Action": { "Chat": "WhySoSerious" } },
+      { "Id": "missions", "Label": "All missions", "Icon": "map",   "Action": { "Chat": "LeaveYourSleep" } },
+      { "Id": "research", "Label": "All research", "Icon": "flask", "Action": { "Chat": "HoradricCube" } },
+      { "Id": "cine",     "Label": "Cinematics",   "Icon": "film",  "Action": { "Chat": "EyeOfSauron" } },
+      { "Id": "news",     "Label": "UNN news",     "Icon": "tv",    "Action": { "Chat": "StayClassyMarSara" } }
+    ]}
+  ]
+}

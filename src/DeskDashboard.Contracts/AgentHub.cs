@@ -27,8 +27,11 @@ public interface IAgentHub
     /// <summary>The PC's launchers in panel order (Phase 4), on connect and when launchers.json changes.</summary>
     Task Launchers(LauncherListDto launchers);
 
-    /// <summary>One launcher icon, sent once per hash.</summary>
+    /// <summary>One launcher or panel-button icon, sent once per hash.</summary>
     Task Icon(IconDto icon);
+
+    /// <summary>The PC's active context profile (Phase 5), on connect and on every change; icons it uses come first.</summary>
+    Task ActiveProfile(ActiveProfileDto active);
 }
 
 /// <summary>Pi → agent calls over the SignalR hub: state pushes, and commands the PC answers (client results).</summary>
@@ -51,4 +54,11 @@ public interface IAgentClient
 
     /// <summary>Runs the launcher with this id from the PC's own list. Unknown ids are refused.</summary>
     Task<CommandResult> Launch(string launcherId);
+
+    /// <summary>
+    /// A context-panel button was tapped (Phase 5). The PC re-checks that the profile is still active (and, for a
+    /// Foreground profile, still in front) before it sends anything: <see cref="CommandOutcome.NotActive"/> or
+    /// <see cref="CommandOutcome.NotForeground"/> otherwise.
+    /// </summary>
+    Task<CommandResult> InvokeButton(string profileId, string buttonId);
 }

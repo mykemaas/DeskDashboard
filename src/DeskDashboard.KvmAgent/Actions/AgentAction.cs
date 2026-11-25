@@ -18,6 +18,16 @@ public sealed record AgentAction(ActionKind Kind, string Value, IReadOnlyList<Ag
 
     public static AgentAction Launch(string launcherId) => new(ActionKind.Launch, launcherId, [], ActionOptions.Default);
 
+    /// <summary>Whether the action types into the foreground window (Keys, Text, Chat, or a Multi containing one).</summary>
+    public bool SendsInput => Kind is ActionKind.Keys or ActionKind.Text or ActionKind.Chat || Steps.Any(s => s.SendsInput);
+
+    /// <summary>The same action with every Keys/Text/Chat step sent as scan codes (profiles marked "Game").</summary>
+    public AgentAction WithScanCodes() => this with
+    {
+        Options = Kind is ActionKind.Keys or ActionKind.Text or ActionKind.Chat ? Options with { UseScanCodes = true } : Options,
+        Steps = Steps.Select(s => s.WithScanCodes()).ToList(),
+    };
+
     /// <summary>Parses one action, or returns why not.</summary>
     public static (AgentAction? Action, string? Error) Parse(JsonElement e, int depth = 0)
     {
@@ -74,8 +84,12 @@ public sealed record AgentAction(ActionKind Kind, string Value, IReadOnlyList<Ag
     }
 }
 
-/// <summary>Per-action options (plan/11 § Action types). Focus options arrive with Phase 5's panels.</summary>
-public sealed record ActionOptions(int DelayMs, bool UseScanCodes, int CharDelayMs, int OpenDelayMs, string OpenKey, string SubmitKey)
+/// <summary>
+/// Per-action options (plan/11 § Action types). The focus options are applied by the context-panel service, not the
+/// runner: <c>"Focus": "Profile"</c> brings the profile's window forward first; <c>RestoreFocus</c> gives focus back.
+/// </summary>
+public sealed record ActionOptions(int DelayMs, bool UseScanCodes, int CharDelayMs, int OpenDelayMs, string OpenKey, string SubmitKey,
+    bool FocusProfile = false, bool RestoreFocus = false, int FocusSettleMs = 150)
 {
     public static readonly ActionOptions Default = new(0, false, 10, 80, "Enter", "Enter");
 
@@ -85,13 +99,17 @@ public sealed record ActionOptions(int DelayMs, bool UseScanCodes, int CharDelay
             e.TryGetProperty(name, out var v) && v.TryGetInt32(out var i) ? Math.Clamp(i, 0, max) : fallback;
         string Str(string name, string fallback) =>
             e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()! : fallback;
+        bool Flag(string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
         return new ActionOptions(
             Int("DelayMs", 0, 2000),
-            e.TryGetProperty("UseScanCodes", out var sc) && sc.ValueKind == JsonValueKind.True,
+            Flag("UseScanCodes"),
             Int("CharDelayMs", 10, 500),
             Int("OpenDelayMs", 80, 2000),
             Str("OpenKey", "Enter"),
-            Str("SubmitKey", "Enter"));
+            Str("SubmitKey", "Enter"),
+            Str("Focus", "").Equals("Profile", StringComparison.OrdinalIgnoreCase),
+            Flag("RestoreFocus"),
+            Int("FocusSettleMs", 150, 2000));
     }
 }
 

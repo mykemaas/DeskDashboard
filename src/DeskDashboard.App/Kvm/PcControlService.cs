@@ -79,6 +79,9 @@ public sealed class PcControlService(
     public Task<CommandResult> LaunchAsync(string? machineId, string launcherId, CancellationToken ct = default) =>
         SendAsync(machineId, $"launch {launcherId}", c => c.Launch(launcherId), ct, log: true);
 
+    public Task<CommandResult> InvokeButtonAsync(string? machineId, string profileId, string buttonId, CancellationToken ct = default) =>
+        SendAsync(machineId, $"panel {profileId}/{buttonId}", c => c.InvokeButton(profileId, buttonId), ct, log: true);
+
     private async Task<CommandResult> SendAsync(string? machineId, string what, Func<IAgentClient, Task<CommandResult>> call,
         CancellationToken ct, bool log = false)
     {

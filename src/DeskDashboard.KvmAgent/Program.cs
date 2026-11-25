@@ -5,6 +5,7 @@ using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Audio;
 using DeskDashboard.KvmAgent.Editor;
 using DeskDashboard.KvmAgent.Launchers;
+using DeskDashboard.KvmAgent.Panels;
 using Microsoft.Extensions.Logging;
 
 namespace DeskDashboard.KvmAgent;
@@ -43,9 +44,10 @@ public static class Program
                 "install" => InstallCli(configPath, start: !args.Contains("--no-start")),
                 "uninstall" => UninstallCli(args.Contains("--remove-config")),
                 "launchers" => ListLaunchers(configPath, Opt("--icons")),
-                "editor" => OpenEditorStandalone(configPath),
+                "editor" => OpenEditorStandalone(configPath, Positional(args) == "panels"),
                 "launch" => LaunchOne(configPath, Positional(args)),
                 "volume" => Volume(Positional(args)),
+                "panels" => Panels(configPath, args.Contains("--watch")),
                 _ => Help(),
             };
         }
@@ -79,7 +81,10 @@ public static class Program
               KvmAgent.exe launchers       list this PC's launchers (launchers.json next to the config)
                 [--icons folder]           and save their icons there as PNGs
               KvmAgent.exe launch <id>     run one of them, as the panel would
-              KvmAgent.exe editor          open the Launchers & Panels editor (also in the tray menu)
+              KvmAgent.exe editor [panels] open the Launchers & Panels editor (also in the tray menu)
+              KvmAgent.exe panels          list this PC's context-panel profiles (panels.json next to the config)
+                [--watch]                  and print the active profile, foreground window and microphone users
+                                           as they change (Ctrl+C to stop)
 
               --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
                                            then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
@@ -128,7 +133,14 @@ public static class Program
         var actions = new ActionRunner(shell, new InputSender(), shell, audio);
         var publisher = new LauncherPublisher(launchers, pi.PushAsync, logger: logger);
         launchers.Changed += (_, _) => _ = publisher.PublishAsync(allIcons: false);
-        pi.RegisterCommands(new AgentCommandHandler(audio, actions));
+        // Context panels (Phase 5): panels.json beside launchers.json; matching stays on this PC.
+        using var panels = new PanelStore(Path.GetDirectoryName(path)!, logger);
+        using var panelService = new PanelService(panels, new Win32WindowSystem(), new RegistryMicUsage(), actions, pi.PushAsync, logger);
+        pi.RegisterCommands(new AgentCommandHandler(audio, actions, panelService));
+        // On the UI thread (it has the message loop the hook needs): re-check at once when the foreground window changes.
+        using var foregroundHook = new ForegroundHook(panelService.Poke);
+        if (!foregroundHook.Installed) logger.LogWarning("No foreground hook; context panels follow the 500 ms scan only");
+        panelService.Start();
         using var window = new AgentWindow(core, logger);
         window.Start();
 
@@ -137,7 +149,7 @@ public static class Program
         void OpenEditor()
         {
             if (editor is { IsDisposed: false }) { editor.WindowState = FormWindowState.Normal; editor.Activate(); return; }
-            editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName);
+            editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName, panels, actions);
             editor.Show();
         }
         void RefreshTray()
@@ -205,6 +217,7 @@ public static class Program
         {
             if (audio is not null) await audio.PushNowAsync(force: true);
             await publisher.PublishAsync(allIcons: true);
+            await panelService.PublishAsync();
             if (!core.Started) return; // StartAsync sends the first report itself
             try { await core.ReportNowAsync(ReportReason.Startup, CancellationToken.None); }
             catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }
@@ -357,13 +370,18 @@ public static class Program
 #pragma warning restore WFO5001
     }
 
-    private static int OpenEditorStandalone(string? configPath)
+    private static int OpenEditorStandalone(string? configPath, bool panelsPage)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         UseSystemTheme();
         var (options, _, _) = AgentOptions.Load(configPath);
         using var store = LauncherStoreFor(configPath);
-        Application.Run(new LauncherEditorForm(store, new ShellLauncher(store, new WindowsShellOps()), options?.DisplayName ?? Environment.MachineName));
+        using var panels = new PanelStore(Path.GetDirectoryName(store.Path)!);
+        var shell = new ShellLauncher(store, new WindowsShellOps());
+        var runner = new ActionRunner(shell, new InputSender(), shell, null);
+        var form = new LauncherEditorForm(store, shell, options?.DisplayName ?? Environment.MachineName, panels, runner);
+        if (panelsPage) form.ShowPanelsPage();
+        Application.Run(form);
         return 0;
     }
 
@@ -374,6 +392,50 @@ public static class Program
         var r = new ShellLauncher(store, new WindowsShellOps()).LaunchAsync(id, CancellationToken.None).GetAwaiter().GetResult();
         Console.WriteLine($"{r.Outcome}{(r.Message is { } m ? $": {m}" : "")}");
         return r.Ok ? 0 : 3;
+    }
+
+    private static int Panels(string? configPath, bool watch)
+    {
+        var (_, path, tried) = AgentOptions.Load(configPath);
+        var dir = path is null ? Path.GetDirectoryName(tried[0])! : Path.GetDirectoryName(path)!;
+        using var store = new PanelStore(dir, watch: watch);
+        Console.WriteLine($"{store.Path}: {store.Profiles.Count} profile(s){(store.LastError is { } e ? $"; NOT LOADED: {e}" : "")}");
+        foreach (var p in store.Profiles)
+        {
+            var m = p.Match;
+            Console.WriteLine($"  {p.Id,-16} {p.Name,-22} {m.Process} {m.Mode}{(m.WindowTitle is { } t ? $" title /{t}/" : "")}{(m.MicInUse ? " +mic" : "")} priority {p.Priority}{(p.Game ? " game" : "")}, {p.AllGroups.Sum(g => g.Buttons.Count)} button(s)");
+        }
+        if (!watch) return 0;
+
+        var windows = new Win32WindowSystem();
+        var mic = new RegistryMicUsage();
+        var runner = new ActionRunner(new NoLaunchers(), new InputSender(), new NoLaunchers(), null);
+        using var service = new PanelService(store, windows, mic, runner, (method, payload) =>
+        {
+            if (payload is ActiveProfileDto a) Console.WriteLine($"{DateTime.Now:HH:mm:ss.f} -> Pi: {(a.Profile is { } p ? $"{p.Id} ({p.Name}, {p.AllButtons.Count()} buttons)" : "no profile")}");
+            else if (payload is IconDto i) Console.WriteLine($"{DateTime.Now:HH:mm:ss.f} -> Pi: icon {i.Hash} ({i.Png.Length / 1024.0:0.0} KB)");
+            return Task.CompletedTask;
+        });
+        Console.WriteLine("Watching (the foreground window and microphone users print when they change). Ctrl+C to stop.");
+        service.Start();
+        string? lastFg = null, lastMic = null;
+        while (true)
+        {
+            var (_, fg) = windows.Scan();
+            var fgText = fg is null ? "none" : $"{fg.Process} \"{fg.Title}\"{(fg.PackageFamily is { } pf ? $" [{pf}]" : "")}";
+            if (fgText != lastFg) Console.WriteLine($"{DateTime.Now:HH:mm:ss.f}    foreground: {lastFg = fgText}");
+            var m = mic.Read();
+            var micText = m.Any ? string.Join(", ", m.Exes.Concat(m.Packages)) : "nobody";
+            if (micText != lastMic) Console.WriteLine($"{DateTime.Now:HH:mm:ss.f}    microphone: {lastMic = micText}");
+            Thread.Sleep(250);
+        }
+    }
+
+    /// <summary>The CLI's watch mode never runs buttons; launchers and URLs are refused.</summary>
+    private sealed class NoLaunchers : ILauncherRunner, IUrlOpener
+    {
+        public Task<CommandResult> LaunchAsync(string launcherId, CancellationToken ct) => Task.FromResult(new CommandResult(CommandOutcome.Refused));
+        public CommandResult Open(string url) => new(CommandOutcome.Refused);
     }
 
     private static int Volume(string? arg) => Task.Run(() =>

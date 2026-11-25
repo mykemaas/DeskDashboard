@@ -1,0 +1,195 @@
+<!-- The context panel's content (plan/design/02-components.md § Context panel, § Tile; mockups 05, 05b, 06): a 40 px
+     header (minimise, name, PC chip, tabs, note or hint, page) and the tiles sharing the width. Placement, the slide
+     and swipes are ContextLayer's. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:cp="using:DeskDashboard.Core.ContextPanels"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.App.Views.ContextPanelView"
+             x:DataType="cp:ContextPanelViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.ptile">
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+      <Setter Property="CornerRadius" Value="18" />
+      <Setter Property="Padding" Value="8" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Setter Property="Transitions">
+        <Transitions>
+          <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.09" />
+        </Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button.ptile:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="Button.ptile:pressed">
+      <Setter Property="RenderTransform" Value="scale(0.97)" />
+    </Style>
+    <Style Selector="Button.ptile:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+    </Style>
+    <Style Selector="Button.ptile.positive /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="#5534D399" />
+    </Style>
+    <Style Selector="Button.ptile.ok /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource OkBrush}" />
+    </Style>
+    <Style Selector="Button.ptile.fail /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource WarnBrush}" />
+    </Style>
+    <!-- Armed (first tap on a Confirm button): filled danger, white "Tap again to …" -->
+    <Style Selector="Button.ptile.armed /template/ ContentPresenter#PART_ContentPresenter, Button.ptile.armed:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.ticon">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.ticon.danger">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.ticon.positive">
+      <Setter Property="Foreground" Value="{DynamicResource OkBrush}" />
+    </Style>
+    <Style Selector=":is(Control).home">
+      <Setter Property="(TextElement.Foreground)" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector=":is(Control).work">
+      <Setter Property="(TextElement.Foreground)" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.home">
+      <Setter Property="Foreground" Value="{DynamicResource HomeBrush}" />
+    </Style>
+    <Style Selector="ui|LineIcon.work">
+      <Setter Property="Foreground" Value="{DynamicResource WorkBrush}" />
+    </Style>
+    <!-- Tabs: 40 px, at least 56 wide, 16/600; selected = accent fill with Bg text -->
+    <Style Selector="Button.ptab">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="MinWidth" Value="56" />
+      <Setter Property="Padding" Value="14,0" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.ptab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+    </Style>
+    <Style Selector="Button.ptab.sel.home /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource HomeBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
+    </Style>
+    <Style Selector="Button.ptab.sel.work /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource WorkBrush}" />
+      <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
+    </Style>
+    <Style Selector="Button.min">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.min:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="40,*" RowSpacing="12">
+    <!-- Header -->
+    <Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto" ColumnSpacing="14">
+      <Button Grid.Column="0" Classes="min" Name="MinimiseButton">
+        <ui:LineIcon Width="22" Height="22" Data="{DynamicResource IconChevR}" Foreground="{DynamicResource TextBrush}" />
+      </Button>
+      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="320"
+                 TextTrimming="CharacterEllipsis" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <ui:LineIcon Width="16" Height="16" Data="{DynamicResource IconMonitor}"
+                     Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+        <TextBlock Text="{Binding MachineName}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
+                   Classes.home="{Binding HomeAccent}" Classes.work="{Binding !HomeAccent}" />
+      </StackPanel>
+      <ItemsControl Grid.Column="3" ItemsSource="{Binding Tabs}" IsVisible="{Binding HasTabs}" Margin="6,0,0,0">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="cp:ContextPanelTab">
+            <Button Classes="ptab" Classes.sel="{Binding Selected}"
+                    Classes.home="{Binding $parent[UserControl].((cp:ContextPanelViewModel)DataContext).HomeAccent}"
+                    Classes.work="{Binding !$parent[UserControl].((cp:ContextPanelViewModel)DataContext).HomeAccent}"
+                    Content="{Binding Name}" Click="OnTabClick" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <TextBlock Grid.Column="4" Text="{Binding HeaderNote}" IsVisible="{Binding HeaderNote, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 FontSize="13" Foreground="{DynamicResource WarnBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+      <TextBlock Grid.Column="4" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
+                 FontSize="13" Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="300" />
+      <TextBlock Grid.Column="5" Text="{Binding PageText}" IsVisible="{Binding HasPages}" FontSize="15"
+                 Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+    </Grid>
+
+    <!-- Tiles share the width equally, 12 px gaps -->
+    <ItemsControl Grid.Row="1" ItemsSource="{Binding Tiles}" Name="TileList">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <ui:EqualRow Spacing="12" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="cp:ContextPanelTile">
+          <Button Classes="ptile" Classes.positive="{Binding IsPositive}" Classes.ok="{Binding IsOk}" Classes.fail="{Binding IsFail}"
+                  Classes.armed="{Binding Armed}" Click="OnTileClick">
+            <Panel>
+              <!-- Face: icon over label -->
+              <StackPanel Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !Armed}">
+                <Panel Width="44" Height="44" HorizontalAlignment="Center">
+                  <ui:LineIcon Classes="ticon" Classes.danger="{Binding IsDanger}" Classes.positive="{Binding IsPositive}" Width="40" Height="40"
+                               Data="{Binding IconKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+                  <Image Source="{Binding IconBitmap}" IsVisible="{Binding HasBitmap}" Width="44" Height="44" Stretch="Uniform" />
+                  <TextBlock Text="{Binding IconText}" IsVisible="{Binding HasText}" FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Panel>
+                <TextBlock Text="{Binding Label}" FontSize="16" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+                           TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Text="{Binding ArmedText}" IsVisible="{Binding Armed}" Foreground="White" FontSize="17" FontWeight="SemiBold"
+                         TextAlignment="Center" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <!-- Toggle badge: top left, 10 px, outlined -->
+              <Border IsVisible="{Binding Toggle}" HorizontalAlignment="Left" VerticalAlignment="Top" BorderThickness="1" CornerRadius="5"
+                      BorderBrush="{DynamicResource Text3Brush}" Padding="5,1" Margin="2">
+                <TextBlock Text="TOGGLE" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Text2Brush}" LetterSpacing="0.6" />
+              </Border>
+              <!-- ✓ / ⚠ corner badge for 1.5 s -->
+              <Border Width="22" Height="22" CornerRadius="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Background="{DynamicResource OkBrush}" IsVisible="{Binding IsOk}">
+                <ui:LineIcon Width="14" Height="14" StrokeThickness="3" Data="{DynamicResource IconCheck}" Foreground="#003311" />
+              </Border>
+              <Border Width="22" Height="22" CornerRadius="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Background="{DynamicResource WarnBrush}" IsVisible="{Binding IsFail}">
+                <ui:LineIcon Width="14" Height="14" StrokeThickness="2.5" Data="{DynamicResource IconAlert}" Foreground="#2A1F00" />
+              </Border>
+            </Panel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Grid>
+</UserControl>

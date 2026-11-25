@@ -1,0 +1,124 @@
+@page "/panels"
+@using DeskDashboard.Contracts
+@using DeskDashboard.Core.ContextPanels
+@using DeskDashboard.Core.Kvm
+@using DeskDashboard.Core.PcControl
+@using DeskDashboard.Core.Settings
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject ContextPanelState Panels
+@inject IKvmState Kvm
+@inject IPcControl Pc
+@inject SettingsStore Store
+@inject IOptionsMonitor<ContextPanelOptions> Options
+@inject ISnackbar Snackbar
+
+<PageTitle>Context panels · DeskDashboard</PageTitle>
+<MudText Typo="Typo.h4" GutterBottom="true">Context panels</MudText>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
+    Each PC decides which panel is active: its profiles are set up on that PC (tray icon → Launchers &amp; Panels… → Panels),
+    and window titles never leave the PC. The panel shows the active profile of the PC that has the KVM.
+</MudText>
+
+<MudPaper Outlined="true" Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" GutterBottom="true">On the panel</MudText>
+    <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary" Label="Show context panels" />
+    <MudSwitch T="bool" @bind-Value="_autoShow" Color="Color.Primary" Disabled="!_enabled"
+               Label="Slide the panel in (off: show only its edge tab; tap it to open)" />
+    <MudText Typo="Typo.body2" Class="mt-3 mb-1">Width</MudText>
+    <MudRadioGroup T="ContextPanelWidth" @bind-Value="_width" Disabled="!_enabled">
+        <MudRadio Value="ContextPanelWidth.Wide" Color="Color.Primary">Wide (everything but the clock)</MudRadio>
+        <MudRadio Value="ContextPanelWidth.Half" Color="Color.Primary">Half</MudRadio>
+        <MudRadio Value="ContextPanelWidth.Full" Color="Color.Primary">Full</MudRadio>
+    </MudRadioGroup>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" OnClick="SaveAsync">Save</MudButton>
+</MudPaper>
+
+@foreach (var m in Kvm.Current.Machines)
+{
+    var machine = m;
+    var profile = Panels.Get(machine.Id);
+    var selected = string.Equals(Kvm.Current.SelectedMachineId, machine.Id, StringComparison.OrdinalIgnoreCase);
+    <MudPaper Outlined="true" Class="pa-4 mb-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3" Class="mb-2" Wrap="Wrap.Wrap">
+            <MudText Typo="Typo.h6">@machine.DisplayName</MudText>
+            <MudChip T="string" Size="Size.Small" Color="@(machine.Online ? Color.Success : Color.Default)">@(machine.Online ? "Online" : machine.Power == MachinePowerState.Asleep ? "Asleep" : "Offline")</MudChip>
+            @if (selected)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">Has the KVM</MudChip>
+            }
+        </MudStack>
+        @if (profile is null)
+        {
+            <MudText Typo="Typo.body2" Color="Color.Secondary">No app with a panel is active@(machine.Online ? "" : " (the PC isn't connected)").</MudText>
+        }
+        else
+        {
+            <MudText Typo="Typo.body1" Class="mb-1"><b>@profile.Name</b> <span class="text-secondary">(@profile.Id)</span>@(selected ? " · on the panel now" : "")</MudText>
+            @if ((profile.HeaderNote ?? profile.Hint) is { } note)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@note</MudText>
+            }
+            @foreach (var g in profile.Groups)
+            {
+                var group = g;
+                @if (!string.IsNullOrEmpty(group.Name))
+                {
+                    <MudText Typo="Typo.subtitle2" Class="mt-2">@group.Name</MudText>
+                }
+                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mt-1">
+                    @foreach (var b in group.Buttons)
+                    {
+                        var button = b;
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="!machine.Online"
+                                   Color="@(button.Style switch { PanelButtonStyle.Danger => Color.Error, PanelButtonStyle.Positive => Color.Success, _ => Color.Default })"
+                                   OnClick="() => TestAsync(machine.Id, profile.Id, button)">
+                            @button.Label@(button.Toggle ? " (toggle)" : "")
+                        </MudButton>
+                    }
+                </MudStack>
+            }
+            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
+                A test press acts on @machine.DisplayName right away, without the panel's two-tap confirm. Apps that need to be in front
+                answer "not in front" unless they are.
+            </MudText>
+        }
+    </MudPaper>
+}
+
+@code {
+    private bool _enabled;
+    private bool _autoShow;
+    private ContextPanelWidth _width;
+
+    protected override void OnInitialized()
+    {
+        var o = Options.CurrentValue;
+        (_enabled, _autoShow, _width) = (o.Enabled, o.AutoShow, o.Width);
+        Panels.Changed += OnChanged;
+        Kvm.Changed += OnKvmChanged;
+    }
+
+    private void OnChanged(object? sender, string machineId) => InvokeAsync(StateHasChanged);
+
+    private void OnKvmChanged(object? sender, KvmStateDto s) => InvokeAsync(StateHasChanged);
+
+    private async Task SaveAsync()
+    {
+        var result = await Store.SaveSectionAsync(ContextPanelOptions.SectionName,
+            new ContextPanelOptions { Enabled = _enabled, AutoShow = _autoShow, Width = _width });
+        Snackbar.Add(result.Saved ? "Saved. The panel follows it now (slide-in applies to the next panel)." : "Couldn't save.", result.Saved ? Severity.Success : Severity.Error);
+    }
+
+    private async Task TestAsync(string machineId, string profileId, PanelButtonDto button)
+    {
+        var r = await Pc.InvokeButtonAsync(machineId, profileId, button.Id);
+        Snackbar.Add(r.Ok ? $"{button.Label}: sent" : $"{button.Label}: {r.Outcome} {r.Message}", r.Ok ? Severity.Success : Severity.Warning);
+    }
+
+    public void Dispose()
+    {
+        Panels.Changed -= OnChanged;
+        Kvm.Changed -= OnKvmChanged;
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "Id": "zoom-meeting",
+  "Name": "Zoom",
+  "Match": { "Process": "Zoom.exe", "WindowTitle": "^(Zoom Meeting|Zoom Webinar)", "Mode": "WindowExists" },
+  "Priority": 100,
+  "Buttons": [
+    { "Id": "mute",   "Label": "Mute",         "Icon": "mic-off",   "Action": { "Keys": "Alt+A" } },
+    { "Id": "video",  "Label": "Video",        "Icon": "video",     "Action": { "Keys": "Alt+V" } },
+    { "Id": "share",  "Label": "Share",        "Icon": "share",     "Action": { "Keys": "Alt+S" } },
+    { "Id": "chat",   "Label": "Chat",         "Icon": "chat",      "Action": { "Keys": "Alt+H" } },
+    { "Id": "people", "Label": "Participants", "Icon": "users",     "Action": { "Keys": "Alt+U" } },
+    { "Id": "record", "Label": "Record",       "Icon": "record",    "Action": { "Keys": "Alt+R" } },
+    { "Id": "hand",   "Label": "Raise hand",   "Icon": "hand",      "Action": { "Keys": "Alt+Y" } },
+    { "Id": "leave",  "Label": "Leave",        "Icon": "phone-off", "Action": { "Keys": "Alt+Q" }, "Confirm": true, "Style": "Danger" }
+  ]
+}

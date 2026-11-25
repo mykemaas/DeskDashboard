@@ -51,6 +51,7 @@ public sealed class KvmApiTests : IAsyncLifetime
         builder.Services.AddSingleton<IKvmSwitch, KvmSwitchService>();
         builder.Services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
         builder.Services.AddSingleton<AgentConnections>();
+        builder.Services.AddSingleton<DeskDashboard.Core.ContextPanels.ContextPanelState>();
         builder.Services.AddSingleton<DeskDashboard.Core.PcControl.IPcControl>(sp => new PcControlService(
             sp.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<AgentHub, IAgentClient>>(), sp.GetRequiredService<AgentConnections>(),
             sp.GetRequiredService<IKvmState>(), sp.GetRequiredService<DeskDashboard.Core.PcControl.PcControlState>(),
@@ -289,6 +290,8 @@ public sealed class KvmApiTests : IAsyncLifetime
         hub.On<CommandResult>(nameof(IAgentClient.ToggleMute), () => Answer("toggle", CommandResult.Done));
         hub.On<string, CommandResult>(nameof(IAgentClient.Launch), l =>
             Answer($"launch {l}", l == "zoom" ? CommandResult.Done : new CommandResult(CommandOutcome.NotFound, $"No launcher '{l}' on this PC.")));
+        hub.On<string, string, CommandResult>(nameof(IAgentClient.InvokeButton), (p, b) =>
+            Answer($"panel {p}/{b}", p == "zoom-meeting" ? CommandResult.Done : new CommandResult(CommandOutcome.NotActive, "Not active.")));
         await hub.StartAsync();
         await hub.InvokeAsync(nameof(IAgentHub.Report), Report(id, input, ReportReason.Startup));
         return (hub, got);
@@ -367,6 +370,28 @@ public sealed class KvmApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsync("/api/v1/pc/work/volume/30", null)).StatusCode);
 
         Assert.Equal(["volume 30", "mute True", "launch zoom"], got);
+    }
+
+    [Fact]
+    public async Task Active_profiles_arrive_and_buttons_route_to_the_PC()
+    {
+        var (work, got) = await FakeAgent(WorkToken, "work", input: true);
+        await using var _w = work;
+        var panels = _app.Services.GetRequiredService<DeskDashboard.Core.ContextPanels.ContextPanelState>();
+        var zoom = new PanelProfileDto("zoom-meeting", "Zoom", [new PanelGroupDto("", [new PanelButtonDto("mute", "Mute", "mic-off")])]);
+
+        await work.InvokeAsync(nameof(IAgentHub.ActiveProfile), new ActiveProfileDto(zoom));
+        Assert.Equal("zoom-meeting", panels.Get("work")!.Id);
+        await Assert.ThrowsAsync<HubException>(() => work.InvokeAsync(nameof(IAgentHub.ActiveProfile),
+            new ActiveProfileDto(zoom with { Id = "bad id" })));
+
+        Assert.True((await Pc.InvokeButtonAsync(null, "zoom-meeting", "mute")).Ok);
+        var http = await (await Client(HomeToken).PostAsync("/api/v1/pc/work/panel/sc2/win", null)).Content.ReadFromJsonAsync<CommandResult>(Json);
+        Assert.Equal(CommandOutcome.NotActive, http!.Outcome);
+        Assert.Equal(["panel zoom-meeting/mute", "panel sc2/win"], got);
+
+        await work.StopAsync();
+        await WaitUntil(() => panels.Get("work") is null); // offline: no profile
     }
 
     [Fact]

@@ -1,5 +1,7 @@
 using DeskDashboard.Contracts;
+using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Launchers;
+using DeskDashboard.KvmAgent.Panels;
 
 namespace DeskDashboard.KvmAgent.Editor;
 
@@ -7,7 +9,7 @@ namespace DeskDashboard.KvmAgent.Editor;
 /// "Launchers &amp; Panels…" from the tray (plan/05-kvm-agent.md § Program launchers; mockup 10-agent-editor): the PC's
 /// own launcher list. Add by browsing for an exe or .lnk, picking a Start-menu app, or typing a link; edit name,
 /// arguments, "if running" and panel vs. More; reorder (the order is the panel's order); test; save to launchers.json
-/// (the agent pushes the new list to the Pi). Panels arrive in Phase 5.
+/// (the agent pushes the new list to the Pi). The Panels page (<see cref="PanelsPage"/>, Phase 5) edits panels.json.
 /// </summary>
 internal sealed class LauncherEditorForm : Form
 {
@@ -27,16 +29,27 @@ internal sealed class LauncherEditorForm : Form
     private readonly Label _id = new() { AutoSize = true, Dock = DockStyle.Top, ForeColor = SystemColors.GrayText };
     private readonly Label _status = new() { AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 8, 0, 0) };
     private readonly Panel _props = new() { Dock = DockStyle.Fill, Padding = new Padding(14) };
+    private readonly PanelStore? _panelStore;
+    private readonly PanelsPage? _panels;
+    private Control _launchersPage = null!;
+    private ListBox _nav = null!;
     private bool _loading;
     private bool _dirty;
 
-    public LauncherEditorForm(LauncherStore store, ShellLauncher shell, string machineName)
+    public LauncherEditorForm(LauncherStore store, ShellLauncher shell, string machineName, PanelStore? panels = null, ActionRunner? runner = null)
     {
         _store = store;
         _shell = shell;
         _items = [.. store.Launchers];
+        _panelStore = panels;
+        if (panels is not null)
+        {
+            _panels = new PanelsPage(panels, runner) { Visible = false };
+            _panels.Status += (text, warn) => SetStatus(text, warn);
+            panels.Changed += OnPanelStoreChanged;
+        }
         Text = $"Launchers & Panels ({machineName})";
-        Size = new Size(1100, 640);
+        Size = new Size(1240, 720);
         MinimumSize = new Size(900, 480);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.75f);
@@ -56,23 +69,30 @@ internal sealed class LauncherEditorForm : Form
 
     private Control BuildBody()
     {
-        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
-        body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
+        var outer = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        outer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+        outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         body.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 360));
+        _launchersPage = body;
 
         var nav = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, BorderStyle = BorderStyle.None, ItemHeight = 28, DrawMode = DrawMode.OwnerDrawFixed };
-        nav.Items.AddRange(["Launchers", "Panels (coming in Phase 5)"]);
+        nav.Items.AddRange(_panels is null ? ["Launchers"] : ["Launchers", "Panels"]);
         nav.SelectedIndex = 0;
         nav.DrawItem += (_, e) =>
         {
             if (e.Index < 0) return;
             e.DrawBackground();
-            var color = e.Index == 0 ? e.ForeColor : SystemColors.GrayText;
-            TextRenderer.DrawText(e.Graphics, nav.Items[e.Index].ToString(), e.Font, e.Bounds, color, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            TextRenderer.DrawText(e.Graphics, nav.Items[e.Index].ToString(), e.Font, e.Bounds, e.ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
         };
-        nav.SelectedIndexChanged += (_, _) => nav.SelectedIndex = 0; // only Launchers until Phase 5
-        body.Controls.Add(nav, 0, 0);
+        nav.SelectedIndexChanged += (_, _) => ShowPage(nav.SelectedIndex == 1);
+        _nav = nav;
+        outer.Controls.Add(nav, 0, 0);
+        var host = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        host.Controls.Add(body);
+        if (_panels is not null) host.Controls.Add(_panels);
+        outer.Controls.Add(host, 1, 0);
 
         var center = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
         var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
@@ -91,7 +111,7 @@ internal sealed class LauncherEditorForm : Form
         center.Controls.Add(_list);
         center.Controls.Add(toolbar);
         center.Controls.Add(hint);
-        body.Controls.Add(center, 1, 0);
+        body.Controls.Add(center, 0, 0);
 
         _ifRunning.Items.AddRange(["Launch another", "Bring it to the front", "Do nothing"]);
         var props = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, GrowStyle = TableLayoutPanelGrowStyle.AddRows };
@@ -112,7 +132,7 @@ internal sealed class LauncherEditorForm : Form
         props.Controls.Add(_id);
         foreach (Control c in props.Controls) c.Dock = DockStyle.Fill;
         _props.Controls.Add(props);
-        body.Controls.Add(_props, 2, 0);
+        body.Controls.Add(_props, 1, 0);
 
         _name.TextChanged += (_, _) => Edit(l => l with { Name = _name.Text });
         _target.TextChanged += (_, _) => Edit(l => l with { Target = _target.Text });
@@ -120,7 +140,23 @@ internal sealed class LauncherEditorForm : Form
         _ifRunning.SelectedIndexChanged += (_, _) => Edit(l => l with { IfRunning = (IfRunning)Math.Max(0, _ifRunning.SelectedIndex) });
         _onPanel.CheckedChanged += (_, _) => Edit(l => l with { OnPanel = _onPanel.Checked });
         _icon.TextChanged += (_, _) => Edit(l => l with { Icon = string.IsNullOrWhiteSpace(_icon.Text) ? null : _icon.Text });
-        return body;
+        return outer;
+    }
+
+    /// <summary>Opens on the Panels page ("KvmAgent editor panels").</summary>
+    public void ShowPanelsPage()
+    {
+        if (_panels is not null) _nav.SelectedIndex = 1;
+    }
+
+    private void ShowPage(bool panels)
+    {
+        panels &= _panels is not null;
+        _launchersPage.Visible = !panels;
+        if (_panels is not null) _panels.Visible = panels;
+        if (!panels) { SetStatus(_store.Path); return; }
+        if (_panelStore!.LastError is { } error) SetStatus($"{PanelStore.FileName} wasn't loaded: {error}", warn: true);
+        else SetStatus(_panelStore.Path);
     }
 
     private Control BuildBottomBar()
@@ -314,7 +350,14 @@ internal sealed class LauncherEditorForm : Form
         SetStatus("Unsaved changes (Ctrl+S saves)");
     }
 
+    /// <summary>Saves whichever pages have changes; the panels page reports its own status.</summary>
     private void Save()
+    {
+        if (_panels is { Dirty: true } && !_panels.Save()) return;
+        if (_dirty) SaveLaunchers();
+    }
+
+    private void SaveLaunchers()
     {
         if (LauncherStore.Validate(_items) is { } problem)
         {
@@ -336,6 +379,12 @@ internal sealed class LauncherEditorForm : Form
 
     private void Revert()
     {
+        if (_panels is { Visible: true })
+        {
+            _panels.Revert();
+            SetStatus("Reverted to the saved profiles");
+            return;
+        }
         _items.Clear();
         _items.AddRange(_store.Launchers);
         _dirty = false;
@@ -356,15 +405,23 @@ internal sealed class LauncherEditorForm : Form
         });
     }
 
+    private void OnPanelStoreChanged(object? sender, EventArgs e)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        BeginInvoke(() => _panels?.OnStoreChanged());
+    }
+
     private void OnClosing(object? sender, FormClosingEventArgs e)
     {
-        if (!_dirty) return;
-        var answer = MessageBox.Show(this, "Save your changes to the launchers?", Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+        var panelsDirty = _panels?.Dirty == true;
+        if (!_dirty && !panelsDirty) return;
+        var what = _dirty && panelsDirty ? "the launchers and panels" : _dirty ? "the launchers" : "the panels";
+        var answer = MessageBox.Show(this, $"Save your changes to {what}?", Text, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         if (answer == DialogResult.Cancel) { e.Cancel = true; return; }
         if (answer == DialogResult.Yes)
         {
             Save();
-            if (_dirty) e.Cancel = true; // the save failed: stay open to show why
+            if (_dirty || _panels?.Dirty == true) e.Cancel = true; // a save failed: stay open to show why
         }
     }
 
@@ -398,6 +455,7 @@ internal sealed class LauncherEditorForm : Form
         if (disposing)
         {
             _store.Changed -= OnStoreChanged;
+            if (_panelStore is not null) _panelStore.Changed -= OnPanelStoreChanged;
             _icons.Dispose();
         }
         base.Dispose(disposing);

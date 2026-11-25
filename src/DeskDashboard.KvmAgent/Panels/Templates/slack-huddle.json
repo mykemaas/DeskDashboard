@@ -1,0 +1,12 @@
+{
+  "Id": "slack-huddle",
+  "Name": "Slack huddle",
+  "Match": { "Process": "slack.exe", "Mode": "WindowExists", "MicInUse": true },
+  "Priority": 90,
+  "Hint": "Buttons briefly focus Slack",
+  "Buttons": [
+    { "Id": "mute",   "Label": "Mute",   "Icon": "mic-off",   "Action": { "Keys": "Ctrl+Shift+Space", "Focus": "Profile", "RestoreFocus": true } },
+    { "Id": "camera", "Label": "Camera", "Icon": "video",     "Action": { "Keys": "Ctrl+Shift+V",     "Focus": "Profile", "RestoreFocus": true } },
+    { "Id": "leave",  "Label": "Leave",  "Icon": "phone-off", "Action": { "Keys": "Ctrl+Alt+Shift+H", "Focus": "Profile" }, "Confirm": true, "Style": "Danger" }
+  ]
+}

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using DeskDashboard.Contracts;
+using DeskDashboard.Core.ContextPanels;
 using DeskDashboard.Core.Kvm;
 using DeskDashboard.Core.PcControl;
 using Microsoft.AspNetCore.Authentication;
@@ -97,6 +98,11 @@ public static class KvmApi
         pcApi.MapPost("/launch/{launcherId}", (string machineId, string launcherId, IPcControl pc, HttpContext http) =>
             pc.LaunchAsync(Target(machineId), launcherId, http.RequestAborted));
 
+        // Context panels (Phase 5): each PC's active profile, and a button press as if tapped on the panel.
+        app.MapGet("/api/v1/panels", (ContextPanelState panels) => panels.All).RequireAuthorization(ControlPolicy);
+        pcApi.MapPost("/panel/{profileId}/{buttonId}", (string machineId, string profileId, string buttonId, IPcControl pc, HttpContext http) =>
+            pc.InvokeButtonAsync(Target(machineId), profileId, buttonId, http.RequestAborted));
+
         app.MapPost(KvmRoutes.SelectTemplate, (string machineId, HttpContext http, IKvmSwitch kvm) =>
             kvm.SelectAsync(machineId, Caller(http), http.RequestAborted)).RequireAuthorization(ControlPolicy);
 
@@ -115,7 +121,7 @@ public static class KvmApi
 
 /// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
 [Authorize(Policy = KvmApi.AgentPolicy)]
-public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, AgentConnections connections, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, ContextPanelState panels, AgentConnections connections, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
 {
     private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
 
@@ -134,7 +140,10 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcContro
         connections.Remove(MachineId, Context.ConnectionId);
         kvm.AgentDisconnected(MachineId);
         if (kvm.Current.Machines.FirstOrDefault(m => string.Equals(m.Id, MachineId, StringComparison.OrdinalIgnoreCase)) is { Online: false })
+        {
             pc.ClearAudio(MachineId);
+            panels.Clear(MachineId);
+        }
         logger.LogInformation("Agent {Machine} disconnected{Reason}", MachineId, exception is null ? "" : $": {exception.Message}");
         return base.OnDisconnectedAsync(exception);
     }
@@ -153,6 +162,8 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcContro
     public Task Launchers(LauncherListDto launchers) => Check(pc.SetLaunchers(MachineId, launchers));
 
     public Task Icon(IconDto icon) => Check(pc.AddIcon(icon));
+
+    public Task ActiveProfile(ActiveProfileDto active) => Check(panels.Set(MachineId, active));
 
     private static Task Check(string? error) => error is null ? Task.CompletedTask : throw new HubException(error);
 

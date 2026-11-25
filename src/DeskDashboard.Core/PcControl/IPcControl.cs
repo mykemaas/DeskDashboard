@@ -23,6 +23,9 @@ public interface IPcControl
     Task<CommandResult> ToggleMuteAsync(string? machineId, CancellationToken ct = default);
     Task<CommandResult> LaunchAsync(string? machineId, string launcherId, CancellationToken ct = default);
 
+    /// <summary>A context-panel button (Phase 5). The PC checks the profile is still active before acting.</summary>
+    Task<CommandResult> InvokeButtonAsync(string? machineId, string profileId, string buttonId, CancellationToken ct = default);
+
     /// <summary>A PC's audio or launchers changed (machine id). Any thread.</summary>
     event EventHandler<string>? Changed;
 }

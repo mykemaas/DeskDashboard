@@ -46,6 +46,7 @@ public sealed class PcControlsTests
         public Task<CommandResult> SetMuteAsync(string? m, bool muted, CancellationToken ct = default) => Log($"{m ?? DefaultTarget} mute {muted}");
         public Task<CommandResult> ToggleMuteAsync(string? m, CancellationToken ct = default) => Log($"{m ?? DefaultTarget} toggle");
         public Task<CommandResult> LaunchAsync(string? m, string id, CancellationToken ct = default) => Log($"{m ?? DefaultTarget} launch {id}");
+        public Task<CommandResult> InvokeButtonAsync(string? m, string p, string b, CancellationToken ct = default) => Log($"{m ?? DefaultTarget} panel {p}/{b}");
     }
 
     private static LauncherDto L(string id, bool onPanel = true) => new(id, id.ToUpperInvariant(), null, onPanel);

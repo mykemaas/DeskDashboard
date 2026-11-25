@@ -132,16 +132,16 @@ flowchart LR
 
 ## Phase 5: Context panels ([11](11-context-panels.md))
 
-- [ ] Agent: foreground watcher (`SetWinEventHook`) plus `WindowExists` scanning; profile matching with priority and debounce
-- [ ] Agent: `panels.json` with live reload; `Keys` action via `SendInput` (virtual keys and scan codes, sequences with delays); foreground re-check before sending
-- [ ] Agent editor: profiles tab, "create from running app", **key recorder**, icon picker, test button
-- [ ] `Chat` action (Enter → scan-code typing → Enter) and profile **Groups** (tabs on the panel)
-- [ ] Starter templates: **Zoom**, **Microsoft Teams** (meeting, plus incoming call after the spike), VS Code, **StarCraft II Cheats** (all official single-player codes, grouped)
-- [ ] Agent: `MicInUse` match condition (microphone privacy records) and the `"Focus": "Profile"` / `RestoreFocus` action options; refuse with `NotForeground` if focusing fails
-- [ ] Button `Style` (Default, Positive, Danger) in the contracts and on the panel
-- [ ] Contracts and hub: `ActiveProfileChanged`, `ProfilesUpdated` (icons cached by hash), `InvokeButton` → result
-- [ ] Pi: `ContextPanelService`; slide-in panel layer (animation, minimise to edge tab, swipe to dismiss, confirm buttons, paging); wakes the screen
-- [ ] Admin: active-profile view, panel display settings
+- [x] Agent: foreground watcher (`SetWinEventHook`) plus `WindowExists` scanning; profile matching with priority and debounce
+- [x] Agent: `panels.json` with live reload; `Keys` action via `SendInput` (virtual keys and scan codes, sequences with delays); foreground re-check before sending
+- [x] Agent editor: profiles tab, "create from running app", **key recorder**, icon picker, test button
+- [x] `Chat` action (Enter → scan-code typing → Enter) and profile **Groups** (tabs on the panel)
+- [x] Starter templates: **Zoom**, **Microsoft Teams** (meeting; incoming call after the spike), Slack huddle, VS Code, **StarCraft II Cheats** (all official single-player codes, grouped)
+- [x] Agent: `MicInUse` match condition (microphone privacy records) and the `"Focus": "Profile"` / `RestoreFocus` action options; refuse with `NotForeground` if focusing fails
+- [x] Button `Style` (Default, Positive, Danger) in the contracts and on the panel
+- [x] Contracts and hub: `ActiveProfile` (icons sent first, cached by hash), `InvokeButton` → result
+- [x] Pi: context-panel state; slide-in panel layer (animation, minimise to edge tab, swipe to dismiss, confirm buttons, paging). *Waking the screen moves to Phase 6 (no screen-power service yet).*
+- [x] Admin: active-profile view, panel display settings
 - [ ] Spike: SC2 accepts scan-code chat typing from a normal-privilege agent; verify each cheat code in the current client and campaigns
 - [ ] Spike: Teams. Confirm the default shortcuts in new Teams, that `Win+Alt+K` mutes it without focus, that `MicInUse` tracks meetings and calls (including while muted), that focus-and-restore works without visible problems, and find a reliable signal for the incoming-call notification
 - [ ] *(v2 spike)* Zoom and Teams mute and video state via UI Automation

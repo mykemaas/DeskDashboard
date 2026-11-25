@@ -71,6 +71,12 @@ public enum CommandOutcome
 
     /// <summary>Pi side: no answer in time.</summary>
     Timeout,
+
+    /// <summary>Context panels: that profile isn't active on the PC any more (nothing was sent).</summary>
+    NotActive,
+
+    /// <summary>Context panels: the profile's window isn't in front, or couldn't be brought there (nothing was typed).</summary>
+    NotForeground,
 }
 
 /// <summary>The answer to a Pi → PC command; the panel shows ✓ or ⚠ from it.</summary>

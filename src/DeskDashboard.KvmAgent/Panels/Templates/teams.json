@@ -1,0 +1,15 @@
+{
+  "Id": "teams-meeting",
+  "Name": "Teams",
+  "Match": { "Process": "ms-teams.exe", "Mode": "WindowExists", "MicInUse": true },
+  "Priority": 100,
+  "Hint": "Camera, hand and blur briefly focus Teams",
+  "Buttons": [
+    { "Id": "mute",  "Label": "Mute",       "Icon": "mic-off",   "Action": { "Keys": "Win+Alt+K" } },
+    { "Id": "cam",   "Label": "Camera",     "Icon": "video",     "Action": { "Keys": "Ctrl+Shift+O", "Focus": "Profile", "RestoreFocus": true } },
+    { "Id": "share", "Label": "Share",      "Icon": "share",     "Action": { "Keys": "Ctrl+Shift+E", "Focus": "Profile" } },
+    { "Id": "hand",  "Label": "Raise hand", "Icon": "hand",      "Action": { "Keys": "Ctrl+Shift+K", "Focus": "Profile", "RestoreFocus": true } },
+    { "Id": "blur",  "Label": "Blur",       "Icon": "blur",      "Action": { "Keys": "Ctrl+Shift+P", "Focus": "Profile", "RestoreFocus": true } },
+    { "Id": "leave", "Label": "Leave",      "Icon": "phone-off", "Action": { "Keys": "Ctrl+Shift+H", "Focus": "Profile" }, "Confirm": true, "Style": "Danger" }
+  ]
+}

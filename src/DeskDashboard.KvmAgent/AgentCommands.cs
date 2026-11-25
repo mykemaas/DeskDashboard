@@ -11,11 +11,12 @@ public interface IAgentCommands
     Task<CommandResult> SetMuteAsync(bool muted);
     Task<CommandResult> ToggleMuteAsync();
     Task<CommandResult> LaunchAsync(string launcherId);
+    Task<CommandResult> InvokeButtonAsync(string profileId, string buttonId);
 }
 
 /// <summary>The agent's command handlers: volume through <see cref="AudioService"/> (null when the PC has no audio
-/// output), launchers through the shared action model.</summary>
-public sealed class AgentCommandHandler(AudioService? audio, DeskDashboard.KvmAgent.Actions.ActionRunner actions) : IAgentCommands
+/// output), launchers through the shared action model, context-panel buttons through the panel service.</summary>
+public sealed class AgentCommandHandler(AudioService? audio, DeskDashboard.KvmAgent.Actions.ActionRunner actions, DeskDashboard.KvmAgent.Panels.PanelService? panels = null) : IAgentCommands
 {
     private static readonly CommandResult NoAudio = new(CommandOutcome.Failed, "This PC has no audio output device.");
 
@@ -26,4 +27,7 @@ public sealed class AgentCommandHandler(AudioService? audio, DeskDashboard.KvmAg
 
     public Task<CommandResult> LaunchAsync(string launcherId) =>
         actions.RunAsync(DeskDashboard.KvmAgent.Actions.AgentAction.Launch(launcherId));
+
+    public Task<CommandResult> InvokeButtonAsync(string profileId, string buttonId) =>
+        panels?.InvokeAsync(profileId, buttonId) ?? Task.FromResult(new CommandResult(CommandOutcome.NotActive, "Context panels aren't running on this PC."));
 }

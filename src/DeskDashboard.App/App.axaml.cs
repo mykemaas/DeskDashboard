@@ -43,6 +43,7 @@ public partial class App : Application
             Width = display.Width,
             Height = display.Height,
             OverlayService = _services.GetRequiredService<IOverlayService>(),
+            ContextPanel = _services.GetRequiredService<DeskDashboard.Core.ContextPanels.ContextPanelViewModel>(),
         };
         _services.GetRequiredService<ScreenshotService>().Target = view;
 

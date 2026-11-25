@@ -80,6 +80,7 @@ public sealed class PiConnection : IReportSink, IAsyncDisposable
         _hub.On<bool, CommandResult>(nameof(IAgentClient.SetMute), m => Logged("SetMute", () => commands.SetMuteAsync(m)));
         _hub.On<CommandResult>(nameof(IAgentClient.ToggleMute), () => Logged("ToggleMute", commands.ToggleMuteAsync));
         _hub.On<string, CommandResult>(nameof(IAgentClient.Launch), id => Logged($"Launch {id}", () => commands.LaunchAsync(id)));
+        _hub.On<string, string, CommandResult>(nameof(IAgentClient.InvokeButton), (p, b) => Logged($"Panel {p}/{b}", () => commands.InvokeButtonAsync(p, b)));
     }
 
     private async Task<CommandResult> Logged(string what, Func<Task<CommandResult>> run)

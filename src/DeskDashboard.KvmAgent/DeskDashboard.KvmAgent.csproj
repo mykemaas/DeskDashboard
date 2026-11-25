@@ -20,6 +20,10 @@
     <ProjectReference Include="..\DeskDashboard.Contracts\DeskDashboard.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Context-panel starter templates (plan/11-context-panels.md § Configuring panels), imported in the editor -->
+    <EmbeddedResource Include="Panels\Templates\*.json" LogicalName="PanelTemplates.%(Filename).json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="DeskDashboard.KvmAgent.Tests" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,16 @@
+{
+  "Id": "vscode",
+  "Name": "VS Code",
+  "Match": { "Process": "Code.exe", "Mode": "Foreground" },
+  "Priority": 50,
+  "Buttons": [
+    { "Id": "build",    "Label": "Build",           "Icon": "zap",      "Action": { "Keys": "Ctrl+Shift+B" } },
+    { "Id": "tests",    "Label": "Run tests",       "Icon": "flask",    "Action": { "Keys": "Ctrl+OemSemicolon, A" } },
+    { "Id": "debug",    "Label": "Debug",           "Icon": "play",     "Action": { "Keys": "F5" } },
+    { "Id": "stop",     "Label": "Stop",            "Icon": "stop",     "Action": { "Keys": "Shift+F5" }, "Style": "Danger" },
+    { "Id": "terminal", "Label": "Terminal",        "Icon": "terminal", "Action": { "Keys": "Ctrl+Oemtilde" } },
+    { "Id": "palette",  "Label": "Command palette", "Icon": "code",     "Action": { "Keys": "Ctrl+Shift+P" } },
+    { "Id": "format",   "Label": "Format",          "Icon": "layout",   "Action": { "Keys": "Shift+Alt+F" } },
+    { "Id": "save",     "Label": "Save all",        "Icon": "download", "Action": { "Keys": "Ctrl+K, S" } }
+  ]
+}

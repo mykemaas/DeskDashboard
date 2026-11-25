@@ -47,6 +47,22 @@ public static class ApiEndpoints
             return new { page = await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => dashboard.CurrentIndex) };
         }).RequireAuthorization(Kvm.KvmApi.ControlPolicy);
 
+        // The context panel's gestures, for testing and screenshots: minimise, restore, dismiss, tab/{n}, page/{next|prev}.
+        api.MapPost("/ui/panel/{action}/{arg?}", async (string action, string? arg, DeskDashboard.Core.ContextPanels.ContextPanelViewModel panel) =>
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                switch (action)
+                {
+                    case "minimise": panel.Minimise(); break;
+                    case "restore": panel.Restore(); break;
+                    case "dismiss": panel.Dismiss(); break;
+                    case "tab" when int.TryParse(arg, out var tab): panel.SelectTab(tab); break;
+                    case "page": panel.TurnPage(arg == "prev" ? -1 : 1); break;
+                    default: return Results.NotFound();
+                }
+                return Results.Ok(new { mode = panel.Mode.ToString(), profile = panel.ProfileId, page = panel.PageText });
+            })).RequireAuthorization(Kvm.KvmApi.ControlPolicy);
+
         api.MapGet("/settings/export", async (SettingsStore store, HttpContext http) =>
         {
             var json = (await store.ReadAsync(http.RequestAborted)).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });

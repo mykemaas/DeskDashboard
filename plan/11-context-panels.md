@@ -50,7 +50,9 @@ sequenceDiagram
 - **Matching happens on the PC.** Window titles and process names never leave the PC. Only "profile `zoom-meeting` is active", with its button labels and icons, is sent.
 - **Only the selected PC's panel is shown**, because that's the PC your keyboard is on. Switch the KVM, and the panel follows that PC's active profile.
 
-## Profile definition (`%ProgramData%\DeskDashboard\KvmAgent\panels.json`)
+## Profile definition (`panels.json`, beside `launchers.json` in `%LOCALAPPDATA%\DeskDashboard\KvmAgent`)
+
+**As built (Phase 5):** the agent's `Panels/` folder ([phase-5 § 5.2–5.4](phases/phase-5-context-panels.md)). Besides the fields below, a profile takes `HeaderNote` and `Hint` (one header line each), and an action takes `FocusSettleMs`. Button icons are the panel's built-in names (the `IconXxx` set in `Icons.axaml`, e.g. `mic-off`, `share`, `users`, `gem`), an emoji, or a PNG file (`custom:x.png`, relative to the config folder). The starter templates are embedded in the agent and imported from the editor (Add ▾). `KvmAgent panels --watch` shows the matching live.
 
 ```json
 {
@@ -225,7 +227,9 @@ Launchers and panel buttons share one **action model** on the agent:
 | `Url` | `"Url": "https://…"` | Opens in the default browser |
 | `Multi` | a list of actions | Small, fixed sequences only; there are **no loops or timers** |
 
-**As built (Phase 4):** `AgentAction` in the agent parses exactly this shape (one type key plus options) and `ActionRunner` runs Keys, Text, Chat, Launch, Url, Volume, Mute and Multi (at most 16 steps, no nesting, stops at the first failure); every action ends in a `CommandResult`. Scan-code input exists for Keys/Text/Chat (`UseScanCodes`). The focus options below are Phase 5's.
+**As built (Phase 4):** `AgentAction` in the agent parses exactly this shape (one type key plus options) and `ActionRunner` runs Keys, Text, Chat, Launch, Url, Volume, Mute and Multi (at most 16 steps, no nesting, stops at the first failure); every action ends in a `CommandResult`. Scan-code input exists for Keys/Text/Chat (`UseScanCodes`). **Phase 5** added the focus options below, applied by the panel service (not the runner), and `"Game": true` turns on scan codes for every input step.
+
+**Foreground check, as built:** the "window still in front" check applies to `Foreground` profiles and after `"Focus": "Profile"`. A `WindowExists` profile without `Focus` sends wherever focus is: that's the point of Zoom's global shortcuts and `Win+Alt+K`. Every tap also re-checks that the profile still matches at that moment, not just that it was the last one published.
 
 **Focus options** (for `Keys`, `Text` and `Chat`), used by apps whose shortcuts only work while their window is focused, like Teams:
 

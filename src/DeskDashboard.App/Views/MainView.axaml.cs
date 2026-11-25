@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using DeskDashboard.Core.ContextPanels;
 using DeskDashboard.Core.Layout;
 using DeskDashboard.Core.UI;
 
@@ -33,6 +34,33 @@ public partial class MainView : UserControl
         }
     }
 
-    /// <summary>The page dots hide under an overlay (design/02 § Page dots).</summary>
-    private void OnOverlayChanged(object? sender, EventArgs e) => Dots.Opacity = Overlay.Service?.Current is null ? 1 : 0;
+    /// <summary>Connects the context layer to the app's context-panel view model.</summary>
+    public ContextPanelViewModel? ContextPanel
+    {
+        get => Context.Panel;
+        set
+        {
+            if (Context.Panel is { } old) old.PropertyChanged -= OnContextChanged;
+            Context.Panel = value;
+            if (value is not null) value.PropertyChanged += OnContextChanged;
+            UpdateChrome();
+        }
+    }
+
+    private void OnOverlayChanged(object? sender, EventArgs e) => UpdateChrome();
+
+    private void OnContextChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ContextPanelViewModel.Mode)) UpdateChrome();
+    }
+
+    /// <summary>
+    /// The page dots hide under an overlay or a context panel (design/02 § Page dots); with the edge tab showing, the
+    /// pages make room for it on the right (design/02 § Context panel).
+    /// </summary>
+    private void UpdateChrome()
+    {
+        Dots.Opacity = Overlay.Service?.Current is null && Context.Panel?.IsShown != true ? 1 : 0;
+        Pages.Margin = new Avalonia.Thickness(0, 0, Context.Panel?.IsMinimised == true ? ContextLayer.TabWidth : 0, 0);
+    }
 }

@@ -124,6 +124,12 @@ public static class DeskDashHosting
         services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
         services.AddSingleton<DeskDashboard.App.Kvm.AgentConnections>();
         services.AddSingleton<DeskDashboard.Core.PcControl.IPcControl, DeskDashboard.App.Kvm.PcControlService>();
+        services.Configure<DeskDashboard.Core.ContextPanels.ContextPanelOptions>(configuration.GetSection(DeskDashboard.Core.ContextPanels.ContextPanelOptions.SectionName));
+        services.AddSingleton<DeskDashboard.Core.ContextPanels.ContextPanelState>();
+        services.AddSingleton(sp => new DeskDashboard.Core.ContextPanels.ContextPanelViewModel(
+            sp.GetRequiredService<DeskDashboard.Core.ContextPanels.ContextPanelState>(), sp.GetRequiredService<IKvmState>(),
+            sp.GetRequiredService<DeskDashboard.Core.PcControl.IPcControl>(), sp.GetRequiredService<IOverlayService>(),
+            sp.GetRequiredService<IOptionsMonitor<DeskDashboard.Core.ContextPanels.ContextPanelOptions>>(), sp.GetRequiredService<TimeProvider>()));
 
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();

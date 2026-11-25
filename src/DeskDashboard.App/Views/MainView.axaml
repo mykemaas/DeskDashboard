@@ -1,4 +1,4 @@
-<!-- The 1480×320 root. Layers (plan/03 § Concepts): pages, (context panel in Phase 5), overlay. -->
+<!-- The 1480×320 root. Layers (plan/03 § Concepts; design/03 § Layers): pages, context panel, overlay. -->
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:layout="using:DeskDashboard.Core.Layout"
@@ -13,8 +13,10 @@
              ClipToBounds="True">
   <Panel>
     <!-- Layer 1: the pages, side by side; swipe between them (Home, PC Controls) -->
-    <views:PagesHost Dashboard="{Binding}" />
+    <views:PagesHost Name="Pages" Dashboard="{Binding}" />
     <views:PageDots Name="Dots" Count="{Binding Pages.Count}" Current="{Binding CurrentIndex}" />
+    <!-- Layer 2: the selected PC's context panel, or its edge tab (the service is set by App) -->
+    <views:ContextLayer Name="Context" />
     <!-- Layer 3: one overlay at a time (the service is set by App) -->
     <ui:OverlayHost Name="Overlay" />
   </Panel>

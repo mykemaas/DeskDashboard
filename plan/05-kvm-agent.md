@@ -164,6 +164,8 @@ Logs go to `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`, as rolling files capped
 | `KvmAgent.exe test` | Detect once, send one report, and print the HTTP result |
 | `KvmAgent.exe toggle` | Ask the Pi to switch the KVM. You can bind this to a Stream Deck or a shortcut. |
 | `KvmAgent.exe release-keys` | Release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down |
+| `KvmAgent.exe panels [--watch]` | List the context-panel profiles in panels.json; with `--watch`, print the foreground window, the microphone users and the active profile as they change (Phase 5) |
+| `KvmAgent.exe editor [panels]` | Open the Launchers & Panels editor, optionally on the Panels page |
 
 The exe is a WinExe (no console at logon); the commands attach to the parent console. From PowerShell add `| Out-Host` so the prompt waits.
 
