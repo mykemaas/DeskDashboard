@@ -55,17 +55,17 @@ flowchart LR
 - [x] Weather icons as `LineIcon` geometries in `Icons.axaml` (sun, moon, partly cloudy day/night, cloud, fog, drizzle, rain, snow, sleet, thunder, wind, plus thermo, droplet, sunrise/sunset, refresh, close). Views pick icons and tints by resource key through `ResourceKeyConverter`; the meta row uses a new `OverflowRow` panel.
 - [x] Replace the `weather-home` placeholder in the default layout.
 
-### 2.4 Overlay host (touch framework)
+### 2.4 Overlay host (touch framework) ✅
 
-- [ ] `IOverlayService` with `Show(WidgetViewModel)` / `Close()`; one overlay at a time.
-- [ ] `OverlayHost` in `MainView`: scrim (72 % black, tap closes), sheet inset 12 px, 56 px close button, closes after 30 s without input.
-- [ ] Tap and long-press already reach widgets (`WidgetHost`); a tap on a widget with `HasDetailView` opens its detail.
-- [ ] Swallow the tap that wakes the screen (needed once screen power arrives in Phase 6; note it here so the host has the hook).
+- [x] `IOverlayService` with `Show(WidgetViewModel)` / `Close()`; one overlay at a time; closed overlays' view models are disposed.
+- [x] `OverlayHost` in `MainView`: scrim (72 % black, tap closes), sheet inset 12 px, 56 px close button, closes after 30 s without input.
+- [x] Tap and long-press already reach widgets (`WidgetHost`); a tap on a widget with `HasDetailView` raises the bubbling `WidgetHost.DetailRequested` event, and `MainView` opens the detail.
+- [ ] Swallow the tap that wakes the screen. **Moved to Phase 6**, with screen power; the place for it is a tunnel handler on `MainView`.
 
-### 2.5 Weather detail overlay
+### 2.5 Weather detail overlay ✅
 
-- [ ] 24 h hourly temperature line + precipitation bars, 7-day list, sunrise and sunset ([04](../04-widgets.md#weather-weather-phase-2), mockup).
-- [ ] Drawn with Avalonia primitives (no chart library).
+- [x] 24 h hourly temperature line + precipitation bars, 7-day list with each day's range on the week's scale, sunrise and sunset ([04](../04-widgets.md#weather-weather-phase-2), mockup).
+- [x] Drawn with Avalonia primitives (no chart library): `HourlyChart` and `RangeBar` controls.
 
 ### 2.6 Clock long-press info sheet
 

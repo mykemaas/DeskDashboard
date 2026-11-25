@@ -2,6 +2,7 @@ using System.Reflection;
 using DeskDashboard.Core.Layout;
 using DeskDashboard.Core.Settings;
 using DeskDashboard.Core.Time;
+using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Weather;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
@@ -98,6 +99,7 @@ public static class DeskDashHosting
         services.AddSingleton<IWeatherService>(sp => sp.GetRequiredService<WeatherService>());
         services.AddHostedService(sp => sp.GetRequiredService<WeatherService>());
 
+        services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<DashboardViewModel>();
         return services;
     }

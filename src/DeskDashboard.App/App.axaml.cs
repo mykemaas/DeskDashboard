@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using DeskDashboard.App.Hosting;
 using DeskDashboard.App.Views;
+using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Layout;
 using Microsoft.Extensions.Options;
 
@@ -36,7 +37,13 @@ public partial class App : Application
 
         var display = _services.GetRequiredService<IOptions<DisplayOptions>>().Value;
         var dashboard = _services.GetRequiredService<DashboardViewModel>();
-        var view = new MainView { DataContext = dashboard, Width = display.Width, Height = display.Height };
+        var view = new MainView
+        {
+            DataContext = dashboard,
+            Width = display.Width,
+            Height = display.Height,
+            OverlayService = _services.GetRequiredService<IOverlayService>(),
+        };
 
         // Subscribe before assigning the view: in DRM (single-view) mode the TopLevel already exists, so the view
         // is attached synchronously on assignment and a later subscription would miss the event.

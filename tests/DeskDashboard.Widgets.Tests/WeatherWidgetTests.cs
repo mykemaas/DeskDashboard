@@ -159,3 +159,101 @@ public class WeatherWidgetTests
         }
     }
 }
+
+public class WeatherDetailTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 25, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(0, "12a")]
+    [InlineData(1, "1a")]
+    [InlineData(11, "11a")]
+    [InlineData(12, "12p")]
+    [InlineData(14, "2p")]
+    [InlineData(23, "11p")]
+    public void Compact_hour_labels(int hour, string expected) =>
+        Assert.Equal(expected, WeatherDetailViewModel.HourLabel(new DateTimeOffset(2026, 11, 25, hour, 0, 0, TimeSpan.Zero)));
+
+    [AvaloniaFact]
+    public void Starts_the_24_hours_at_the_current_hour_and_scales_the_week()
+    {
+        var offset = TimeSpan.FromHours(-5);
+        var now = new DateTimeOffset(2026, 11, 25, 10, 45, 0, offset);
+        var hourly = Enumerable.Range(0, 48)
+            .Select(i => new HourlyWeather(new DateTimeOffset(2026, 11, 25, 0, 0, 0, offset).AddHours(i), 50 + i % 10, i % 4 * 25, 3, WeatherCondition.Overcast))
+            .ToList();
+        DailyWeather Day(int i, double hi, double lo) =>
+            new(new DateOnly(2026, 11, 25 + i), hi, lo, i == 1 ? 80 : 10, 3, WeatherCondition.Overcast, now.AddDays(i).Date.AddHours(7), now.AddDays(i).Date.AddHours(17));
+        var s = new WeatherSnapshot(Now, false,
+            new CurrentWeather(now, 55, 52, 60, 3, WeatherCondition.Overcast, true, 4, 90),
+            hourly,
+            [Day(0, 60, 40), Day(1, 70, 50), Day(2, 65, 45)]);
+
+        var vm = new WeatherDetailViewModel(s, "Home", Now.AddMinutes(-4), new FakeTimeProvider(Now));
+
+        Assert.Equal(24, vm.Hours.Count);
+        Assert.Equal(10, vm.Hours[0].Time.Hour); // 10:45 → the 10:00 hour
+        Assert.Equal("10a", vm.Hours[0].Label);
+        Assert.Equal("Overcast · Home", vm.Title);
+        Assert.Equal("4 mph E", vm.Wind);
+        Assert.Equal("Updated 4 min ago · Open-Meteo", vm.Updated);
+
+        Assert.Equal(["Today", "Thu", "Fri"], vm.Week.Select(d => d.Day));
+        Assert.True(vm.Week[0].IsToday);
+        // Week range is 40–70: Thursday's 70 is the top (0), Today's 40 the bottom (1).
+        Assert.Equal(0, vm.Week[1].BarTop, 3);
+        Assert.Equal(1, vm.Week[0].BarBottom, 3);
+        Assert.Equal("80%", vm.Week[1].Rain);
+        Assert.Null(vm.Week[0].Rain);
+    }
+
+    [AvaloniaFact]
+    public void The_tile_opens_a_detail_only_once_it_has_data()
+    {
+        var weather = new FakeWeatherService(new WeatherState("desk", "Home", null, null, null, true));
+        var tile = new WeatherWidgetViewModel(new WeatherWidgetOptions(), weather, new FakeTimeProvider(Now));
+        Assert.False(tile.HasDetailView);
+        Assert.Null(tile.CreateDetailViewModel());
+    }
+
+    private sealed class FakeWeatherService(WeatherState state) : IWeatherService
+    {
+        public event EventHandler<string>? Updated { add { } remove { } }
+        public int RefreshMinutes => 15;
+        public WeatherState? Get(string locationId) => state;
+        public void RefreshNow() { }
+    }
+}
+
+public class OverlayServiceTests
+{
+    private sealed class Probe : WidgetViewModel
+    {
+        public bool Disposed { get; private set; }
+        public override ValueTask DisposeAsync() { Disposed = true; return base.DisposeAsync(); }
+    }
+
+    [Fact]
+    public void One_overlay_at_a_time_and_closed_ones_are_disposed()
+    {
+        var overlay = new OverlayService();
+        var changes = 0;
+        overlay.Changed += (_, _) => changes++;
+        var first = new Probe();
+        var second = new Probe();
+
+        overlay.Show(first);
+        Assert.Same(first, overlay.Current);
+
+        overlay.Show(second);
+        Assert.Same(second, overlay.Current);
+        Assert.True(first.Disposed);
+
+        overlay.Close();
+        Assert.Null(overlay.Current);
+        Assert.True(second.Disposed);
+
+        overlay.Close(); // closing nothing does nothing
+        Assert.Equal(3, changes);
+    }
+}

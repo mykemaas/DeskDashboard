@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using DeskDashboard.Core.Widgets;
 
@@ -22,6 +23,10 @@ public class WidgetHost : ContentControl
 
     /// <summary>Clock for "Updated N min ago". Tests replace it.</summary>
     public TimeProvider Time { get; set; } = TimeProvider.System;
+
+    /// <summary>Bubbles up when a widget with a detail view is tapped; the app opens the detail in the overlay.</summary>
+    public static readonly RoutedEvent<DetailRequestedEventArgs> DetailRequestedEvent =
+        RoutedEvent.Register<WidgetHost, DetailRequestedEventArgs>("DetailRequested", RoutingStrategies.Bubble);
 
     public static readonly StyledProperty<WidgetStatus> StatusProperty =
         AvaloniaProperty.Register<WidgetHost, WidgetStatus>(nameof(Status));
@@ -174,6 +179,8 @@ public class WidgetHost : ContentControl
         if (Content is WidgetViewModel vm && vm.Status != WidgetStatus.Error)
         {
             vm.OnTap(e.GetPosition(this));
+            if (vm.HasDetailView)
+                RaiseEvent(new DetailRequestedEventArgs(DetailRequestedEvent, vm));
             e.Handled = true;
         }
     }
@@ -186,4 +193,10 @@ public class WidgetHost : ContentControl
             e.Handled = true;
         }
     }
+}
+
+public sealed class DetailRequestedEventArgs(RoutedEvent routedEvent, WidgetViewModel widget) : RoutedEventArgs(routedEvent)
+{
+    /// <summary>The tapped widget. Its <see cref="WidgetViewModel.CreateDetailViewModel"/> makes the overlay content.</summary>
+    public WidgetViewModel Widget { get; } = widget;
 }

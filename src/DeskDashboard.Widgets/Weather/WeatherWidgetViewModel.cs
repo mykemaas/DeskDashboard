@@ -50,8 +50,17 @@ public sealed partial class WeatherWidgetViewModel : WidgetViewModel
     [ObservableProperty] public partial string Humidity { get; private set; } = "";
     [ObservableProperty] public partial IReadOnlyList<WeatherDayChip> Days { get; private set; } = [];
 
-    /// <summary>The snapshot on screen, for the detail overlay (2.5).</summary>
+    /// <summary>The snapshot on screen, for the detail overlay.</summary>
     public WeatherSnapshot? Snapshot { get; private set; }
+
+    /// <summary>Tapping the tile opens the detail overlay, once there's data to show.</summary>
+    public override bool HasDetailView => Snapshot is not null;
+
+    public override WidgetViewModel? CreateDetailViewModel()
+    {
+        var state = _weather.Get(_locationId);
+        return Snapshot is { } s ? new WeatherDetailViewModel(s, state?.LocationName ?? "", state?.LastSuccess, _time) : null;
+    }
 
     private void OnUpdated(object? sender, string locationId)
     {
