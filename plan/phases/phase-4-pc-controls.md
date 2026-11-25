@@ -94,16 +94,20 @@ flowchart TD
 
 **On Home (2026-11-25, temp folder):** screenshots in dark mode after fixing an overflowing toolbar and properties pane; the picker listed this PC's desktop and Store apps with icons; adding 7-Zip from it and pressing Ctrl+S wrote `7-zip-file-manager` with its `shell:AppsFolder\{…}\7-Zip\7zFM.exe` target to launchers.json.
 
-### 4.5 Pi: `PcControlService`
+### 4.5 Pi: `PcControlService` ✅
 
 **Why:** one place on the Pi that knows each PC's volume and launchers and sends commands to the right PC.
 
 **Steps:**
-- [ ] Per machine: latest `AudioStateDto`, launcher list, icon cache (`<DataDir>/icons/<hash>.png`, served at `/api/v1/icons/{hash}` for the admin site).
-- [ ] Target: the selected PC by default, or an explicit one (the widget's long-press). Commands to an offline PC fail fast with a message; nothing is queued.
-- [ ] Hub: track each machine's connection id(s); call the newest; 5 s timeout per command.
-- [ ] Optional HTTP: `POST /api/v1/pc/{machineId}/volume|mute|launch/{id}` (Control policy) for testing and Stream Deck-style use.
-- [ ] Tests: routing to the selected PC, explicit target, offline refusal, unknown launcher id refused by the agent and surfaced, state updates.
+- [x] Per machine: latest `AudioStateDto`, launcher list, icon cache (`<DataDir>/icons/<hash>.png`, served at `/api/v1/icons/{hash}` for the admin site).
+- [x] Target: the selected PC by default, or an explicit one (the widget's long-press). Commands to an offline PC fail fast with a message; nothing is queued.
+- [x] Hub: track each machine's connection id(s); call the newest; 5 s timeout per command.
+- [x] Optional HTTP: `POST /api/v1/pc/{machineId}/volume|mute|launch/{id}` (Control policy) for testing and Stream Deck-style use.
+- [x] Tests: routing to the selected PC, explicit target, offline refusal, unknown launcher id refused by the agent and surfaced, state updates.
+
+**As built:** `IPcControl` (Core, so the widget needn't know SignalR) and [PcControlService](../../src/DeskDashboard.App/Kvm/PcControlService.cs) (App): target = the given PC or the selected one (confirmed or inferred); unknown PC → Refused, offline or unconnected → Offline at once ("Work is asleep"), no answer in 5 s → Timeout, a dropped connection or an agent without the command → Failed. `AgentConnections` tracks each PC's hub connections and commands go to the newest. HTTP: `POST /api/v1/pc/{id|selected}/volume/{n}`, `/volume/step/{d}`, `/mute/{on|off|toggle}`, `/launch/{launcherId}` (Control policy, typed results so an anonymous caller gets 401). The icon cache and `GET /api/v1/pc/{id}` came earlier (4.1, 4.2). 5 tests with a fake agent on the hub (routing, the PC's own answer, offline/unselected/unknown, timeout, HTTP).
+
+**On the Pi (2026-11-25):** Home updated from the package. `POST /api/v1/pc/home/volume/25` then `/24`: Ok in **86 ms and 29 ms**, Home's volume followed; `launch/zoom` came back as Home's own `NotFound: No launcher 'zoom' on this PC.`; Home's real (empty) launcher list replaced the 4.3 test list. Work answered a harmless `volume/step/0` with Ok and reports its audio (Realtek, 70 %), so its installed agent already has 4.2's volume support.
 
 ### 4.6 Panel: pages, swipe, page dots *(brought forward from Phase 6)*
 
@@ -144,7 +148,7 @@ flowchart TD
 | Item | Value |
 |---|---|
 | Panel launch tap → app window appears (Work) | |
-| Slider drag → audible change | |
+| Slider drag → audible change | Command → PC volume set: 29–86 ms (API, Home); panel in 4.7 |
 | Volume key on the PC → panel updates | Change on the PC → Pi state < 0.3 s (panel in 4.7) |
 | Page slide frame rate on the Pi | |
 | Agent memory with audio and launchers (Home / Work) | |

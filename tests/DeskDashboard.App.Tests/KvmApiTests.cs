@@ -50,6 +50,11 @@ public sealed class KvmApiTests : IAsyncLifetime
         builder.Services.AddSingleton<IKvmSwitchDriver>(sp => new FakeKvmSwitchDriver());
         builder.Services.AddSingleton<IKvmSwitch, KvmSwitchService>();
         builder.Services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
+        builder.Services.AddSingleton<AgentConnections>();
+        builder.Services.AddSingleton<DeskDashboard.Core.PcControl.IPcControl>(sp => new PcControlService(
+            sp.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<AgentHub, IAgentClient>>(), sp.GetRequiredService<AgentConnections>(),
+            sp.GetRequiredService<IKvmState>(), sp.GetRequiredService<DeskDashboard.Core.PcControl.PcControlState>(),
+            sp.GetRequiredService<ILogger<PcControlService>>()) { Timeout = TimeSpan.FromSeconds(1) });
         // As the admin site sets it up: cookie by default, redirecting to /login.
         builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => o.LoginPath = "/login");
         builder.Services.AddAuthorization();
@@ -265,6 +270,103 @@ public sealed class KvmApiTests : IAsyncLifetime
         await hub.StopAsync();
         await WaitUntil(() => pc.Get("work").Audio is null); // offline: volume unknown, launchers kept
         Assert.Single(pc.Get("work").Launchers);
+    }
+
+    /// <summary>A fake agent on the hub that answers the Pi's commands and records them.</summary>
+    private async Task<(HubConnection Hub, List<string> Got)> FakeAgent(string token, string id, bool input, TimeSpan? delay = null)
+    {
+        var hub = Hub(token);
+        var got = new List<string>();
+        async Task<CommandResult> Answer(string what, CommandResult result)
+        {
+            lock (got) got.Add(what);
+            if (delay is { } d) await Task.Delay(d);
+            return result;
+        }
+        hub.On<int, CommandResult>(nameof(IAgentClient.SetVolume), v => Answer($"volume {v}", CommandResult.Done));
+        hub.On<int, CommandResult>(nameof(IAgentClient.StepVolume), d => Answer($"step {d}", CommandResult.Done));
+        hub.On<bool, CommandResult>(nameof(IAgentClient.SetMute), m => Answer($"mute {m}", CommandResult.Done));
+        hub.On<CommandResult>(nameof(IAgentClient.ToggleMute), () => Answer("toggle", CommandResult.Done));
+        hub.On<string, CommandResult>(nameof(IAgentClient.Launch), l =>
+            Answer($"launch {l}", l == "zoom" ? CommandResult.Done : new CommandResult(CommandOutcome.NotFound, $"No launcher '{l}' on this PC.")));
+        await hub.StartAsync();
+        await hub.InvokeAsync(nameof(IAgentHub.Report), Report(id, input, ReportReason.Startup));
+        return (hub, got);
+    }
+
+    private DeskDashboard.Core.PcControl.IPcControl Pc => _app.Services.GetRequiredService<DeskDashboard.Core.PcControl.IPcControl>();
+
+    [Fact]
+    public async Task Commands_go_to_the_selected_PC_unless_one_is_named()
+    {
+        var (work, workGot) = await FakeAgent(WorkToken, "work", input: true);
+        var (home, homeGot) = await FakeAgent(HomeToken, "home", input: false);
+        await using var _w = work;
+        await using var _h = home;
+
+        Assert.Equal("work", Pc.DefaultTarget);
+        Assert.True((await Pc.SetVolumeAsync(null, 42)).Ok);
+        Assert.True((await Pc.ToggleMuteAsync(null)).Ok);
+        Assert.True((await Pc.StepVolumeAsync("home", -5)).Ok); // the widget's long-press: the other PC
+
+        Assert.Equal(["volume 42", "toggle"], workGot);
+        Assert.Equal(["step -5"], homeGot);
+    }
+
+    [Fact]
+    public async Task The_PCs_own_answer_comes_back()
+    {
+        var (work, _) = await FakeAgent(WorkToken, "work", input: true);
+        await using var _w = work;
+
+        Assert.True((await Pc.LaunchAsync(null, "zoom")).Ok);
+        var refused = await Pc.LaunchAsync(null, "evil");
+        Assert.Equal(CommandOutcome.NotFound, refused.Outcome);
+        Assert.Contains("evil", refused.Message);
+    }
+
+    [Fact]
+    public async Task Offline_and_unselected_fail_at_once()
+    {
+        var (work, _) = await FakeAgent(WorkToken, "work", input: true);
+        await using var _w = work;
+
+        var offline = await Pc.SetVolumeAsync("home", 10);
+        Assert.Equal(CommandOutcome.Offline, offline.Outcome);
+        Assert.Contains("Home", offline.Message);
+
+        await work.StopAsync();
+        await WaitUntil(() => Pc.DefaultTarget is null);
+        Assert.Equal(CommandOutcome.Offline, (await Pc.SetVolumeAsync(null, 10)).Outcome);
+        Assert.Equal(CommandOutcome.Refused, (await Pc.SetVolumeAsync("laptop", 10)).Outcome);
+    }
+
+    [Fact]
+    public async Task A_PC_that_doesnt_answer_times_out()
+    {
+        var (work, _) = await FakeAgent(WorkToken, "work", input: true, delay: TimeSpan.FromSeconds(3));
+        await using var _w = work;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var r = await Pc.SetVolumeAsync(null, 10);
+        Assert.Equal(CommandOutcome.Timeout, r.Outcome);
+        Assert.InRange(sw.Elapsed.TotalSeconds, 0.9, 2.5);
+    }
+
+    [Fact]
+    public async Task Http_commands_with_selected_as_the_target()
+    {
+        var (work, got) = await FakeAgent(WorkToken, "work", input: true);
+        await using var _w = work;
+
+        var r = await (await Client(HomeToken).PostAsync("/api/v1/pc/selected/volume/30", null)).Content.ReadFromJsonAsync<CommandResult>(Json);
+        Assert.Equal(CommandOutcome.Ok, r!.Outcome);
+        await Client(HomeToken).PostAsync("/api/v1/pc/work/mute/on", null);
+        await Client(HomeToken).PostAsync("/api/v1/pc/work/launch/zoom", null);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client(HomeToken).PostAsync("/api/v1/pc/work/mute/loud", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client().PostAsync("/api/v1/pc/work/volume/30", null)).StatusCode);
+
+        Assert.Equal(["volume 30", "mute True", "launch zoom"], got);
     }
 
     [Fact]

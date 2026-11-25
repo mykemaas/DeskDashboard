@@ -76,9 +76,21 @@ public static class KvmApi
 
         app.MapGet(KvmRoutes.State, (IKvmState kvm) => kvm.Current).RequireAuthorization(ControlPolicy);
 
-        // A PC's volume and launchers as the Pi knows them (Phase 4; the admin page and testing).
-        app.MapGet("/api/v1/pc/{machineId}", (string machineId, KvmStateService kvm, PcControlState pc) =>
-            kvm.IsKnown(machineId) ? Results.Ok(pc.Get(machineId)) : Results.NotFound()).RequireAuthorization(ControlPolicy);
+        // A PC's volume and launchers as the Pi knows them, and commands to it (Phase 4; the admin page, testing,
+        // Stream Deck-style tools). "selected" as the machine id means whichever PC has the KVM.
+        var pcApi = app.MapGroup("/api/v1/pc/{machineId}").RequireAuthorization(ControlPolicy);
+        pcApi.MapGet("", (string machineId, KvmStateService kvm, PcControlState pc) =>
+            kvm.IsKnown(machineId) ? Results.Ok(pc.Get(machineId)) : Results.NotFound());
+        // Typed results (not IResult), so .NET treats them as API endpoints: 401 rather than a login redirect.
+        pcApi.MapPost("/volume/{volume:int}", (string machineId, int volume, IPcControl pc, HttpContext http) =>
+            pc.SetVolumeAsync(Target(machineId), volume, http.RequestAborted));
+        pcApi.MapPost("/volume/step/{delta:int}", (string machineId, int delta, IPcControl pc, HttpContext http) =>
+            pc.StepVolumeAsync(Target(machineId), delta, http.RequestAborted));
+        pcApi.MapPost("/mute/{mode:regex(^(on|off|toggle)$)}", (string machineId, string mode, IPcControl pc, HttpContext http) =>
+            mode == "toggle" ? pc.ToggleMuteAsync(Target(machineId), http.RequestAborted)
+                : pc.SetMuteAsync(Target(machineId), mode == "on", http.RequestAborted));
+        pcApi.MapPost("/launch/{launcherId}", (string machineId, string launcherId, IPcControl pc, HttpContext http) =>
+            pc.LaunchAsync(Target(machineId), launcherId, http.RequestAborted));
 
         app.MapPost(KvmRoutes.SelectTemplate, (string machineId, HttpContext http, IKvmSwitch kvm) =>
             kvm.SelectAsync(machineId, Caller(http), http.RequestAborted)).RequireAuthorization(ControlPolicy);
@@ -90,19 +102,22 @@ public static class KvmApi
         return app;
     }
 
+    private static string? Target(string machineId) => machineId.Equals("selected", StringComparison.OrdinalIgnoreCase) ? null : machineId;
+
     /// <summary>"api (home)" for an agent's token, "api (admin)" for the admin cookie: who asked for a press, in the log.</summary>
     private static string Caller(HttpContext http) => $"api ({http.User.AgentMachineId() ?? "admin"})";
 }
 
 /// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
 [Authorize(Policy = KvmApi.AgentPolicy)]
-public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, AgentConnections connections, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
 {
     private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
 
     public override async Task OnConnectedAsync()
     {
         kvm.AgentConnected(MachineId);
+        connections.Add(MachineId, Context.ConnectionId);
         logger.LogInformation("Agent {Machine} connected ({Transport})", MachineId,
             Context.Features.Get<Microsoft.AspNetCore.Http.Connections.Features.IHttpTransportFeature>()?.TransportType);
         await Clients.Caller.State(kvm.Current);
@@ -111,6 +126,7 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcContro
 
     public override Task OnDisconnectedAsync(Exception? exception)
     {
+        connections.Remove(MachineId, Context.ConnectionId);
         kvm.AgentDisconnected(MachineId);
         if (kvm.Current.Machines.FirstOrDefault(m => string.Equals(m.Id, MachineId, StringComparison.OrdinalIgnoreCase)) is { Online: false })
             pc.ClearAudio(MachineId);

@@ -122,6 +122,8 @@ public static class DeskDashHosting
         services.AddSingleton<KvmSwitchService>();
         services.AddSingleton<IKvmSwitch>(sp => sp.GetRequiredService<KvmSwitchService>());
         services.AddSingleton<DeskDashboard.Core.PcControl.PcControlState>();
+        services.AddSingleton<DeskDashboard.App.Kvm.AgentConnections>();
+        services.AddSingleton<DeskDashboard.Core.PcControl.IPcControl, DeskDashboard.App.Kvm.PcControlService>();
 
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();
