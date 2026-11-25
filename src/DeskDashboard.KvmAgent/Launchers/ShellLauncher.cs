@@ -42,7 +42,12 @@ public sealed class ShellLauncher(LauncherStore store, IShellOps shell, ILogger?
     {
         if (store.Find(launcherId) is not { } launcher)
             return new CommandResult(CommandOutcome.NotFound, $"No launcher '{launcherId}' on this PC.");
+        return Run(launcher);
+    }
 
+    /// <summary>Runs a launcher definition directly (the editor's Test button, before saving). Not reachable from the Pi.</summary>
+    public CommandResult Run(Launcher launcher)
+    {
         var target = Environment.ExpandEnvironmentVariables(launcher.Target.Trim());
         var isPath = Path.IsPathFullyQualified(target);
         if (isPath && !shell.FileExists(target) && !shell.DirectoryExists(target))

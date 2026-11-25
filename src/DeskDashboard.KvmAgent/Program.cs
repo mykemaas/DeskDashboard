@@ -3,6 +3,7 @@ using System.Text.Json;
 using DeskDashboard.Contracts;
 using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Audio;
+using DeskDashboard.KvmAgent.Editor;
 using DeskDashboard.KvmAgent.Launchers;
 using Microsoft.Extensions.Logging;
 
@@ -36,6 +37,7 @@ public static class Program
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
                 "release-keys" => ReleaseKeys(),
                 "launchers" => ListLaunchers(configPath, Opt("--icons")),
+                "editor" => OpenEditorStandalone(configPath),
                 "launch" => LaunchOne(configPath, Positional(args)),
                 "volume" => Volume(Positional(args)),
                 _ => Help(),
@@ -68,6 +70,7 @@ public static class Program
               KvmAgent.exe launchers       list this PC's launchers (launchers.json next to the config)
                 [--icons folder]           and save their icons there as PNGs
               KvmAgent.exe launch <id>     run one of them, as the panel would
+              KvmAgent.exe editor          open the Launchers & Panels editor (also in the tray menu)
 
               --config path                use this appsettings.json (default: %LOCALAPPDATA%\DeskDashboard\KvmAgent,
                                            then %ProgramData%\DeskDashboard\KvmAgent, then next to the exe)
@@ -100,6 +103,7 @@ public static class Program
             AgentCore.Version, options.MachineId, options.DashboardUrl, path);
 
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        UseSystemTheme();
         using var http = new PiClient(options);
         var pi = new PiConnection(options, http, logger);
         var core = new AgentCore(options, new WmiPresenceDetector(() => options.Devices), pi, logger: logger);
@@ -120,6 +124,13 @@ public static class Program
         window.Start();
 
         TrayIcon? tray = null;
+        LauncherEditorForm? editor = null;
+        void OpenEditor()
+        {
+            if (editor is { IsDisposed: false }) { editor.WindowState = FormWindowState.Normal; editor.Activate(); return; }
+            editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName);
+            editor.Show();
+        }
         void RefreshTray()
         {
             if (tray is null || !window.IsHandleCreated) return;
@@ -158,7 +169,7 @@ public static class Program
 
         if (options.ShowTrayIcon)
             tray = new TrayIcon(Toggle, () => _ = Task.Run(() => core.ReportNowAsync(ReportReason.Heartbeat, CancellationToken.None)),
-                () => ReleaseStuckKeys("tray menu"), Path.GetDirectoryName(path)!, FileLoggerProvider.DefaultDirectory);
+                () => ReleaseStuckKeys("tray menu"), OpenEditor, Path.GetDirectoryName(path)!, FileLoggerProvider.DefaultDirectory);
 
         // The keyboard just came back from the other PC: keys held while it left never got their key-up here.
         core.InputArrived += (_, _) => _ = Task.Run(async () =>
@@ -326,6 +337,24 @@ public static class Program
             }
             Console.WriteLine($"  {l.Id,-14} {l.Name,-16} {(l.OnPanel ? "panel" : "more "),-6} icon {(png is null ? "none" : $"{png.Length / 1024.0:0.0} KB {IconExtractor.Key(l)}")}  {l.Target} {l.Arguments}");
         }
+        return 0;
+    }
+
+    /// <summary>Light or dark like Windows (the editor). Experimental in WinForms, hence the pragma.</summary>
+    private static void UseSystemTheme()
+    {
+#pragma warning disable WFO5001
+        Application.SetColorMode(SystemColorMode.System);
+#pragma warning restore WFO5001
+    }
+
+    private static int OpenEditorStandalone(string? configPath)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        UseSystemTheme();
+        var (options, _, _) = AgentOptions.Load(configPath);
+        using var store = LauncherStoreFor(configPath);
+        Application.Run(new LauncherEditorForm(store, new ShellLauncher(store, new WindowsShellOps()), options?.DisplayName ?? Environment.MachineName));
         return 0;
     }
 

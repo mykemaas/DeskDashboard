@@ -80,15 +80,19 @@ flowchart TD
 
 **On Home (2026-11-25, in a temp folder, Home's real config untouched):** icons for an exe (Notepad), a Store app (Calculator), a folder and even a URL (the browser's icon), correct orientation and transparency; launching Notepad twice with `Activate` brought the first window forward; a missing exe was refused and an unknown id got NotFound. Through the Pi: `GET /api/v1/pc/home` showed the audio and the five launchers, and the four icons were cached in `/var/lib/deskdashboard/icons`.
 
-### 4.4 Agent: "Launchers & Panels…" editor
+### 4.4 Agent: "Launchers & Panels…" editor ✅
 
 **Why:** launchers are configured on each PC and only there; editing JSON by hand shouldn't be required ([mockup 10](../design/mockups/10-agent-editor.html)).
 
 **Steps:**
-- [ ] Tray menu → **Launchers & Panels…** opens a small WinForms window (one instance).
-- [ ] List with icon, name, target; add by **browsing** for an exe or `.lnk`, **picking a Start-menu app** (`shell:AppsFolder` enumeration, Store apps included), or typing a **URL**; edit name and arguments; `IfRunning`; **reorder** (the order is the panel's order); "on panel" vs "More only"; **Test** launches it now.
-- [ ] Saves `launchers.json` atomically; the watcher pushes the new list to the Pi.
-- [ ] The Panels tab is a placeholder until Phase 5.
+- [x] Tray menu → **Launchers & Panels…** opens a small WinForms window (one instance).
+- [x] List with icon, name, target; add by **browsing** for an exe or `.lnk`, **picking a Start-menu app** (`shell:AppsFolder` enumeration, Store apps included), or typing a **URL**; edit name and arguments; `IfRunning`; **reorder** (the order is the panel's order); "on panel" vs "More only"; **Test** launches it now.
+- [x] Saves `launchers.json` atomically; the watcher pushes the new list to the Pi.
+- [x] The Panels tab is a placeholder until Phase 5.
+
+**As built:** [Editor/LauncherEditorForm.cs](../../src/DeskDashboard.KvmAgent/Editor/LauncherEditorForm.cs) (side list with Launchers and a disabled Panels entry, the launcher list with icons, a properties pane: name, target + Browse, arguments, "If it's already running", "Show on the panel", icon + Browse/Clear, the id the panel sends) and [Editor/AppPickerForm.cs](../../src/DeskDashboard.KvmAgent/Editor/AppPickerForm.cs) (the Start menu's `shell:AppsFolder` list through Shell.Application, desktop and Store apps, a filter box, icons loaded four at a time). An explicit **Save** (Ctrl+S, prompt on close) rather than saving every keystroke, so a half-typed path never reaches the panel; a hand edit of launchers.json is picked up unless there are unsaved changes. **Test** runs the edited entry before saving (`ShellLauncher.Run`, not reachable from the Pi). Follows the system's light or dark theme (`Application.SetColorMode`, experimental in WinForms; the list has no column headers because dark mode draws them blank). Also `KvmAgent editor` opens it without the tray.
+
+**On Home (2026-11-25, temp folder):** screenshots in dark mode after fixing an overflowing toolbar and properties pane; the picker listed this PC's desktop and Store apps with icons; adding 7-Zip from it and pressing Ctrl+S wrote `7-zip-file-manager` with its `shell:AppsFolder\{…}-ZipzFM.exe` target to launchers.json.
 
 ### 4.5 Pi: `PcControlService`
 
