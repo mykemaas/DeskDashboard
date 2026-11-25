@@ -1,0 +1,81 @@
+<!-- Weather tile (plan/design/02-components.md § Weather tile; mockup: plan/design/mockups/01-home.html).
+     Layout follows the mockup's grid: [icon + temperature | condition + H/L], then the meta row, then the 3-day strip. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wx="using:DeskDashboard.Widgets.Weather"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Weather.WeatherWidgetView"
+             x:DataType="wx:WeatherWidgetViewModel">
+  <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="Auto,*" ColumnSpacing="28">
+    <!-- Now: 96 px icon tinted by condition, 72 px temperature with a 28 px unit -->
+    <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Spacing="18" VerticalAlignment="Center">
+      <ui:LineIcon Width="96" Height="96" StrokeThickness="1.5"
+                   Data="{Binding IconKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}"
+                   Foreground="{Binding TintKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Temperature}"
+                   FontSize="{DynamicResource FontSizeHero}"
+                   FontWeight="Light"
+                   LetterSpacing="-2"
+                   Foreground="{DynamicResource TextBrush}" />
+        <TextBlock Text="{Binding Unit}"
+                   FontSize="28"
+                   Foreground="{DynamicResource Text2Brush}"
+                   Margin="2,10,0,0"
+                   VerticalAlignment="Top" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Condition and today's high/low -->
+    <StackPanel Grid.Row="0" Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+      <TextBlock Text="{Binding Condition}" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                 TextTrimming="CharacterEllipsis" />
+      <TextBlock Text="{Binding HighLow}" FontSize="18" Foreground="{DynamicResource Text2Brush}" />
+    </StackPanel>
+
+    <!-- Meta row: items drop off the right end when they don't fit -->
+    <ui:OverflowRow Grid.Row="1" Grid.ColumnSpan="2" Spacing="22" Margin="0,14,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="7">
+        <ui:LineIcon Data="{DynamicResource IconThermo}" Width="18" Height="18" Foreground="{DynamicResource Text3Brush}" />
+        <TextBlock Text="{Binding FeelsLike}" FontSize="17" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="7">
+        <ui:LineIcon Data="{DynamicResource IconWind}" Width="18" Height="18" Foreground="{DynamicResource Text3Brush}" />
+        <TextBlock Text="{Binding Wind}" FontSize="17" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="7">
+        <ui:LineIcon Data="{DynamicResource IconDroplet}" Width="18" Height="18" Foreground="{DynamicResource Text3Brush}" />
+        <TextBlock Text="{Binding Rain}" FontSize="17" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+      </StackPanel>
+      <TextBlock Text="{Binding Humidity}" FontSize="17" Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+    </ui:OverflowRow>
+
+    <!-- 3-day strip, hidden when the tile is narrower than 600 px (code-behind) -->
+    <ItemsControl Name="DayStrip" Grid.Row="2" Grid.ColumnSpan="2" VerticalAlignment="Bottom" ItemsSource="{Binding Days}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Rows="1" ColumnSpacing="10" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="wx:WeatherDayChip">
+            <Border Background="{DynamicResource Surface2Brush}" CornerRadius="14" Padding="14,10">
+              <Grid ColumnDefinitions="38,Auto,Auto,*" ColumnSpacing="10">
+                <TextBlock Grid.Column="0" Text="{Binding Day}" FontSize="16" FontWeight="SemiBold"
+                           Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                <ui:LineIcon Grid.Column="1" Width="32" Height="32"
+                             Data="{Binding IconKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}"
+                             Foreground="{Binding TintKey, Converter={x:Static ui:ResourceKeyConverter.Instance}}" />
+                <TextBlock Grid.Column="2" Text="{Binding Rain}" IsVisible="{Binding Rain, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           FontSize="13" Foreground="{DynamicResource RainBrush}" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding High}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                  <TextBlock Text="{Binding Low}" FontSize="19" Foreground="{DynamicResource Text3Brush}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </Grid>
+</UserControl>

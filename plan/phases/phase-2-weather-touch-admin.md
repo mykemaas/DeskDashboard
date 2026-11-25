@@ -41,19 +41,19 @@ flowchart LR
 - [x] Tests with recorded JSON fixtures (a real Open-Meteo response, an error body, a truncated body), a fake `HttpMessageHandler` and `FakeTimeProvider`: parsing, mapping, backoff timing, cache round trip, options change.
 - [x] Registered in the App: `Weather` options with validation, a typed `HttpClient` (20 s timeout, `DeskDashboard/<version>` user agent), the hosted service. The shipped location is 0,0, which counts as "not set up": the service reports "Set the location in the admin site" and makes no requests.
 
-### 2.2 WidgetHost states
+### 2.2 WidgetHost states ✅
 
-- [ ] **Stale badge** (top right): refresh icon + "Updated 47 min ago", 13 px `--text-3`; content dims. Driven by `Status = Stale` and `LastUpdated`.
-- [ ] **Loading** caption ("Loading weather…"), only if the first data takes longer than 1 s.
-- [ ] **Error** title + one line (already partly there: give it a title).
-- [ ] Headless tests for each state.
+- [x] **Stale badge** (top right): refresh icon + "Updated 47 min ago", 13 px `--text-3`; content dims. Driven by `Status = Stale` and `LastUpdated`.
+- [x] **Loading** caption ("Loading weather…"), only if the first data takes longer than 1 s.
+- [x] **Error** title + one line (already partly there: give it a title).
+- [x] Tests: the weather view model's Loading / Ok / Stale / Error states and the badge text (`WidgetHost.FormatAge`). The template itself was checked by eye on the desktop build.
 
-### 2.3 Weather tile (`weather` widget)
+### 2.3 Weather tile (`weather` widget) ✅
 
-- [ ] View model fed by `WeatherService` for its `Location` option; `Status` follows the data (Loading → Ok, Stale after 2 × refresh, Error with no cache).
-- [ ] View per [design/02 § Weather tile](../design/02-components.md#weather-tile): 96 px icon, 72 px temperature, condition, H/L, meta row (feels-like, wind, rain, humidity) that drops items from the right, 3-day strip hidden under 600 px.
-- [ ] Weather icons as `LineIcon` geometries in `Icons.axaml` (sun, moon, partly cloudy day/night, cloud, fog, drizzle, rain, snow, sleet, thunder, wind).
-- [ ] Replace the `weather-home` placeholder in the default layout.
+- [x] View model fed by `WeatherService` for its `Location` option; `Status` follows the data (Loading → Ok, Stale after 2 × refresh, Error with no cache).
+- [x] View per [design/02 § Weather tile](../design/02-components.md#weather-tile): 96 px icon, 72 px temperature, condition, H/L, meta row (feels-like, wind, rain, humidity) that drops items from the right, 3-day strip hidden under 600 px.
+- [x] Weather icons as `LineIcon` geometries in `Icons.axaml` (sun, moon, partly cloudy day/night, cloud, fog, drizzle, rain, snow, sleet, thunder, wind, plus thermo, droplet, sunrise/sunset, refresh, close). Views pick icons and tints by resource key through `ResourceKeyConverter`; the meta row uses a new `OverflowRow` panel.
+- [x] Replace the `weather-home` placeholder in the default layout.
 
 ### 2.4 Overlay host (touch framework)
 

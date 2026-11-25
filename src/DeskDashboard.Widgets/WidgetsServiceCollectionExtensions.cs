@@ -1,6 +1,7 @@
 using DeskDashboard.Core.Widgets;
 using DeskDashboard.Widgets.Clock;
 using DeskDashboard.Widgets.Placeholder;
+using DeskDashboard.Widgets.Weather;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DeskDashboard.Widgets;
@@ -11,6 +12,7 @@ public static class WidgetsServiceCollectionExtensions
     public static IServiceCollection AddBuiltInWidgets(this IServiceCollection services)
     {
         services.AddWidget<ClockWidgetViewModel, ClockWidgetOptions>("clock", "Clock", minWidth: 280, preferredWidth: 400);
+        services.AddWidget<WeatherWidgetViewModel, WeatherWidgetOptions>("weather", "Weather", minWidth: 360);
         services.AddWidget<PlaceholderWidgetViewModel, PlaceholderWidgetOptions>("placeholder", "Placeholder", minWidth: 120);
         return services;
     }

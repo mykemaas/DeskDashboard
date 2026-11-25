@@ -23,6 +23,27 @@
                               ContentTemplate="{TemplateBinding ContentTemplate}"
                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
                               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+            <!-- Loading: a caption, no spinner, only once loading has taken over 1 s -->
+            <TextBlock Name="PART_Loading"
+                       IsVisible="False"
+                       Text="{TemplateBinding LoadingCaption}"
+                       FontSize="{DynamicResource FontSizeCaption}"
+                       Foreground="{DynamicResource Text3Brush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+            <!-- Stale: "Updated 47 min ago", top right -->
+            <StackPanel Name="PART_Stale"
+                        IsVisible="False"
+                        Orientation="Horizontal"
+                        Spacing="6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top">
+              <ui:LineIcon Data="{DynamicResource IconRefresh}" Width="14" Height="14" Foreground="{DynamicResource Text3Brush}" />
+              <TextBlock Text="{TemplateBinding StaleText}"
+                         FontSize="13"
+                         Foreground="{DynamicResource Text3Brush}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
             <StackPanel Name="PART_Error"
                         IsVisible="False"
                         Spacing="8"
@@ -33,6 +54,13 @@
                            Height="36"
                            HorizontalAlignment="Center"
                            Foreground="{DynamicResource DangerBrush}" />
+              <TextBlock Text="{TemplateBinding ErrorTitle}"
+                         IsVisible="{TemplateBinding ErrorTitle, Converter={x:Static ObjectConverters.IsNotNull}}"
+                         FontSize="{DynamicResource FontSizeLabel}"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextBrush}"
+                         TextAlignment="Center"
+                         HorizontalAlignment="Center" />
               <TextBlock Text="{TemplateBinding ErrorMessage}"
                          FontSize="{DynamicResource FontSizeCaption}"
                          Foreground="{DynamicResource Text2Brush}"
@@ -51,6 +79,22 @@
   </Style>
   <Style Selector="ui|WidgetHost:error /template/ StackPanel#PART_Error">
     <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- Loading: hide the (empty) content; the caption appears after 1 s (:loadingshown). -->
+  <Style Selector="ui|WidgetHost:loading /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="ui|WidgetHost:loadingshown /template/ TextBlock#PART_Loading">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+
+  <!-- Stale: badge on, content dimmed. -->
+  <Style Selector="ui|WidgetHost:stale /template/ StackPanel#PART_Stale">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="ui|WidgetHost:stale /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.6" />
   </Style>
 
   <!-- Transparent variant: the widget draws its own surfaces. -->

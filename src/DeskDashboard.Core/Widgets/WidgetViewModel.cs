@@ -23,6 +23,14 @@ public abstract partial class WidgetViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
 
+    /// <summary>The error state's title, for example "Weather unavailable". Optional.</summary>
+    [ObservableProperty]
+    public partial string? ErrorTitle { get; set; }
+
+    /// <summary>Caption while <see cref="Status"/> is <see cref="WidgetStatus.Loading"/>, for example "Loading weather…". Shown after 1 s.</summary>
+    [ObservableProperty]
+    public partial string? LoadingCaption { get; set; }
+
     /// <summary>Called once after construction. Exceptions are caught and shown on the card.</summary>
     public virtual Task InitializeAsync(CancellationToken ct) => Task.CompletedTask;
 

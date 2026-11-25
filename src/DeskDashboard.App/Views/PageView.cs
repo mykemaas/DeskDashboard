@@ -54,6 +54,9 @@ public sealed class PageView : Grid
                 Chrome = slot.Chrome,
                 [!WidgetHost.StatusProperty] = new Binding(nameof(WidgetViewModel.Status)) { Source = slot.ViewModel },
                 [!WidgetHost.ErrorMessageProperty] = new Binding(nameof(WidgetViewModel.ErrorMessage)) { Source = slot.ViewModel },
+                [!WidgetHost.ErrorTitleProperty] = new Binding(nameof(WidgetViewModel.ErrorTitle)) { Source = slot.ViewModel },
+                [!WidgetHost.LoadingCaptionProperty] = new Binding(nameof(WidgetViewModel.LoadingCaption)) { Source = slot.ViewModel },
+                [!WidgetHost.LastUpdatedProperty] = new Binding(nameof(WidgetViewModel.LastUpdated)) { Source = slot.ViewModel },
             };
             SetColumn(host, i);
             Children.Add(host);
