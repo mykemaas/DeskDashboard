@@ -154,6 +154,10 @@ public static class DeskDashHosting
 
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();
+        services.AddSingleton<IWatchdogNotifier, SystemdWatchdogNotifier>();
+        services.AddSingleton<ILivenessProbe, UiThreadProbe>();
+        services.AddSingleton<ILivenessProbe, RenderProbe>();
+        services.AddHostedService<WatchdogService>();
         services.AddSingleton<PiHealthMonitor>();
         services.AddHostedService(sp => sp.GetRequiredService<PiHealthMonitor>());
         services.AddSingleton<IAppControl, HostAppControl>();

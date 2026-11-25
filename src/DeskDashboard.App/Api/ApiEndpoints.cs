@@ -36,6 +36,10 @@ public static class ApiEndpoints
                 env.EnvironmentName,
                 $"{screen.Current.State} ({screen.MethodName})"));
 
+        // The watchdog's test hook: localhost only, and only while the flag file exists (see TestHang).
+        api.MapPost("/debug/hang-ui/{seconds:int}", (int seconds, HttpContext http, ILoggerFactory logs) =>
+            TestHang.Handle(seconds, http, logs.CreateLogger("DeskDashboard.Watchdog")));
+
         // Screen power, for testing and the admin site: off (until a PC wakes or a tap), on, keep-on/{true|false}.
         api.MapPost("/screen/{action}/{arg?}", (string action, string? arg, DeskDashboard.Core.Screen.ScreenPowerService screen) =>
         {

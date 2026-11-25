@@ -67,7 +67,11 @@ if (-not $SkipBuild) {
 }
 
 if ($FirstTime) {
-    Invoke-Native "Copy setup files" { scp -q -r (Join-Path $repo "deploy/pi") "${target}:~/deskdash-setup" }
+    # Clear it first: if ~/deskdash-setup exists, scp -r would copy into ~/deskdash-setup/pi and setup.sh would run stale files.
+    Invoke-Native "Copy setup files" {
+        ssh $target "rm -rf ~/deskdash-setup"
+        if ($LASTEXITCODE -eq 0) { scp -q -r (Join-Path $repo "deploy/pi") "${target}:~/deskdash-setup" }
+    }
     # -t: sudo may need a password the first time.
     Invoke-Native "Run setup.sh on the Pi" { ssh -t $target "sudo DEPLOY_USER=$User bash ~/deskdash-setup/setup.sh" }
 }
