@@ -147,6 +147,7 @@ flowchart TD
 ## Notes and surprises
 
 - **Theme brushes need the theme variant** (5.6): `TryFindResource("WorkBrush", out …)` from code finds nothing, because the palette lives in theme dictionaries; `TryFindResource(key, ActualThemeVariant, out …)` does. XAML's `DynamicResource` handles this itself.
+- **Every stop of the dashboard ended in SIGABRT** (found in the deploy logs; there since Phase 4.6): after the UI closed, the host disposed `DashboardViewModel`, whose `Pages.Clear()` made `PagesHost` rebuild its controls from a pool thread. `PagesHost` now posts off-thread changes to the UI thread (dropped once it has stopped). Restarts now log "Host stopped" and exit cleanly.
 - **`panels --watch` prints the foreground window's title**, on the PC's own console. It's a local diagnostic; don't paste its output anywhere you wouldn't paste your window titles.
 
 ## Exit criteria
