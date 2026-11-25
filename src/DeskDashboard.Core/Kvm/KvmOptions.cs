@@ -32,6 +32,11 @@ public sealed class KvmMachine
 
     /// <summary>The agent's bearer token (generated in the admin site). Empty = this PC's agent can't connect yet.</summary>
     public string Token { get; set; } = "";
+
+    /// <summary>A new agent token: 32 random bytes, base64url (43 characters).</summary>
+    public static string NewToken() =>
+        Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
 }
 
 /// <summary>The GPIO button press (plan/09 § Closed-loop switching; Phase 0.7 values).</summary>

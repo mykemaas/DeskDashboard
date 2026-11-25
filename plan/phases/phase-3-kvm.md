@@ -76,19 +76,21 @@ The Pi side (3.2–3.6) can be built and tested on the dev PC with the fake swit
 
 Machines stay a config list in port order; the admin page edits them in place rather than removing any (config arrays merge by index).
 
-### 3.3 Agent auth, report API and SignalR hub (Pi)
+### 3.3 Agent auth, report API and SignalR hub (Pi) ✅
 
 **Why:** reports and the hotkey must arrive quickly and only from your agents.
 
 **Steps:**
-- [ ] **Tokens, one per machine** (`Kvm:Machines[].Token`, 32 random bytes, base64url), generated in the admin site. The token identifies the machine, so one PC can't report as the other, and one PC's token can be rotated alone. Compared in constant time.
-- [ ] An `AgentToken` authentication scheme (`Authorization: Bearer …`) beside the cookie scheme; it sets a `machine` claim. Policy `Agent` for the agent routes; policy `Control` = agent token **or** admin cookie.
-- [ ] `POST /api/v1/kvm/report` (Agent; the body's `MachineId` must match the token's), `GET /api/v1/kvm/state` (Control).
-- [ ] SignalR hub `/hubs/agent` (Agent): `Report`, `Toggle`; connect/disconnect feed online/offline at once; the Pi pushes `State` to all agents on every change (the tray icon uses it). Keep-alive 15 s, client timeout 45 s.
-- [ ] Reports are also accepted for unknown-to-the-layout but configured machines; unknown machine ids → 403.
-- [ ] Tests with `WebApplicationFactory`-style in-memory hosting: no token → 401, wrong machine → 403, report updates state, hub round trip.
+- [x] **Tokens, one per machine** (`Kvm:Machines[].Token`, 32 random bytes, base64url), generated in the admin site. The token identifies the machine, so one PC can't report as the other, and one PC's token can be rotated alone. Compared in constant time.
+- [x] An `AgentToken` authentication scheme (`Authorization: Bearer …`) beside the cookie scheme; it sets a `machine` claim. Policy `Agent` for the agent routes; policy `Control` = agent token **or** admin cookie.
+- [x] `POST /api/v1/kvm/report` (Agent; the body's `MachineId` must match the token's), `GET /api/v1/kvm/state` (Control).
+- [x] SignalR hub `/hubs/agent` (Agent): `Report`, `Toggle`; connect/disconnect feed online/offline at once; the Pi pushes `State` to all agents on every change (the tray icon uses it). Keep-alive 15 s, client timeout 45 s.
+- [x] Reports are also accepted for unknown-to-the-layout but configured machines; unknown machine ids → 403.
+- [x] Tests with `WebApplicationFactory`-style in-memory hosting: no token → 401, wrong machine → 403, report updates state, hub round trip.
 
 **Record:** report-to-state latency on the Pi (log timestamp vs. receive). **Done when:** `tools/fake-agents.http` (written here) drives the state on the dev PC.
+
+**As built:** [src/DeskDashboard.App/Kvm](../../src/DeskDashboard.App/Kvm): `AgentTokenHandler` (scheme `AgentToken`, `machine` claim, constant-time match, `access_token` query accepted on `/hubs` only), `KvmApi.AddKvmApi()`/`MapKvmApi()`, `AgentHub`, `KvmStateBroadcaster`. An `AgentOrCookie` policy scheme forwards to the token handler when a bearer header is present, else to the cookie, so `Control` endpoints serve both. `/api/v1/screenshot` moved to `Control` too. `KvmMachine.NewToken()` lives in Core for the admin page. Dev tokens `dev-home-token`/`dev-work-token` in `appsettings.Development.json` drive [tools/fake-agents.http](../../tools/fake-agents.http). New test project `DeskDashboard.App.Tests` (TestServer + SignalR client over long polling): 12 tests. The hub's `Toggle` returns `Refused` until 3.4. On the Pi: `kvm/state` and the hub's negotiate return 401 without a token; no machine has a token until the admin page (3.6).
 
 ### 3.4 `KvmSwitchService` with GPIO and fake drivers (Pi)
 
@@ -196,7 +198,8 @@ Machines stay a config list in port order; the admin page edits them in place ra
 
 ## Notes and surprises
 
-*(Fill in as you go.)*
+- **.NET 10's cookie handler returns 401 for API endpoints** (3.3) instead of redirecting to `/login`, so an anonymous `GET /api/v1/kvm/state` is 401 even through the cookie side of `AgentOrCookie`. Pages and the screenshot image still redirect.
+- **Test hosts shared `kvm-state.json`** (3.3): with no `StorageOptions` configured, DI's default `DataDir` is the same for every test app. Each test now sets its own temp dir.
 
 ## Exit criteria
 

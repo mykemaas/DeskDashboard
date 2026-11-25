@@ -1,0 +1,232 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DeskDashboard.App.Kvm;
+using DeskDashboard.Contracts;
+using DeskDashboard.Core.Kvm;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace DeskDashboard.App.Tests;
+
+public sealed class KvmApiTests : IAsyncLifetime
+{
+    private const string HomeToken = "home-token-0123456789abcdefghijklmnopqrstuv";
+    private const string WorkToken = "work-token-0123456789abcdefghijklmnopqrstuv";
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+
+    private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "dd-kvmapi-" + Guid.NewGuid().ToString("N"));
+    private WebApplication _app = null!;
+    private TestServer _server = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Logging.ClearProviders();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Kvm:Machines:0:Id"] = "home", ["Kvm:Machines:0:DisplayName"] = "Home", ["Kvm:Machines:0:Port"] = "1", ["Kvm:Machines:0:Token"] = HomeToken,
+            ["Kvm:Machines:1:Id"] = "work", ["Kvm:Machines:1:DisplayName"] = "Work", ["Kvm:Machines:1:Port"] = "2", ["Kvm:Machines:1:Token"] = WorkToken,
+        });
+        builder.Services.Configure<DeskDashboard.Core.Settings.StorageOptions>(o => o.DataDir = _dataDir);
+        builder.Services.AddOptions<KvmOptions>().Bind(builder.Configuration.GetSection(KvmOptions.SectionName));
+        builder.Services.AddSingleton<KvmStateService>();
+        builder.Services.AddSingleton<IKvmState>(sp => sp.GetRequiredService<KvmStateService>());
+        // As the admin site sets it up: cookie by default, redirecting to /login.
+        builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o => o.LoginPath = "/login");
+        builder.Services.AddAuthorization();
+        builder.Services.AddKvmApi();
+
+        _app = builder.Build();
+        _app.UseAuthentication();
+        _app.UseAuthorization();
+        _app.MapKvmApi();
+        _app.MapGet("/test-login", async (HttpContext http) =>
+            await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "admin")], CookieAuthenticationDefaults.AuthenticationScheme))));
+        await _app.StartAsync();
+        _server = _app.GetTestServer();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _app.DisposeAsync();
+        if (Directory.Exists(_dataDir)) Directory.Delete(_dataDir, recursive: true);
+    }
+
+    private HttpClient Client(string? token = null)
+    {
+        var client = _server.CreateClient();
+        if (token is not null) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    private static KvmReport Report(string id, bool input = true, ReportReason reason = ReportReason.Change) =>
+        new(id, id, input, input, true, DateTimeOffset.UtcNow, reason, "0.1.0");
+
+    private KvmStateService Kvm => _app.Services.GetRequiredService<KvmStateService>();
+
+    [Fact]
+    public async Task Report_without_a_token_is_401()
+    {
+        var response = await Client().PostAsJsonAsync(KvmRoutes.Report, Report("home"), Json);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Report_with_a_wrong_token_is_401_not_a_login_redirect()
+    {
+        var response = await Client("nope").PostAsJsonAsync(KvmRoutes.Report, Report("home"), Json);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Report_for_the_other_machine_is_403()
+    {
+        var response = await Client(HomeToken).PostAsJsonAsync(KvmRoutes.Report, Report("work"), Json);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(Kvm.Current.Machines.Single(m => m.Id == "work").Online);
+    }
+
+    [Fact]
+    public async Task Report_updates_the_state_and_returns_it()
+    {
+        var response = await Client(WorkToken).PostAsJsonAsync(KvmRoutes.Report, Report("work"), Json);
+        response.EnsureSuccessStatusCode();
+        var state = await response.Content.ReadFromJsonAsync<KvmStateDto>(Json);
+
+        Assert.Equal("work", state!.SelectedMachineId);
+        Assert.Equal(SelectionConfidence.Confirmed, Kvm.Current.Confidence);
+        Assert.Equal(AgentConnection.Http, Kvm.Current.Machines.Single(m => m.Id == "work").Connection);
+    }
+
+    [Fact]
+    public async Task Report_json_uses_string_enums()
+    {
+        var body = new StringContent(
+            """{"machineId":"home","displayName":"Home","keyboardPresent":true,"mousePresent":true,"displayOn":false,"timestamp":"2026-11-25T15:00:00Z","reason":"DisplayOff","agentVersion":"0.1.0"}""",
+            System.Text.Encoding.UTF8, "application/json");
+        var response = await Client(HomeToken).PostAsync(KvmRoutes.Report, body);
+        var text = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("\"power\":\"DisplayOff\"", text);
+    }
+
+    [Fact]
+    public async Task State_accepts_an_agent_token_or_the_admin_cookie()
+    {
+        Assert.Equal(HttpStatusCode.OK, (await Client(HomeToken).GetAsync(KvmRoutes.State)).StatusCode);
+
+        var anonymous = await Client().GetAsync(KvmRoutes.State);
+        // .NET 10's cookie handler answers API endpoints with 401 rather than a redirect to /login.
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        var browser = Client();
+        var login = await browser.GetAsync("/test-login");
+        var cookie = login.Headers.GetValues("Set-Cookie").First().Split(';')[0];
+        var request = new HttpRequestMessage(HttpMethod.Get, KvmRoutes.State);
+        request.Headers.Add("Cookie", cookie);
+        Assert.Equal(HttpStatusCode.OK, (await browser.SendAsync(request)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Machines_without_a_token_never_authenticate()
+    {
+        var options = new KvmOptions { Machines = [new KvmMachine { Id = "home", Token = "" }] };
+        Assert.Null(AgentTokenHandler.Match(options, ""));
+        Assert.Equal("work", AgentTokenHandler.Match(new KvmOptions { Machines = [new KvmMachine { Id = "work", Token = WorkToken }] }, WorkToken)?.Id);
+        await Task.CompletedTask;
+    }
+
+    [Fact]
+    public void New_tokens_are_long_and_url_safe()
+    {
+        var token = KvmMachine.NewToken();
+        Assert.Equal(43, token.Length);
+        Assert.DoesNotContain('+', token);
+        Assert.DoesNotContain('/', token);
+        Assert.NotEqual(token, KvmMachine.NewToken());
+    }
+
+    // ---- Hub ----------------------------------------------------------------------------------------------
+
+    private HubConnection Hub(string token) => new HubConnectionBuilder()
+        .WithUrl(new Uri(_server.BaseAddress, KvmRoutes.Hub.TrimStart('/')), o =>
+        {
+            o.HttpMessageHandlerFactory = _ => _server.CreateHandler();
+            o.Transports = HttpTransportType.LongPolling;
+            o.AccessTokenProvider = () => Task.FromResult<string?>(token);
+        })
+        .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
+        .Build();
+
+    [Fact]
+    public async Task Hub_rejects_a_wrong_token()
+    {
+        await using var hub = Hub("nope");
+        await Assert.ThrowsAnyAsync<Exception>(() => hub.StartAsync());
+    }
+
+    [Fact]
+    public async Task Hub_connect_report_and_disconnect_drive_online_state()
+    {
+        await using var hub = Hub(WorkToken);
+        var pushed = new TaskCompletionSource<KvmStateDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        hub.On<KvmStateDto>(nameof(IAgentClient.State), s => { if (s.SelectedMachineId == "work") pushed.TrySetResult(s); });
+
+        await hub.StartAsync();
+        await hub.InvokeAsync(nameof(IAgentHub.Report), Report("work"));
+
+        var state = await pushed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(SelectionConfidence.Confirmed, state.Confidence);
+        Assert.Equal(AgentConnection.Hub, Kvm.Current.Machines.Single(m => m.Id == "work").Connection);
+
+        await hub.StopAsync();
+        await WaitUntil(() => !Kvm.Current.Machines.Single(m => m.Id == "work").Online);
+    }
+
+    [Fact]
+    public async Task Hub_rejects_a_report_for_the_other_machine()
+    {
+        await using var hub = Hub(HomeToken);
+        await hub.StartAsync();
+
+        var ex = await Assert.ThrowsAsync<HubException>(() => hub.InvokeAsync(nameof(IAgentHub.Report), Report("work")));
+        Assert.Contains("doesn't match", ex.Message);
+    }
+
+    [Fact]
+    public async Task Hub_toggle_is_refused_until_the_switch_exists()
+    {
+        await using var hub = Hub(HomeToken);
+        await hub.StartAsync();
+
+        var result = await hub.InvokeAsync<SwitchResult>(nameof(IAgentHub.Toggle));
+        Assert.Equal(SwitchOutcome.Refused, result.Outcome);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition not met in 10 s.");
+            await Task.Delay(20);
+        }
+    }
+}

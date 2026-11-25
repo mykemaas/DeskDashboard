@@ -6,6 +6,7 @@ using Avalonia.Platform;
 using DeskDashboard.Admin;
 using DeskDashboard.App.Api;
 using DeskDashboard.App.Hosting;
+using DeskDashboard.App.Kvm;
 using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Widgets;
 using Microsoft.Extensions.Options;
@@ -41,11 +42,13 @@ public static class Program
         builder.Services.AddDeskDashApp(builder.Configuration);
         builder.Services.AddBuiltInWidgets();
         builder.Services.AddDeskDashAdmin();
+        builder.Services.AddKvmApi();
         builder.WebHost.UseUrls(builder.Configuration["Api:Urls"] ?? "http://0.0.0.0:80");
 
         var web = builder.Build();
         web.UseDeskDashAdmin();
         web.MapDeskDashApi();
+        web.MapKvmApi();
         web.MapDeskDashAdmin();
         var log = web.Services.GetRequiredService<ILoggerFactory>().CreateLogger("DeskDashboard");
 

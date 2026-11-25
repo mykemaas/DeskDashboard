@@ -1,0 +1,141 @@
+using System.Text.Json.Serialization;
+using DeskDashboard.Contracts;
+using DeskDashboard.Core.Kvm;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+
+namespace DeskDashboard.App.Kvm;
+
+/// <summary>
+/// The agents' side of the Pi (plan/phases/phase-3-kvm.md § 3.3): token auth, <c>/api/v1/kvm/*</c> and the
+/// <c>/hubs/agent</c> SignalR hub.
+/// </summary>
+public static class KvmApi
+{
+    /// <summary>Agent token only.</summary>
+    public const string AgentPolicy = "Agent";
+
+    /// <summary>Agent token or the admin cookie (switching from the admin site, the panel's tools, or an agent).</summary>
+    public const string ControlPolicy = "Control";
+
+    private const string AgentOrCookieScheme = "AgentOrCookie";
+
+    /// <summary>Call after the admin site's <c>AddDeskDashAdmin</c> (which adds the cookie scheme).</summary>
+    public static IServiceCollection AddKvmApi(this IServiceCollection services)
+    {
+        services.AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, AgentTokenHandler>(AgentTokenHandler.SchemeName, _ => { })
+            // A bearer header means an agent (401 on failure); anything else is the browser (redirect to /login).
+            .AddPolicyScheme(AgentOrCookieScheme, AgentOrCookieScheme, o => o.ForwardDefaultSelector = http =>
+                AgentTokenHandler.BearerToken(http.Request) is null
+                    ? CookieAuthenticationDefaults.AuthenticationScheme
+                    : AgentTokenHandler.SchemeName);
+
+        services.AddAuthorizationBuilder()
+            .AddPolicy(AgentPolicy, p => p.AddAuthenticationSchemes(AgentTokenHandler.SchemeName).RequireClaim(AgentTokenHandler.MachineClaim))
+            .AddPolicy(ControlPolicy, p => p.AddAuthenticationSchemes(AgentOrCookieScheme).RequireAuthenticatedUser());
+
+        services.ConfigureHttpJsonOptions(o =>
+        {
+            o.SerializerOptions.TypeInfoResolverChain.Insert(0, ContractsJsonContext.Default);
+            o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
+
+        services.AddSignalR(o =>
+        {
+            o.KeepAliveInterval = TimeSpan.FromSeconds(15);
+            o.ClientTimeoutInterval = TimeSpan.FromSeconds(45);
+        }).AddJsonProtocol(o =>
+        {
+            o.PayloadSerializerOptions.TypeInfoResolverChain.Insert(0, ContractsJsonContext.Default);
+            o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
+
+        services.AddHostedService<KvmStateBroadcaster>();
+        return services;
+    }
+
+    public static IEndpointRouteBuilder MapKvmApi(this IEndpointRouteBuilder app)
+    {
+        app.MapPost(KvmRoutes.Report, (KvmReport report, HttpContext http, KvmStateService kvm) =>
+        {
+            if (!string.Equals(report.MachineId, http.User.AgentMachineId(), StringComparison.OrdinalIgnoreCase))
+                return Results.Problem("The report's machineId doesn't match the token.", statusCode: StatusCodes.Status403Forbidden);
+            return kvm.Accept(report, AgentConnection.Http) is { } error
+                ? Results.Problem(error, statusCode: StatusCodes.Status400BadRequest)
+                : Results.Ok(kvm.Current);
+        }).RequireAuthorization(AgentPolicy);
+
+        app.MapGet(KvmRoutes.State, (IKvmState kvm) => kvm.Current).RequireAuthorization(ControlPolicy);
+
+        app.MapHub<AgentHub>(KvmRoutes.Hub);
+        return app;
+    }
+}
+
+/// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
+[Authorize(Policy = KvmApi.AgentPolicy)]
+public sealed class AgentHub(KvmStateService kvm, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+{
+    private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
+
+    public override async Task OnConnectedAsync()
+    {
+        kvm.AgentConnected(MachineId);
+        logger.LogInformation("Agent {Machine} connected ({Transport})", MachineId,
+            Context.Features.Get<Microsoft.AspNetCore.Http.Connections.Features.IHttpTransportFeature>()?.TransportType);
+        await Clients.Caller.State(kvm.Current);
+        await base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        kvm.AgentDisconnected(MachineId);
+        logger.LogInformation("Agent {Machine} disconnected{Reason}", MachineId, exception is null ? "" : $": {exception.Message}");
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    public Task Report(KvmReport report)
+    {
+        if (!string.Equals(report.MachineId, MachineId, StringComparison.OrdinalIgnoreCase))
+            throw new HubException("The report's machineId doesn't match the token.");
+        if (kvm.Accept(report, AgentConnection.Hub) is { } error)
+            throw new HubException(error);
+        return Task.CompletedTask;
+    }
+
+    // Phase 3.4 wires this to KvmSwitchService.ToggleAsync.
+    public Task<SwitchResult> Toggle() =>
+        Task.FromResult(new SwitchResult(SwitchOutcome.Refused, null, 0, null, "Switching isn't available yet."));
+}
+
+/// <summary>Pushes every KVM state change to the connected agents (their tray icons).</summary>
+public sealed class KvmStateBroadcaster(IKvmState kvm, IHubContext<AgentHub, IAgentClient> hub, ILogger<KvmStateBroadcaster> logger)
+    : IHostedService
+{
+    public Task StartAsync(CancellationToken ct)
+    {
+        kvm.Changed += OnChanged;
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken ct)
+    {
+        kvm.Changed -= OnChanged;
+        return Task.CompletedTask;
+    }
+
+    private async void OnChanged(object? sender, KvmStateDto state)
+    {
+        try
+        {
+            await hub.Clients.All.State(state);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Couldn't push the KVM state to the agents");
+        }
+    }
+}

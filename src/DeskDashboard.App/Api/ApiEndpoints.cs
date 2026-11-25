@@ -33,12 +33,12 @@ public static class ApiEndpoints
                 sync.IsSynchronized,
                 env.EnvironmentName));
 
-        // Admin-only (cookie; agents' bearer tokens arrive in Phase 3).
+        // The admin cookie or an agent token (plan/design/02 § endpoints: "Cookie or bearer").
         api.MapGet("/screenshot", async (IScreenshotService screenshots, HttpContext http) =>
             await screenshots.CaptureAsync(http.RequestAborted) is { } png
                 ? Results.File(png, "image/png")
                 : Results.StatusCode(StatusCodes.Status503ServiceUnavailable))
-            .RequireAuthorization();
+            .RequireAuthorization(Kvm.KvmApi.ControlPolicy);
 
         api.MapGet("/settings/export", async (SettingsStore store, HttpContext http) =>
         {

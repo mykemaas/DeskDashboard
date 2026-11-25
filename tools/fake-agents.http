@@ -1,0 +1,76 @@
+### Fake KVM agents (plan/phases/phase-3-kvm.md § 3.3)
+# Drive the Pi's KVM state without the Windows agent. Works in VS Code (REST Client) and Visual Studio.
+# Dev: run the App with DOTNET_ENVIRONMENT=Development; tokens come from appsettings.Development.json.
+# Pi: set @base to http://192.168.1.132 and the tokens to the ones on the admin KVM page.
+
+@base = http://localhost:5080
+@homeToken = dev-home-token
+@workToken = dev-work-token
+
+### State (agent token or admin cookie)
+GET {{base}}/api/v1/kvm/state
+Authorization: Bearer {{homeToken}}
+
+### Home starts up with the keyboard and mouse
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{homeToken}}
+Content-Type: application/json
+
+{ "machineId": "home", "displayName": "Home", "keyboardPresent": true, "mousePresent": true, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Startup", "agentVersion": "fake" }
+
+### Work starts up without them
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{workToken}}
+Content-Type: application/json
+
+{ "machineId": "work", "displayName": "Work", "keyboardPresent": false, "mousePresent": false, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Startup", "agentVersion": "fake" }
+
+### Switch to Work, step 1: Home loses them
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{homeToken}}
+Content-Type: application/json
+
+{ "machineId": "home", "displayName": "Home", "keyboardPresent": false, "mousePresent": false, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Change", "agentVersion": "fake" }
+
+### Switch to Work, step 2: Work gains them
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{workToken}}
+Content-Type: application/json
+
+{ "machineId": "work", "displayName": "Work", "keyboardPresent": true, "mousePresent": true, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Change", "agentVersion": "fake" }
+
+### Work's display turns off (Modern Standby "sleep")
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{workToken}}
+Content-Type: application/json
+
+{ "machineId": "work", "displayName": "Work", "keyboardPresent": true, "mousePresent": true, "displayOn": false,
+  "timestamp": "{{$datetime iso8601}}", "reason": "DisplayOff", "agentVersion": "fake" }
+
+### Home goes to sleep (S3: Suspend, then silence)
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{homeToken}}
+Content-Type: application/json
+
+{ "machineId": "home", "displayName": "Home", "keyboardPresent": false, "mousePresent": false, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Suspend", "agentVersion": "fake" }
+
+### Heartbeat (repeat within 45 s to stay online)
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{homeToken}}
+Content-Type: application/json
+
+{ "machineId": "home", "displayName": "Home", "keyboardPresent": true, "mousePresent": true, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Heartbeat", "agentVersion": "fake" }
+
+### Rejected: Home's token reporting as Work (403)
+POST {{base}}/api/v1/kvm/report
+Authorization: Bearer {{homeToken}}
+Content-Type: application/json
+
+{ "machineId": "work", "displayName": "Work", "keyboardPresent": true, "mousePresent": true, "displayOn": true,
+  "timestamp": "{{$datetime iso8601}}", "reason": "Change", "agentVersion": "fake" }
