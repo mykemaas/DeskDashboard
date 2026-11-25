@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>05 Integrations</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/agent.css">
+</head>
+<body class="dark home">
+<script src="../../design/mockups/assets/icons.js"></script><script src="assets/agent.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All agent mockups</a>
+  <script>AG.put(AG.switches())</script>
+  <h1>05 · Integrations</h1>
+  <p class="lede">Slack and Claude Code. Today the page is a column of checkboxes with no health shown, it saves instantly under a Save button that doesn't apply to it, and the budget stays enabled whatever the mode. Now each integration leads with its live status, and the page says that changes apply at once.</p>
+
+  <h2>A. Both working</h2>
+  <script>
+    const body = (o = {}) => `<h1 class="page-title">Integrations</h1>
+      <p class="page-sub">What this PC shares with the panel. Changes apply at once.</p>
+
+      <div class="card" style="margin-bottom:4px"><div class="row" style="gap:14px">
+        ${AG.app('', '#611F69', 'chat')}<div class="grow"><b style="font-size:16px">Slack</b><div class="small muted">${o.slackSub || 'Reading the notifications Slack shows on this PC · last one 3 min ago'}</div></div>
+        <span class="pill ${o.slackPill || 'ok'}">${o.slackState || '2 unread · 1 DM'}</span><span class="tog on"><i></i></span></div></div>
+      ${o.slackBar || ''}
+      <div class="set" style="padding-left:62px"><div class="t"><b>Include the message text</b><small>The first 120 characters. Off: the panel shows who and where only. The Pi keeps them in memory, never on disk.</small></div><span class="tog"><i></i>Off</span></div>
+      <div class="set" style="padding-left:62px"><div class="t"><b>Tell the panel about</b></div>
+        <div class="row" style="gap:6px">${['Direct messages', 'Mentions', 'Thread replies', 'Keywords'].map((k, i) => `<span class="pill plain" style="height:28px;padding:0 12px;${i < 3 ? 'background:color-mix(in srgb,var(--accent) 22%,var(--card));color:var(--text)' : ''}">${i < 3 ? AG.ic('check') + ' ' : ''}${k}</span>`).join('')}</div></div>
+
+      <div class="card" style="margin:24px 0 4px"><div class="row" style="gap:14px">
+        ${AG.app('', '#D97757', 'terminal')}<div class="grow"><b style="font-size:16px">Claude Code</b><div class="small muted">${o.claudeSub || 'Connected · Claude subscription (detected) · 1 session running'}</div></div>
+        <span class="pill ${o.claudePill || 'ok'}">${o.claudeState || 'Session 42% · week 18%'}</span>${o.claudeBtn || '<span class="btn">Disconnect</span>'}</div>
+        ${o.claudeMeters === false ? '' : `<div class="grid2" style="margin:14px 0 0 46px;gap:24px">
+          <div><div class="row small" style="justify-content:space-between"><span>Session (5 h)</span><span class="muted">resets 6:30 PM</span></div><div class="slider" style="margin-top:8px;height:6px;border-radius:3px"><b style="width:42%"></b></div></div>
+          <div><div class="row small" style="justify-content:space-between"><span>Week</span><span class="muted">resets Mon 9:00 AM</span></div><div class="slider" style="margin-top:8px;height:6px;border-radius:3px"><b style="width:18%"></b></div></div></div>`}</div>
+      ${o.claudeBar || ''}
+      <div class="set" style="padding-left:62px"><div class="t"><b>Show usage as</b><small>Detected from <code>claude auth status</code></small></div><div class="tb dd" style="width:280px"><span>Automatic (subscription)</span></div></div>
+      <div class="set" style="padding-left:62px;${o.budget ? '' : 'opacity:.5'}"><div class="t"><b>Monthly budget</b><small>${o.budget ? 'Shown against this month\'s spend. The Console\'s real limits can\'t be read.' : 'Only for API-key usage'}</small></div><div class="tb" style="width:120px">$<span class="v">${o.budget || '—'}</span></div></div>
+      <div class="exp"><div class="set" style="padding-left:62px"><div class="t"><b>How it connects</b><small>Status line relay and OpenTelemetry · applies to new Claude Code sessions</small></div><span class="chev">⌃</span></div>
+        <div class="inner">
+          <div class="set"><div class="t"><b>Status line relay</b><small>Session and week limits. Your own status line still runs behind it. Only terminal sessions draw a status line.</small></div><span class="pill ok">Installed</span></div>
+          <div class="set"><div class="t"><b>Cost events (OpenTelemetry, this PC only)</b><small>Spend from every session, including VS Code. Takes effect for sessions started after you change it.</small></div><span class="tog on"><i></i>On</span></div>
+          <div class="set"><div class="t"><b>Backup of your Claude settings</b><small><code>~/.claude/settings.json.ddbak</code> · Disconnect restores it</small></div><span class="btn sm">Open folder</span></div>
+        </div></div>`;
+    AG.put(`<div class="stage">${AG.win({ page: 'integrations', body: body(), height: 900 })}</div>`);
+  </script>
+  <ol class="notes">
+    <li><b>Status first:</b> each integration's header says what it's doing right now, with a pill. Slack's on/off switch sits in the header; its options indent under it.</li>
+    <li><b>Kinds</b> are chips instead of four indented checkboxes.</li>
+    <li><b>Claude Code</b> shows the same meters as the panel, and "Show usage as" says what was detected. The budget is disabled unless the mode uses one.</li>
+    <li>The plumbing (relay, telemetry, backup) is under "How it connects", and says when a change takes effect: today's telemetry checkbox silently waits for the next Connect.</li>
+  </ol>
+
+  <h2>B. Problems, said plainly</h2>
+  <script>
+    AG.put(`<div class="stage">${AG.win({ page: 'integrations', height: 860, body: body({
+      slackPill: 'bad', slackState: 'Can\'t read', slackSub: 'Windows\' notification store couldn\'t be opened',
+      slackBar: `<div class="infobar bad" style="margin:4px 0">${AG.ic('alert')}<div class="t small"><b>Can't read Windows' notifications.</b>The store is locked or its format changed after a Windows update. Slack still works; the panel just won't see it. <a class="link">Copy details</a></div><span class="btn sm">Try again</span></div>`,
+      claudePill: 'warn', claudeState: 'No limits yet', claudeSub: 'Connected · subscription · usage estimated from cost events', claudeMeters: false,
+      claudeBar: `<div class="infobar info" style="margin:4px 0">${AG.ic('info')}<div class="t small"><b>Session and week limits need a terminal session.</b>Sessions in VS Code or the desktop app don't draw a status line, so the panel shows this month's usage at API prices instead. Run <code>claude</code> in a terminal to see limits.</div></div>`,
+    }) })}</div>`);
+  </script>
+  <ul class="notes"><li>The messages the agent already has (and only logs or shows on the panel) appear here with what to do about them.</li></ul>
+</div>
+</body>
+</html>

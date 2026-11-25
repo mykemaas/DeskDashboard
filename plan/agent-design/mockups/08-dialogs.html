@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>08 Dialogs</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/agent.css">
+</head>
+<body class="dark home">
+<script src="../../design/mockups/assets/icons.js"></script><script src="assets/agent.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All agent mockups</a>
+  <script>AG.put(AG.switches())</script>
+  <h1>08 · Dialogs</h1>
+  <p class="lede">The small windows the pages open. Fluent content dialogs: a title, plain words, and buttons that name the action.</p>
+
+  <h2>A. Key recorder</h2>
+  <script>
+    const dlg = (title, inner, foot, w = 480) => `<div class="dialog" style="width:${w}px"><div class="dbody"><h2>${title}</h2>${inner}</div><div class="dfoot">${foot}</div></div>`;
+    AG.put(`<div class="stage">
+      <div>${dlg('Record keys', `<div style="border:2px dashed var(--accent);border-radius:8px;padding:28px 16px;text-align:center;background:color-mix(in srgb,var(--accent) 8%,var(--card))">
+          <div class="keys" style="justify-content:center"><kbd>Ctrl</kbd><span class="sep">+</span><kbd>K</kbd><span class="sep">,</span><kbd>S</kbd><span style="width:2px;height:22px;background:var(--accent);animation:none"></span></div>
+          <div class="small muted" style="margin-top:12px">Keep pressing to add steps. Pauses longer than 1.5 s end the recording.</div></div>
+        <div class="row small muted" style="margin-top:12px;gap:16px"><label class="chk on"><i></i>Record a sequence</label><span class="grow"></span><span>Esc is recorded too; use the buttons</span></div>`,
+        `<span class="btn">${AG.ic('undo')} Clear</span><span class="btn">Cancel</span><span class="btn accent">Use these keys</span>`)}<div class="cap">Sequences and Win combos are captured with a low-level keyboard hook while this dialog is open (today: one chord, Win can't be recorded)</div></div>
+      <div>${dlg('Record keys', `<div style="border:2px dashed var(--stroke-2);border-radius:8px;padding:28px 16px;text-align:center">
+          <div style="font-size:20px;color:var(--text-2)">Press the keys…</div><div class="small faint" style="margin-top:8px">e.g. <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> to mute Teams</div></div>
+        <div class="infobar warn" style="margin-top:12px">${AG.ic('alert')}<div class="t small"><b>Ctrl+Alt+Win+K</b>is this agent's own switch hotkey. Pressing it from the panel would switch the KVM.</div></div>`,
+        `<span class="btn">Cancel</span><span class="btn accent" disabled>Use these keys</span>`)}<div class="cap">Waiting, with a clash warning</div></div>
+    </div>`);
+  </script>
+
+  <h2>B. Icon picker</h2>
+  <script>
+    const icons = ['mic-off', 'mic', 'video', 'share', 'chat', 'users', 'hand', 'record', 'phone-off', 'phone', 'blur', 'at', 'hash', 'bell', 'gauge', 'shield', 'eye', 'bolt', 'heart', 'coins', 'gem', 'fuel', 'tag', 'house', 'trophy', 'flag', 'music', 'map', 'film', 'tv', 'gear', 'code', 'terminal', 'mail', 'calendar', 'lock', 'globe', 'layout', 'download', 'key'];
+    AG.put(`<div class="stage">${dlg('Choose an icon', `
+      <div class="row" style="margin-bottom:12px"><div class="tb grow">${AG.ic('search')}<span class="ph">Search icons</span></div><div class="seg"><span class="on">Icons</span><span>Emoji</span><span>Image…</span></div></div>
+      <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:6px">${icons.map((i, k) => `<span style="display:grid;place-items:center;height:48px;border-radius:6px;${k === 0 ? 'background:color-mix(in srgb,var(--accent) 22%,var(--card));box-shadow:inset 0 0 0 2px var(--accent)' : 'background:var(--card-2)'}" title="${i}">${AG.ic(i, 'lg')}</span>`).join('')}</div>
+      <div class="row" style="margin-top:14px;gap:12px"><div class="pv" style="padding:6px"><div class="pb" style="width:96px;height:64px">${AG.ic('mic-off')}Mute</div></div><span class="small muted">mic-off · how it looks on the panel</span></div>`,
+      `<span class="btn">Cancel</span><span class="btn accent">Use icon</span>`, 560)}</div>`);
+  </script>
+  <ul class="notes"><li>Replaces typing names like <code>mic-off</code> into a text box. Images (PNG) are copied into the agent's folder so they survive moving the source file.</li></ul>
+
+  <h2>C. Pick an app</h2>
+  <script>
+    const apps = [['Zoom Workplace', '#2D8CFF', 'video', 'Running · 2 windows'], ['Microsoft Teams', '#5B5FC7', 'users', 'Running'], ['Slack', '#611F69', 'chat', 'Running'], ['Visual Studio Code', '#1E88E5', 'code', 'Running'], ['Spotify', '#1DB954', 'music', 'Installed'], ['Windows Terminal', '#3A3A3A', 'terminal', 'Installed']];
+    AG.put(`<div class="stage">${dlg('Pick an app', `
+      <div class="tb focus" style="margin-bottom:12px">${AG.ic('search')}<span class="v">s</span></div>
+      <div class="list">${apps.map(([n, c, i, s], k) => `<div class="li ${k === 0 ? 'on' : ''}" style="grid-template-columns:32px 1fr auto;min-height:44px">${AG.app('', c, i, 1)}<span>${n}</span><span class="small muted">${s}</span></div>`).join('')}</div>
+      <div class="small faint" style="margin-top:8px">Running apps first, then the Start menu.</div>`,
+      `<span class="btn">Cancel</span><span class="btn accent">Use Zoom Workplace</span>`)}</div>`);
+  </script>
+  <ul class="notes"><li>One picker for both "Add an app" (Launchers) and "Pick a running app" (Panels), with icons and the running ones first. The confirm button names the choice and is disabled until there is one (today OK silently does nothing).</li></ul>
+
+  <h2>D. Find KVM devices</h2>
+  <script>
+    AG.put(`<div class="stage">
+      <div>${dlg('Find KVM devices', `${['Switch the KVM to <b data-other-name>Work</b> now (press its button, or the panel).', 'Now switch back to <b data-pc-name>Home</b>.'].map((t, i) => `<div class="row" style="gap:12px;align-items:flex-start;margin-bottom:10px"><span style="display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:12px;${i === 0 ? 'background:var(--accent);color:var(--on-accent)' : 'border:2px solid var(--accent)'}">${i === 0 ? '✓' : 2}</span><span>${t}</span></div>`).join('')}
+        <div class="card" style="background:var(--card-2);margin-top:8px"><div class="small muted" style="margin-bottom:8px">Devices that left and came back</div>
+        ${[['KVM hub (Genesys Logic)', '05E3:0610', 'Keyboard and mouse'], ['KVM hub (USB 3)', '05E3:0626', 'Keyboard and mouse'], ['Logitech Unifying receiver', '046D:C52B', 'Mouse']].map(([n, id, r]) => `<div class="row" style="padding:6px 0;gap:10px">${AG.ic('check', '')}<span class="grow">${n} <code class="faint">${id}</code></span><span class="tb dd" style="height:28px;width:170px;font-size:12px">${r}</span></div>`).join('')}
+        </div>`, `<span class="btn">Start over</span><span class="btn">Cancel</span><span class="btn accent">Use 3 devices</span>`, 560)}<div class="cap">A guided <code>KvmAgent discover</code>: switch away and back; whatever moved is the KVM</div></div>
+      <div>${dlg('Save changes to Panels?', `<p class="muted" style="margin:0">You changed <b>Zoom meeting › Mute</b>. If you leave without saving, the change is lost.</p>`, `<span class="btn accent">Save</span><span class="btn">Don't save</span><span class="btn">Cancel</span>`, 420)}<div class="cap">Leaving a page (or closing) with unsaved changes</div></div>
+    </div>`);
+  </script>
+</div>
+</body>
+</html>

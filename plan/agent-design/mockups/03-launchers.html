@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>03 Launchers</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/agent.css">
+</head>
+<body class="dark home">
+<script src="../../design/mockups/assets/icons.js"></script><script src="assets/agent.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All agent mockups</a>
+  <script>AG.put(AG.switches())</script>
+  <h1>03 · Launchers</h1>
+  <p class="lede">The apps, links and folders this PC's panel can open. Today: a list without headers, a seven-button toolbar, and a "Where" column with "Panel" or "More". Now the two places are two groups you drag between, and a strip shows exactly what the panel will show.</p>
+
+  <h2>A. Editing a launcher, with unsaved changes</h2>
+  <script>
+    const L = [
+      ['Zoom', '#2D8CFF', 'video', 'Zoom.exe', 'Bring to front', 1],
+      ['Outlook', '#0F6CBD', 'mail', 'shell:AppsFolder\\Microsoft.OutlookForWindows', 'Bring to front', 1],
+      ['VS Code', '#1E88E5', 'code', 'Code.exe', 'Bring to front', 1],
+      ['Terminal', '#3A3A3A', 'terminal', 'shell:AppsFolder\\Microsoft.WindowsTerminal', 'Launch another', 1],
+      ['Jira', '#2684FF', 'link', 'https://acme.atlassian.net/jira', 'Launch another', 1],
+      ['Downloads', '#C99A2E', 'folder', '%USERPROFILE%\\Downloads', 'Launch another', 0],
+      ['Spotify', '#1DB954', 'music', 'shell:AppsFolder\\SpotifyAB.Spotify', 'Bring to front', 0],
+    ];
+    const row = ([n, c, i, t, r], sel) => `<div class="li ${sel ? 'on' : ''}" style="grid-template-columns:16px 32px 1fr 1.6fr 120px 28px">
+      ${AG.ic('grip', 'faint')}${AG.app(n, c, i)}<b style="font-weight:600">${n}</b><span class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${t}</span><span class="small muted">${r}</span><span class="btn subtle icon sm">${AG.ic('more')}</span></div>`;
+    const list = `<div class="list">
+      <div class="hd" style="grid-template-columns:16px 32px 1fr 1.6fr 120px 28px"><span></span><span></span><span>Name</span><span>Opens</span><span>If running</span><span></span></div>
+      <div class="group"><span>ON THE PANEL · 5 of 8</span><span class="faint">In this order</span></div>
+      ${L.filter(l => l[5]).map((l, i) => row(l, i === 2)).join('')}
+      <div class="group"><span>UNDER "MORE" · 2</span><span class="faint">Drag here to hide from the panel</span></div>
+      ${L.filter(l => !l[5]).map(l => row(l)).join('')}
+    </div>`;
+    const preview = `<div class="pv" style="margin-bottom:16px"><div class="row" style="justify-content:space-between;padding:0 4px 8px"><span style="font-size:12px;color:#A3AFBF;font-weight:600;letter-spacing:.06em">ON THE PANEL (PC CONTROLS PAGE)</span><span style="font-size:11px;color:#667386">live preview</span></div>
+      <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">
+      ${L.filter(l => l[5]).map(([n, c, i], k) => `<div class="tile" style="${k === 2 ? 'outline:2px solid var(--accent);outline-offset:1px' : ''}"><span class="appicon" style="background:${c};width:34px;height:34px">${AG.ic(i)}</span>${n}</div>`).join('')}
+      <div class="tile more">${AG.ic('more', 'lg')}More (2)</div></div></div>`;
+    const details = `<div class="card">
+      <div class="row" style="gap:14px;margin-bottom:16px"><span class="appicon" style="background:#1E88E5;width:56px;height:56px;border-radius:12px">${AG.ic('code', 'xl')}</span>
+        <div class="grow"><b style="font-size:16px">VS Code</b><div class="small muted">Program · C:\\…\\Code.exe</div></div></div>
+      <div class="col" style="gap:14px">
+        <div class="field"><label>Name on the panel</label><div class="tb focus"><span class="v">VS Code</span></div></div>
+        <div class="field"><label>Opens</label><div class="row"><div class="tb grow"><span class="v">C:\\Users\\mike\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe</span></div><span class="btn">Browse…</span></div></div>
+        <div class="field"><label>Arguments <span class="faint">(optional)</span></label><div class="tb"><span class="v">C:\\Git\\DeskDashboard</span></div></div>
+        <div class="field"><label>If it's already running</label><div class="seg"><span>Open another</span><span class="on">Bring to front</span><span>Nothing</span></div></div>
+        <div class="field"><label>Icon</label><div class="row"><span class="appicon sm" style="background:#1E88E5">${AG.ic('code')}</span><span class="small muted grow">The program's own icon</span><span class="btn sm">Change…</span></div></div>
+        <div class="exp"><div class="set" style="min-height:44px"><div class="t"><b>Advanced</b></div><span class="chev">⌄</span></div>
+          <div class="inner" style="padding:12px 16px"><div class="field"><label>Start in <span class="faint">(empty = the program's own folder)</span></label><div class="tb"><span class="ph">C:\Git</span></div></div>
+          <div class="small muted" style="margin-top:10px">Id <code>vs-code</code>: what the panel sends</div></div></div>
+        <div class="row" style="gap:8px"><span class="btn">${AG.ic('play')} Test</span><span class="small" style="color:var(--ok)">${AG.ic('check')} Brought VS Code to the front</span><span class="grow"></span><span class="btn subtle danger">${AG.ic('trash')} Remove</span></div>
+      </div></div>`;
+    const body = `<div class="row" style="align-items:flex-start;margin-bottom:12px"><div class="grow"><h1 class="page-title">Launchers</h1><p class="page-sub" style="margin:0">Tap one on the panel to open it here. The panel only ever sees names and icons.</p></div>
+      <div class="split"><span class="btn accent">${AG.ic('plus')} Add</span><span class="btn accent">⌄</span></div></div>
+      ${preview}
+      <div class="split-view" style="grid-template-columns:1fr 360px">${list}${details}</div>`;
+    const savebar = `<div class="savebar"><span class="dot"></span><span><b>2 unsaved changes</b> in Launchers</span><span class="muted small">Renamed "Code" to "VS Code" · Moved Spotify under More</span><span class="grow"></span><span class="btn subtle">${AG.ic('undo')} Undo</span><span class="btn">Revert</span><span class="btn accent">Save <span class="faint" style="font-weight:400;color:inherit;opacity:.7">Ctrl+S</span></span></div>`;
+    AG.put(`<div class="stage">${AG.win({ page: 'launchers', body, savebar, width: 1220, height: 1000 })}</div>`);
+  </script>
+  <ol class="notes">
+    <li><b>Live preview</b> of the panel's PC Controls tiles, in the panel's own look, with the selected launcher outlined. Only 8 fit, so the "On the panel" header counts against that.</li>
+    <li><b>Two groups</b> replace the "Where" column and the "Show on the panel" checkbox: drag between them; the order is the panel's order. Real column headers.</li>
+    <li><b>Details</b> in plain words: "Opens" instead of "Target: a program, shortcut, folder, link or shell:AppsFolder\… app". "If it's already running" is a segmented control. The working folder (in the file but not in today's UI) and the id sit under Advanced.</li>
+    <li><b>Test</b> answers next to the button.</li>
+    <li><b>Save bar</b> belongs to this page and says what changed, with Undo. It appears only when there's something to save.</li>
+  </ol>
+
+  <h2>B. The Add menu</h2>
+  <script>
+    AG.put(`<div class="stage" style="justify-content:flex-end"><div class="menu" style="width:320px">
+      <div class="mi hot">${AG.ic('apps')}<span class="grow">An app from the Start menu…<div class="small muted">Store apps and installed programs</div></span></div>
+      <div class="mi" style="height:auto;padding:6px 12px">${AG.ic('code')}<span class="grow">A program or shortcut…<div class="small muted">Browse for an .exe or .lnk</div></span></div>
+      <div class="mi" style="height:auto;padding:6px 12px">${AG.ic('link')}<span class="grow">A website or app link…<div class="small muted">https://…, zoommtg://…</div></span></div>
+      <div class="mi" style="height:auto;padding:6px 12px">${AG.ic('folder')}<span class="grow">A folder…</span></div>
+    </div></div>`);
+  </script>
+  <ul class="notes"><li>Four kinds, each explained, instead of three unexplained toolbar buttons. The app picker is in <a class="link" href="08-dialogs.html">08</a>; links get a field that checks the address as you type.</li></ul>
+
+  <h2>C. Empty</h2>
+  <script>
+    AG.put(`<div class="stage">${AG.win({ page: 'launchers', width: 900, height: 460, body: `<h1 class="page-title">Launchers</h1>
+      <div class="card" style="text-align:center;padding:48px 24px;margin-top:16px">${AG.ic('apps', 'xxl')}<div style="font-size:16px;font-weight:600;margin:12px 0 4px">Nothing on the panel yet</div>
+      <div class="muted" style="margin-bottom:16px">Add the apps you open most. They appear on the panel's PC Controls page while this PC has the keyboard.</div>
+      <div class="row" style="justify-content:center;gap:8px"><span class="btn accent">${AG.ic('apps')} Add an app</span><span class="btn">${AG.ic('link')} Add a link</span></div></div>` })}</div>`);
+  </script>
+</div>
+</body>
+</html>

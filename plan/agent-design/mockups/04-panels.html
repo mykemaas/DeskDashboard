@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04 Panels</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/agent.css">
+</head>
+<body class="dark home">
+<script src="../../design/mockups/assets/icons.js"></script><script src="assets/agent.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All agent mockups</a>
+  <script>AG.put(AG.switches())</script>
+  <h1>04 · Panels</h1>
+  <p class="lede">Context panels: the buttons that slide in on the panel while an app is in use. Today this is a three-column form with a cramped four-column grid, an unlabeled button list and a free-text "Action" box. Now you edit a <b>live preview of the panel</b>: click a button on it, change it on the right.</p>
+
+  <script>
+    const profiles = [
+      ['Zoom meeting', 'Zoom.exe · while open, in a call', '#2D8CFF', 'video', 80, 1],
+      ['Microsoft Teams', 'ms-teams.exe · in a call', '#5B5FC7', 'users', 80, 0],
+      ['Slack huddle', 'slack.exe · in a call', '#611F69', 'chat', 70, 0],
+      ['VS Code', 'Code.exe · while in front', '#1E88E5', 'code', 50, 0],
+      ['StarCraft II Cheats', 'SC2_x64.exe · while in front · game', '#0E4C92', 'gem', 40, 0],
+    ];
+    const plist = (sel = 0) => `<div class="col" style="gap:8px">
+      <div class="row"><div class="tb grow">${AG.ic('search')}<span class="ph">Filter</span></div><div class="split"><span class="btn accent icon">${AG.ic('plus')}</span><span class="btn accent">⌄</span></div></div>
+      <div class="list">${profiles.map(([n, s, c, i, p], k) => `<div class="li ${k === sel ? 'on' : ''}" style="grid-template-columns:32px 1fr auto;padding:8px 12px">${AG.app(n, c, i)}<span style="min-width:0"><b style="font-weight:600;display:block">${n}</b><span class="small muted" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s}</span></span>${k === 0 ? '<span class="pill ok" style="height:18px">Active</span>' : ''}</div>`).join('')}</div>
+      <div class="small faint">When several match, the higher priority wins. Matching happens on this PC; the panel sees only labels and icons.</div></div>`;
+
+    const zoomButtons = [
+      ['mic-off', 'Mute', '', 1], ['video', 'Camera', '', 0], ['share', 'Share screen', '', 0], ['chat', 'Chat', '', 0],
+      ['users', 'Participants', '', 0], ['hand', 'Raise hand', '', 0], ['record', 'Record', '', 0], ['phone-off', 'Leave', 'dan', 0],
+    ];
+    const pv = (sel = 0) => `<div class="pv"><div class="head"><span class="row" style="gap:8px"><span class="appicon sm" style="background:#2D8CFF">${AG.ic('video')}</span>Zoom meeting</span><span style="color:#667386;font-size:11px;font-weight:500">as on the panel · click a button to edit</span></div>
+      <div class="ctx" style="grid-template-columns:repeat(4,1fr)">${zoomButtons.map(([i, l, st], k) => `<div class="pb ${st} ${k === sel ? 'sel' : ''}">${AG.ic(i)}${l}${k === 0 ? '<span class="tg"></span>' : ''}</div>`).join('')}
+      </div><div class="row" style="justify-content:center;margin-top:8px;gap:6px"><span class="btn sm" style="background:#1B222C;border-color:#263040;color:#A3AFBF">${AG.ic('plus')} Add button</span></div></div>`;
+
+    const keysEditor = `
+      <div class="field"><label>When tapped</label>
+        <div class="tb dd"><span class="row" style="gap:8px">${AG.ic('keyboard')} Press keys</span></div></div>
+      <div class="field"><label>Keys</label>
+        <div class="tb" style="height:auto;padding:6px 8px"><div class="keys grow"><kbd>Alt</kbd><span class="sep">+</span><kbd>A</kbd></div><span class="btn sm">${AG.ic('record')} Record</span></div>
+        <div class="help">Zoom's "Mute/unmute" shortcut. Sequences work too: <kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>S</kbd></div></div>
+      <div class="field"><label>Before pressing</label>
+        <div class="seg"><span>Whatever's in front</span><span class="on">Bring Zoom forward</span></div>
+        <label class="chk on" style="margin-top:4px"><i></i>Then give focus back to where I was</label></div>`;
+
+    const btnEditor = (inner = keysEditor) => `<div class="card col" style="gap:14px">
+      <div class="row"><b class="grow" style="font-size:16px">Mute</b><span class="btn subtle icon sm">${AG.ic('copy')}</span><span class="btn subtle icon sm danger">${AG.ic('trash')}</span></div>
+      <div class="grid2"><div class="field"><label>Label</label><div class="tb focus"><span class="v">Mute</span></div></div>
+        <div class="field"><label>Icon</label><div class="tb dd"><span class="row" style="gap:8px">${AG.ic('mic-off')} mic-off</span></div></div></div>
+      <div class="field"><label>Look</label><div class="seg"><span class="on">Normal</span><span style="color:var(--ok)">Green</span><span style="color:var(--bad)">Red</span></div></div>
+      ${inner}
+      <div class="field"><label>On the panel</label>
+        <label class="chk on"><i></i>Shows on/off (a dot when on)</label>
+        <label class="chk"><i></i>Tap twice to confirm</label></div>
+      <div class="exp"><div class="set" style="min-height:40px"><div class="t"><b>Timing</b></div><span class="chev">⌄</span></div></div>
+      <div class="row"><span class="btn">${AG.ic('play')} Test in 3 s</span><span class="small muted">Runs it exactly as the panel will</span></div></div>`;
+
+    const tabs = (on) => `<div class="seg" style="margin-bottom:14px">${['Buttons', 'When it shows', 'Panel details'].map(t => `<span class="${t === on ? 'on' : ''}">${t}</span>`).join('')}</div>`;
+    const header = `<div class="row" style="margin-bottom:12px;gap:12px"><span class="appicon" style="background:#2D8CFF;width:40px;height:40px">${AG.ic('video', 'lg')}</span>
+      <div class="grow"><h1 class="page-title" style="font-size:24px;line-height:30px">Zoom meeting</h1><div class="small muted">Shows while Zoom is open and using the microphone · 8 buttons</div></div>
+      <span class="tog on"><i></i>On</span></div>`;
+
+    const body = `<div class="split-view" style="grid-template-columns:270px 1fr">${plist()}
+      <div>${header}${tabs('Buttons')}
+        <div class="split-view" style="grid-template-columns:1fr 340px">
+          <div class="col" style="gap:12px">${pv()}
+            <div class="list"><div class="hd" style="grid-template-columns:16px 1fr 1.4fr 70px"><span></span><span>Button</span><span>When tapped</span><span>Look</span></div>
+            ${zoomButtons.slice(0, 5).map(([i, l, st], k) => `<div class="li ${k === 0 ? 'on' : ''}" style="grid-template-columns:16px 1fr 1.4fr 70px;min-height:40px">${AG.ic('grip', 'faint')}<span class="row" style="gap:8px">${AG.ic(i)}${l}</span><span class="small muted">${['Keys Alt+A · focus, then back', 'Keys Alt+V · focus, then back', 'Keys Alt+S', 'Keys Alt+H', 'Keys Alt+U'][k]}</span><span class="small muted">${st ? 'Red' : 'Normal'}</span></div>`).join('')}
+            <div class="li small muted" style="min-height:32px">+ 3 more</div></div></div>
+          ${btnEditor()}
+        </div></div></div>`;
+    const savebar = `<div class="savebar"><span class="dot"></span><span><b>1 unsaved change</b> in Panels</span><span class="muted small">Zoom meeting › Mute</span><span class="grow"></span><span class="btn subtle">${AG.ic('undo')} Undo</span><span class="btn">Revert</span><span class="btn accent">Save</span></div>`;
+  </script>
+
+  <h2>A. Buttons: click the preview, edit on the right</h2>
+  <script>AG.put(`<div class="stage">${AG.win({ page: 'panels', body, savebar, width: 1320, height: 960 })}</div>`);</script>
+  <ol class="notes">
+    <li><b>Profiles</b> show their app's icon and a one-line summary of when they show, and which is active right now. <b>+</b> creates from a running app; the arrow offers a blank profile or a template (Zoom, Teams, Slack huddle, VS Code, StarCraft II).</li>
+    <li><b>Live preview</b> in the panel's own look and layout (tabs, styles, the on/off dot). Click a button to edit it; drag to reorder. A list below gives the same with headers, for keyboard users and long panels.</li>
+    <li><b>The button editor</b> speaks in tasks: "When tapped: Press keys", "Before pressing: Bring Zoom forward first", "Look: Normal / Green / Red". Keys come from the <b>recorder</b>, which handles Win combos and sequences (<a class="link" href="08-dialogs.html">08</a>).</li>
+    <li><b>Test in 3 s</b> now includes the focus options, so it behaves like the panel.</li>
+  </ol>
+
+  <h2>B. "When tapped": an editor for every action</h2>
+  <script>
+    const card = (title, inner) => `<div class="card col" style="width:340px;gap:12px"><div class="field"><label>When tapped</label><div class="tb dd"><span class="row" style="gap:8px">${title}</span></div></div>${inner}</div>`;
+    AG.put(`<div class="stage">
+      ${card(AG.ic('keyboard') + ' Press keys', `<div class="tb" style="height:auto;padding:6px 8px"><div class="keys grow"><kbd>Ctrl</kbd><span class="sep">+</span><kbd>K</kbd><span class="sep">,</span><kbd>S</kbd></div><span class="btn sm">${AG.ic('record')} Record</span></div><div class="help small muted">A sequence: Ctrl+K, then S.</div>`)}
+      ${card(AG.ic('chat') + ' Type in game chat', `<div class="tb"><span class="v">showmethemoney</span></div><div class="small muted">Opens chat with <kbd>Enter</kbd>, types it, sends with <kbd>Enter</kbd>. For cheat codes.</div>`)}
+      ${card(AG.ic('edit') + ' Type text', `<div class="tb area"><span class="v">Running 5 minutes late, start without me.</span></div>`)}
+      ${card(AG.ic('apps') + ' Open a launcher', `<div class="tb dd"><span class="row" style="gap:8px">${AG.app('', '#2D8CFF', 'video', 1)} Zoom</span></div><div class="small muted">From the Launchers page. <a class="link">Add a launcher…</a></div>`)}
+      ${card(AG.ic('globe') + ' Open a web address', `<div class="tb"><span class="v">https://acme.zoom.us/my/mike</span>${AG.ic('check', '')}</div>`)}
+      ${card(AG.ic('volume') + ' Change the volume', `<div class="seg"><span class="on">Set to</span><span>Up by</span><span>Down by</span></div><div class="row" style="gap:12px"><div class="slider"><b style="width:30%"></b><i style="left:30%"></i></div><span>30</span></div>`)}
+      ${card(AG.ic('volume-x') + ' Mute this PC', `<div class="seg"><span class="on">Toggle</span><span>Mute</span><span>Unmute</span></div>`)}
+      ${card(AG.ic('layers') + ' Several steps', `<div class="list">${[['keyboard', 'Press Alt+A'], ['clock', 'Wait 300 ms'], ['keyboard', 'Press Alt+V']].map(([i, t], k) => `<div class="li" style="grid-template-columns:16px 20px 1fr 24px;min-height:38px">${AG.ic('grip', 'faint')}<span class="muted small">${k + 1}</span><span class="row" style="gap:8px">${AG.ic(i)}${t}</span><span class="btn subtle icon sm">${AG.ic('x')}</span></div>`).join('')}</div><span class="btn sm">${AG.ic('plus')} Add a step</span><div class="small muted">Up to 16 steps. Today these can only be written in panels.json.</div>`)}
+    </div>`);
+  </script>
+  <ul class="notes">
+    <li>Each action type gets the control that fits: a recorder, a launcher picker with icons, a slider, a segmented choice, a step list. No more "40, +5 or -5" or launcher ids typed by hand.</li>
+    <li><b>Timing</b> (an expander on every button, closed by default) holds the options that are only in the file today: delay before, delay between characters, how long to wait after focusing.</li>
+  </ul>
+
+  <h2>C. When it shows</h2>
+  <script>
+    const when = `<div class="split-view" style="grid-template-columns:270px 1fr">${plist()}<div>${header}${tabs('When it shows')}
+      <div class="set">${AG.ic('apps', 'lg')}<div class="t"><b>App</b><small>The program that has to be running</small></div><div class="tb dd" style="width:260px"><span class="row" style="gap:8px">${AG.app('', '#2D8CFF', 'video', 1)} Zoom.exe</span></div><span class="btn">Pick a running app…</span></div>
+      <div class="set">${AG.ic('layers', 'lg')}<div class="t"><b>Show the panel</b><small>"While it's open" suits meeting apps, which you often leave in the background</small></div><div class="seg"><span>While it's in front</span><span class="on">While it's open</span></div></div>
+      <div class="set">${AG.ic('mic', 'lg')}<div class="t"><b>Only during a call</b><small>While the app is using the microphone (muted counts)</small></div><span class="tog on"><i></i>On</span></div>
+      <div class="exp"><div class="set">${AG.ic('sliders', 'lg')}<div class="t"><b>More conditions</b><small>Window title, priority, games</small></div><span class="chev">⌃</span></div>
+        <div class="inner">
+          <div class="set"><div class="t"><b>Window title contains</b><small>Leave empty for any. Regular expressions allowed: <code>^Zoom Meeting</code></small></div><div class="tb" style="width:260px"><span class="ph">Any title</span></div></div>
+          <div class="set"><div class="t"><b>Priority</b><small>When several profiles match, the higher one shows</small></div><div class="row" style="width:260px;gap:12px"><div class="slider"><b style="width:80%"></b><i style="left:80%"></i></div><span>80</span></div></div>
+          <div class="set"><div class="t"><b>This is a game</b><small>Sends keys as scan codes, which games read</small></div><span class="tog"><i></i>Off</span></div>
+        </div></div>
+      <div class="infobar ok" style="margin-top:12px">${AG.ic('check')}<div class="t small"><b>Matches now.</b>Zoom.exe is open and using the microphone, so this panel is on the panel.</div></div>
+      </div></div>`;
+    AG.put(`<div class="stage">${AG.win({ page: 'panels', body: when, width: 1240, height: 760 })}</div>`);
+  </script>
+  <ul class="notes">
+    <li>One question per row, in Windows Settings style, instead of the four-column grid. Enum names (<code>Foreground</code>, <code>WindowExists</code>) become words.</li>
+    <li>A live check says whether the profile matches right now, which answers "why isn't my panel showing?".</li>
+    <li><b>Panel details</b> (the third tab) holds the header note, the hint, and "Notify when the other PC is selected" (in the file, not in today's UI): the incoming-call badge on the other PC's KVM button.</li>
+  </ul>
+</div>
+</body>
+</html>

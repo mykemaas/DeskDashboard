@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent design mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/agent.css">
+<style>
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 24px; }
+  .tiles a { display: block; text-decoration: none; color: inherit; }
+  .tiles .card { height: 100%; transition: border-color .15s; } .tiles a:hover .card { border-color: var(--accent); }
+  .tiles .n { font: 600 12px/1 "Segoe UI", sans-serif; color: var(--accent); letter-spacing: .08em; }
+  .tiles b { display: block; font-size: 16px; margin: 6px 0 4px; }
+</style>
+</head>
+<body class="dark home">
+<script src="../../design/mockups/assets/icons.js"></script><script src="assets/agent.js"></script>
+<div class="doc">
+  <a class="back" href="../README.md">← Agent design (README)</a>
+  <script>AG.put(AG.switches())</script>
+  <h1>DeskDashboard Agent · redesign</h1>
+  <p class="lede">Mockups for the Windows agent's tray, window and setup. Draft for review, nothing built. Use the switches to see light and dark, and the window as it looks on Home (blue) or Work (amber). The reasoning and decisions are in <a class="link" href="../README.md">README.md</a>.</p>
+  <div class="tiles">
+    <a href="01-tray.html"><div class="card"><span class="n">01</span><b>Tray, flyout and menu</b><span class="small muted">Icon states, the left-click status flyout, the right-click menu, Windows notifications</span></div></a>
+    <a href="02-overview.html"><div class="card"><span class="n">02</span><b>Overview</b><span class="small muted">Is it working? Both PCs, the Pi link, what's on the panel, quick actions; disconnected</span></div></a>
+    <a href="03-launchers.html"><div class="card"><span class="n">03</span><b>Launchers</b><span class="small muted">On the panel / under More, a live tile preview, details, the Add menu, empty state</span></div></a>
+    <a href="04-panels.html"><div class="card"><span class="n">04</span><b>Panels</b><span class="small muted">Edit a live preview of the panel; an editor for every action type; when it shows</span></div></a>
+    <a href="05-integrations.html"><div class="card"><span class="n">05</span><b>Integrations</b><span class="small muted">Slack and Claude Code with live health; problems said plainly</span></div></a>
+    <a href="06-settings.html"><div class="card"><span class="n">06</span><b>Settings, About &amp; logs</b><span class="small muted">Connection, hotkey, KVM devices, startup; an in-window log viewer</span></div></a>
+    <a href="07-setup.html"><div class="card"><span class="n">07</span><b>Setup and uninstall</b><span class="small muted">A three-step wizard with live checks; failures; uninstall</span></div></a>
+    <a href="08-dialogs.html"><div class="card"><span class="n">08</span><b>Dialogs</b><span class="small muted">Key recorder, icon picker, app picker, find KVM devices, unsaved changes</span></div></a>
+  </div>
+</div>
+</body>
+</html>

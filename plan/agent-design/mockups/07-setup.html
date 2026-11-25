@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 Setup and uninstall</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/agent.css">
+</head>
+<body class="dark home">
+<script src="../../design/mockups/assets/icons.js"></script><script src="assets/agent.js"></script>
+<div class="doc">
+  <a class="back" href="index.html">← All agent mockups</a>
+  <script>AG.put(AG.switches())</script>
+  <h1>07 · Setup and uninstall</h1>
+  <p class="lede">Today, double-clicking the downloaded agent shows an OK/Cancel message box, then another with a bullet list of what happened; uninstall is command-line only. The wizard is three short steps in a small window, and checks the connection as it goes.</p>
+
+  <script>
+    const steps = (n) => `<div class="row" style="gap:8px;margin-bottom:20px">${['Welcome', 'Install', 'Done'].map((s, i) => `<span class="row small" style="gap:6px;color:${i <= n ? 'var(--text)' : 'var(--text-3)'};font-weight:${i === n ? 600 : 400}"><span style="display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:11px;${i < n ? 'background:var(--accent);color:var(--on-accent)' : i === n ? 'border:2px solid var(--accent)' : 'border:1px solid var(--text-3)'}">${i < n ? '✓' : i + 1}</span>${s}</span>${i < 2 ? '<span class="faint">—</span>' : ''}`).join('')}</div>`;
+    const wiz = (n, inner, foot) => AG.frame('Set up DeskDashboard Agent', `<div style="flex:1;padding:24px 28px">${steps(n)}${inner}</div><div class="row" style="padding:16px 28px;gap:8px;justify-content:flex-end;border-top:1px solid var(--stroke);background:var(--card)">${foot}</div>`, 560, 500);
+    const check = (state, text, sub) => `<div class="row" style="gap:12px;align-items:flex-start;padding:8px 0">
+      <span style="width:20px;display:grid;place-items:center;color:${{ ok: 'var(--ok)', run: 'var(--accent)', bad: 'var(--bad)', wait: 'var(--text-3)' }[state]}">${{ ok: AG.ic('check'), run: '<span style="width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;display:block"></span>', bad: AG.ic('alert'), wait: '•' }[state]}</span>
+      <div><div style="${state === 'wait' ? 'color:var(--text-3)' : ''}">${text}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div></div>`;
+    AG.put(`<div class="stage">
+      <div>${wiz(0, `<div class="row" style="gap:16px;margin-bottom:16px"><span class="appicon" style="background:var(--accent);color:var(--on-accent);width:56px;height:56px;border-radius:12px">${AG.ic('monitor', 'xl')}</span>
+        <div><div style="font:600 20px/28px 'Segoe UI Variable Display','Segoe UI',sans-serif">Connect this PC to the panel</div><div class="muted small">For mike · no admin rights needed</div></div></div>
+        <div class="set" style="min-height:56px">${AG.ic('monitor', 'lg')}<div class="t"><b>This PC on the panel</b><small>From the package you downloaded</small></div><b data-pc-name>Home</b></div>
+        <div class="set" style="min-height:56px">${AG.ic('plug', 'lg')}<div class="t"><b>Panel</b><small>Reachable now</small></div><span class="row" style="gap:8px"><code class="muted">192.168.1.132</code><span class="pill ok">Found</span></span></div>
+        <p class="small muted" style="margin-top:16px">The agent tells the panel which PC has the keyboard, and runs the buttons you set up. It starts when you sign in. An installed agent is updated in place, keeping your launchers and panels.</p>`,
+        `<span class="btn">Cancel</span><span class="btn accent">Install</span>`)}<div class="cap">1 · Welcome: what will happen, with the name and Pi from the package, checked before installing</div></div>
+      <div>${wiz(1, `<div style="font:600 20px/28px 'Segoe UI Variable Display','Segoe UI',sans-serif;margin-bottom:12px">Installing…</div>
+        ${check('ok', 'Copied the agent', '%LOCALAPPDATA%\\Programs\\DeskDashboard\\KvmAgent')}
+        ${check('ok', 'Saved this PC\'s settings')}
+        ${check('ok', 'Starts when you sign in', 'Task Scheduler')}
+        ${check('run', 'Sending a test report to the panel…')}
+        ${check('wait', 'Checking the KVM devices')}`, `<span class="btn" disabled>Back</span><span class="btn accent" disabled>Next</span>`)}<div class="cap">2 · Install: each step ticks off live (today: a summary afterwards)</div></div>
+      <div>${wiz(2, `<div style="text-align:center;padding-top:8px"><span style="display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--ok-bg);color:var(--ok)">${AG.ic('check', 'xl')}</span>
+        <div style="font:600 20px/28px 'Segoe UI Variable Display','Segoe UI',sans-serif;margin:12px 0 4px"><span data-pc-name>Home</span> is on the panel</div>
+        <div class="muted small" style="margin-bottom:20px">The test report arrived in 82 ms, and the KVM's devices are here, so this PC has the keyboard.</div></div>
+        <div class="set" style="min-height:56px">${AG.tray('selected')}<div class="t"><b>Find it in the tray</b><small>It may be under the ^ arrow. Click it for status.</small></div></div>
+        <div class="set" style="min-height:56px">${AG.ic('keyboard2', 'lg')}<div class="t"><b>Switch from the keyboard</b></div><div class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Win</kbd><kbd>K</kbd></div></div>`,
+        `<span class="btn">Close</span><span class="btn accent">Set up launchers</span>`)}<div class="cap">3 · Done: shows the hotkey from the settings (today it's hard-coded in the message)</div></div>
+    </div>`);
+  </script>
+
+  <h2>B. When something's wrong</h2>
+  <script>
+    AG.put(`<div class="stage">
+      <div>${wiz(1, `<div style="font:600 20px/28px 'Segoe UI Variable Display','Segoe UI',sans-serif;margin-bottom:12px">Installed, with one problem</div>
+        ${check('ok', 'Copied the agent')}${check('ok', 'Saved this PC\'s settings')}${check('ok', 'Starts when you sign in')}
+        ${check('bad', 'The test report didn\'t reach the panel', 'Connection refused at 192.168.1.132. The agent keeps trying in the background.')}
+        <div class="infobar warn" style="margin-top:8px">${AG.ic('alert')}<div class="t small">Check the panel is on, and that this PC's Wi-Fi network is set to <b>Private</b> in Windows.</div></div>`,
+        `<span class="btn">Finish anyway</span><span class="btn accent">Try again</span>`)}<div class="cap">The install still completes; the wizard says what to check</div></div>
+      <div>${wiz(0, `<div class="infobar bad" style="margin-bottom:16px">${AG.ic('alert')}<div class="t"><b>No settings found</b><div class="small">This copy of the agent didn't come with this PC's settings.</div></div></div>
+        <ol class="small" style="color:var(--text-2);padding-left:18px;line-height:22px"><li>Open the panel's admin site (long-press the clock for its address).</li><li>On the <b>KVM</b> page, choose <b>Download agent</b> for this PC.</li><li>Run the downloaded agent.</li></ol>
+        <span class="btn" style="margin-top:8px">${AG.ic('download')} I have the settings file…</span>`, `<span class="btn">Close</span>`)}<div class="cap">Run without a package: how to get one</div></div>
+      <div>${AG.frame('Uninstall DeskDashboard Agent', `<div style="flex:1;padding:24px 28px"><div style="font:600 20px/28px 'Segoe UI Variable Display','Segoe UI',sans-serif;margin-bottom:8px">Uninstall the agent?</div>
+        <p class="muted small" style="margin-top:0">The panel will show <b data-pc-name>Home</b> as offline, and its buttons and launchers won't work.</p>
+        <label class="chk"><i></i>Also delete my launchers, panels and settings</label>
+        <p class="small faint">Claude Code's status line is put back as it was.</p></div>
+        <div class="row" style="padding:16px 28px;gap:8px;justify-content:flex-end;border-top:1px solid var(--stroke);background:var(--card)"><span class="btn">Cancel</span><span class="btn accent" style="background:var(--bad);color:#fff">Uninstall</span></div>`, 480, 300)}<div class="cap">From Settings (and "Installed apps")</div></div>
+    </div>`);
+  </script>
+</div>
+</body>
+</html>

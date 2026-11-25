@@ -57,6 +57,7 @@ More detail is in [01-architecture.md](01-architecture.md).
 | [12-slack.md](12-slack.md) | Slack notifications (Windows notification listener or Slack API), banners, feed, huddle panel, privacy |
 | [13-claude-code-usage.md](13-claude-code-usage.md) | Claude Code usage widget: data sources (status line, OpenTelemetry, auth status), modes, freshness, contracts |
 | [design/](design/README.md) | **Visual and interaction design:** design system, component specs, screens and flows, and HTML mockups plus a clickable prototype ([mockups/index.html](design/mockups/index.html)) |
+| [agent-design/](agent-design/README.md) | **PC agent redesign** (draft for review): tray flyout and menu, one main window (Overview, Launchers, Panels, Integrations, Settings, About & logs), setup wizard; HTML mockups in light and dark ([mockups/index.html](agent-design/mockups/index.html)) |
 
 ## Key decisions at a glance
 
