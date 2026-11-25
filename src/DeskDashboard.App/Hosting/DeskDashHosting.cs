@@ -5,6 +5,7 @@ using DeskDashboard.Core.Layout;
 using DeskDashboard.Core.Settings;
 using DeskDashboard.Core.Time;
 using DeskDashboard.Core.UI;
+using DeskDashboard.Core.Kvm;
 using DeskDashboard.Core.Weather;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.FileProviders;
@@ -113,6 +114,10 @@ public static class DeskDashHosting
         services.AddSingleton<WeatherService>();
         services.AddSingleton<IWeatherService>(sp => sp.GetRequiredService<WeatherService>());
         services.AddHostedService(sp => sp.GetRequiredService<WeatherService>());
+
+        services.AddOptions<KvmOptions>().Bind(configuration.GetSection(KvmOptions.SectionName)).ValidateDataAnnotations();
+        services.AddSingleton<KvmStateService>();
+        services.AddSingleton<IKvmState>(sp => sp.GetRequiredService<KvmStateService>());
 
         services.AddSingleton<IOverlayService, OverlayService>();
         services.AddSingleton<ISystemStatus, SystemStatus>();

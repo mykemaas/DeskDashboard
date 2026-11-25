@@ -54,20 +54,27 @@ The Pi side (3.2–3.6) can be built and tested on the dev PC with the fake swit
 
 **As built:** [src/DeskDashboard.Contracts](../../src/DeskDashboard.Contracts) (`Kvm.cs`, `AgentHub.cs` with `KvmRoutes`, `ContractsJsonContext`). `MachinePowerState` starts at `Offline` (the default). `KvmReport.InputPresent` (keyboard or mouse) is computed, not sent. 9 tests in `ContractsTests`.
 
-### 3.2 `KvmStateService` (Pi)
+### 3.2 `KvmStateService` (Pi) ✅
 
 **Why:** the selection and power-state rules are the heart of the feature. They're pure logic, so they get thorough unit tests with `FakeTimeProvider`.
 
 **Steps:**
-- [ ] `KvmOptions` (section `Kvm`): `StaleAfterSeconds` 45, `Machines` (`Id`, `DisplayName`, `Accent`, `Port`; defaults Home = 1, Work = 2), `Switch` (`GpioPin` 17, `PulseMilliseconds` 200, `LockoutMilliseconds` **3000**, `ConfirmSeconds` 5, `MaxPulses` 2). *(Fixes 04's stale 1500 ms lockout.)*
-- [ ] Keep the latest report per machine with the time received; online/offline from `StaleAfterSeconds` and from hub connect/disconnect.
-- [ ] Power state machine and selection rules exactly as [04 § KVM](../04-widgets.md#kvm-kvm-phase-3): one candidate → selected; two → most recent `Change` wins, flagged ambiguous; none, with one online and absent and the other offline → the offline one, inferred ("asleep?"); otherwise unknown.
-- [ ] `DisplayOff` and `Suspend` both map to "asleep" for the screen-power rule later (Phase 6), but stay distinct for display.
-- [ ] Persist the last state to `<DataDir>/kvm-state.json` (atomic write, on change only), and load it at startup as "last known" until fresh reports arrive.
-- [ ] `Changed` event; a `Snapshot` record for the widget, admin page and hub broadcast.
-- [ ] Tests: every row of the selection flowchart and every power transition, stale timeout, ambiguity, persistence round trip, unknown machine ids rejected.
+- [x] `KvmOptions` (section `Kvm`): `StaleAfterSeconds` 45, `Machines` (`Id`, `DisplayName`, `Accent`, `Port`; defaults Home = 1, Work = 2), `Switch` (`GpioPin` 17, `PulseMilliseconds` 200, `LockoutMilliseconds` **3000**, `ConfirmSeconds` 5, `MaxPulses` 2). *(Fixes 04's stale 1500 ms lockout.)*
+- [x] Keep the latest report per machine with the time received; online/offline from `StaleAfterSeconds` and from hub connect/disconnect.
+- [x] Power state machine and selection rules exactly as [04 § KVM](../04-widgets.md#kvm-kvm-phase-3): one candidate → selected; two → most recent `Change` wins, flagged ambiguous; none, with one online and absent and the other offline → the offline one, inferred ("asleep?"); otherwise unknown.
+- [x] `DisplayOff` and `Suspend` both map to "asleep" for the screen-power rule later (Phase 6), but stay distinct for display.
+- [x] Persist the last state to `<DataDir>/kvm-state.json` (atomic write, on change only), and load it at startup as "last known" until fresh reports arrive.
+- [x] `Changed` event; a `Snapshot` record for the widget, admin page and hub broadcast.
+- [x] Tests: every row of the selection flowchart and every power transition, stale timeout, ambiguity, persistence round trip, unknown machine ids rejected.
 
 **Record:** nothing on hardware. **Done when:** the tests cover the 04 diagrams.
+
+**As built:** [src/DeskDashboard.Core/Kvm](../../src/DeskDashboard.Core/Kvm) (`KvmOptions`, `KvmStateService` behind `IKvmState`; `Current` is a `KvmStateDto`). Each report is the PC's whole state, so power is derived from the newest report rather than a stored state machine. Three refinements of the 04 diagrams, all tested (24 tests in `KvmStateTests`):
+- **Suspend and Shutdown are offline at once** (not after 45 s), and a PC whose last report was **Suspend stays Asleep** while silent: an S3-asleep PC never reports, so "Offline" would be wrong.
+- **Unknown keeps the last known PC** in `SelectedMachineId`, so the panel can show it as unconfirmed (after a restart, or with both PCs reporting absent).
+- **Writes `kvm-state.json` only when selection, power or presence change**, not on 15 s heartbeats. `Changed` ignores report times too.
+
+Machines stay a config list in port order; the admin page edits them in place rather than removing any (config arrays merge by index).
 
 ### 3.3 Agent auth, report API and SignalR hub (Pi)
 
@@ -184,6 +191,8 @@ The Pi side (3.2–3.6) can be built and tested on the dev PC with the fake swit
 |---|---|---|
 | Agent tokens | One per machine, not a shared secret | The token identifies the machine (no spoofing the other PC), and one PC can be rotated alone |
 | Lockout | 3000 ms (04's 1500 ms was from before Phase 0.7) | Presses 2.3 s apart were unreliable in Phase 0.7 |
+| Suspend handling | Offline at once, power stays Asleep while silent | An S3 PC goes silent when it sleeps; Modern Standby PCs show Display off instead |
+| Unknown selection | Carries the last known PC | The panel can show "Home?" with ⚠ instead of nothing |
 
 ## Notes and surprises
 
