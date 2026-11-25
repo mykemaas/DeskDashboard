@@ -5,6 +5,7 @@
 .EXAMPLE
     ./deploy/scripts/deploy.ps1 -PiHost deskdash.local -FirstTime   # bootstrap the Pi (runs setup.sh with sudo), then deploy
     ./deploy/scripts/deploy.ps1                                      # build, copy, restart, show the log
+    ./deploy/scripts/deploy.ps1 -SkipAgent                           # keep the Windows agent already on the Pi (faster)
 
 .NOTES
     Needs the OpenSSH client (built into Windows) and an SSH key for the Pi.
@@ -16,6 +17,7 @@ param(
     [string]$User = "pi",
     [switch]$FirstTime,
     [switch]$SkipBuild,
+    [switch]$SkipAgent,
     [switch]$NoRestart
 )
 
@@ -38,6 +40,21 @@ if (-not $SkipBuild) {
         dotnet publish (Join-Path $repo "src/DeskDashboard.App") -c Release -r linux-arm64 --self-contained `
             -p:PublishReadyToRun=true -o $out -nologo
     }
+    if (-not $SkipAgent) {
+        # The Windows KVM agent, served as a per-PC package by the admin site's KVM page (plan/phases/phase-3-kvm.md § 3.9).
+        $agentOut = Join-Path $out "agent"
+        Invoke-Native "Publish the KVM agent (win-x64)" {
+            dotnet publish (Join-Path $repo "src/DeskDashboard.KvmAgent") -c Release -r win-x64 --self-contained `
+                -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+                -p:DebugType=None -o (Join-Path $repo "artifacts/agent") -nologo
+        }
+        New-Item -ItemType Directory -Force $agentOut | Out-Null
+        Copy-Item (Join-Path $repo "artifacts/agent/KvmAgent.exe") $agentOut
+        Copy-Item (Join-Path $repo "deploy/scripts/install-agent.ps1"), (Join-Path $repo "deploy/agent/install.cmd"), (Join-Path $repo "deploy/agent/README.txt") $agentOut
+        $version = (Get-Item (Join-Path $agentOut "KvmAgent.exe")).VersionInfo.ProductVersion
+        Set-Content (Join-Path $agentOut "version.txt") "$version`n$((Get-Date).ToString('yyyy-MM-dd HH:mm'))" -NoNewline
+        Write-Host ("    KvmAgent {0}, {1:N1} MB" -f $version, ((Get-Item (Join-Path $agentOut "KvmAgent.exe")).Length / 1MB))
+    }
     Invoke-Native "Pack" { tar -czf $tarball -C $out . }
     Write-Host ("    {0:N1} MB" -f ((Get-Item $tarball).Length / 1MB))
 }
@@ -56,7 +73,8 @@ $restart = if ($NoRestart) { "" } else {
 $remote = @(
     "set -e",
     "sudo systemctl stop deskdashboard || true",
-    "find /opt/deskdashboard -mindepth 1 -delete",
+    # -SkipAgent: keep the agent package already there; otherwise the tarball brings a new one.
+    $(if ($SkipAgent) { "find /opt/deskdashboard -mindepth 1 -not -path '/opt/deskdashboard/agent' -not -path '/opt/deskdashboard/agent/*' -delete" } else { "find /opt/deskdashboard -mindepth 1 -delete" }),
     "tar -xzf /tmp/deskdashboard.tar.gz -C /opt/deskdashboard",
     "chmod +x /opt/deskdashboard/DeskDashboard.App /opt/deskdashboard/createdump 2>/dev/null || true",
     "rm /tmp/deskdashboard.tar.gz",

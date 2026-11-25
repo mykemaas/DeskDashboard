@@ -1,0 +1,53 @@
+using System.IO.Compression;
+using DeskDashboard.Core.Kvm;
+using Microsoft.AspNetCore.Hosting;
+
+namespace DeskDashboard.Admin.Kvm;
+
+/// <summary>
+/// The Windows agent as a per-PC zip for the admin KVM page (plan/phases/phase-3-kvm.md § 3.9): KvmAgent.exe,
+/// install-agent.ps1, install.cmd and README.txt from <c>&lt;ContentRoot&gt;/agent</c> (deploy.ps1 puts them there),
+/// plus that PC's appsettings.json with its token.
+/// </summary>
+public sealed class AgentPackage(IWebHostEnvironment env)
+{
+    private static readonly string[] Files = ["KvmAgent.exe", "install-agent.ps1", "install.cmd", "README.txt"];
+
+    public string Directory { get; } = Path.Combine(env.ContentRootPath, "agent");
+
+    public bool IsAvailable => Files.All(f => File.Exists(Path.Combine(Directory, f)));
+
+    /// <summary>"0.1.0 (built 2026-11-25 07:10)", or null if there's no package on this machine.</summary>
+    public string? Describe()
+    {
+        if (!IsAvailable) return null;
+        var lines = File.Exists(Path.Combine(Directory, "version.txt"))
+            ? File.ReadAllLines(Path.Combine(Directory, "version.txt"))
+            : [];
+        var version = lines.ElementAtOrDefault(0)?.Split('+')[0] ?? "unknown version";
+        return lines.ElementAtOrDefault(1) is { } built ? $"{version} (built {built})" : version;
+    }
+
+    /// <summary>"DeskDashboard-KvmAgent-work.zip".</summary>
+    public static string FileName(KvmMachine machine) => $"DeskDashboard-KvmAgent-{machine.Id}.zip";
+
+    /// <summary>Writes the zip for <paramref name="machine"/> to a temp file and returns its path (the caller deletes it).</summary>
+    public async Task<string> BuildAsync(KvmMachine machine, string dashboardUrl, CancellationToken ct)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"kvmagent-{machine.Id}-{Guid.NewGuid():N}.zip");
+        await using (var file = File.Create(path))
+        await using (var zip = new ZipArchive(file, ZipArchiveMode.Create))
+        {
+            foreach (var name in Files)
+            {
+                // The exe is already compressed (single-file compression): storing it is much faster on the Pi.
+                var level = name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
+                await zip.CreateEntryFromFileAsync(Path.Combine(Directory, name), name, level, ct);
+            }
+            var config = zip.CreateEntry("appsettings.json", CompressionLevel.Optimal);
+            await using var writer = new StreamWriter(await config.OpenAsync(ct));
+            await writer.WriteAsync(AgentConfigFile.Build(machine, dashboardUrl));
+        }
+        return path;
+    }
+}

@@ -176,13 +176,17 @@ Machines stay a config list in port order; the admin page edits them in place ra
 **Why:** each PC needs the agent installed without admin rights, and getting it onto the Work laptop should be a download from the admin site rather than copying files around.
 
 **Steps:**
-- [ ] Publish single-file, self-contained `win-x64` (compressed), so the PCs need no .NET install.
-- [ ] `deploy.ps1` also publishes the agent and copies `KvmAgent.exe` and `install-agent.ps1` to the Pi (`/opt/deskdashboard/agent/`).
-- [ ] **Admin KVM page: "Download agent package"** per PC: a zip built on the fly with `KvmAgent.exe`, `install-agent.ps1`, that PC's `appsettings.json` (URL, token, devices) and a short README. Admin cookie only (it holds the token). The agent version is shown on the page.
-- [ ] `deploy/scripts/install-agent.ps1 [-ConfigPath <appsettings.json>] [-Update] [-Uninstall]`: defaults to the `appsettings.json` next to it; `Unblock-File` (downloaded files carry the mark of the web); copies to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`, puts the config in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\`, registers a Task Scheduler task (at logon, current user, restart every 1 min on failure), starts it. No admin rights. Fallback if Task Scheduler is blocked by policy: a Startup-folder shortcut.
+- [x] Publish single-file, self-contained `win-x64` (compressed), so the PCs need no .NET install.
+- [x] `deploy.ps1` also publishes the agent and copies `KvmAgent.exe` and `install-agent.ps1` to the Pi (`/opt/deskdashboard/agent/`).
+- [x] **Admin KVM page: "Download agent package"** per PC: a zip built on the fly with `KvmAgent.exe`, `install-agent.ps1`, that PC's `appsettings.json` (URL, token, devices) and a short README. Admin cookie only (it holds the token). The agent version is shown on the page.
+- [x] `deploy/scripts/install-agent.ps1 [-ConfigPath <appsettings.json>] [-Update] [-Uninstall]`: defaults to the `appsettings.json` next to it; `Unblock-File` (downloaded files carry the mark of the web); copies to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`, puts the config in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\`, registers a Task Scheduler task (at logon, current user, restart every 1 min on failure), starts it. No admin rights. Fallback if Task Scheduler is blocked by policy: a Startup-folder shortcut.
 - [ ] Install on Home (this PC), then on Work from the admin site's download (the Work laptop may have corporate restrictions, see R28).
 
 **Done when:** both agents start at logon and show as online on the panel, and the Work install needed nothing but the admin site.
+
+**As built:** the agent is published single-file, self-contained and compressed (**50 MB**); `deploy.ps1` builds it into the Pi's tarball as `/opt/deskdashboard/agent/` with `install-agent.ps1`, [install.cmd](../../deploy/agent/install.cmd), [README.txt](../../deploy/agent/README.txt) and `version.txt` (`-SkipAgent` keeps the one already there; a full deploy is now 108 MB and ~42 s). `AgentPackage` (Admin) zips those plus the PC's `appsettings.json` on request (`GET /admin/kvm/agent-package/{id}`, admin cookie only; the exe is stored, not recompressed). The KVM page shows the version and has **Download agent package** per PC (config-only download kept). `install-agent.ps1`: unblocks the files (mark of the web), copies, tests a report, registers the task with laptop-safe settings (runs on battery, no 72 h limit, 999 restarts at 1 min), falls back to a Startup shortcut, starts it.
+
+**Home (2026-11-25):** installed from a package-shaped folder: test report `200 OK in 145 ms`, task registered (logon trigger for HOME-DESKTOP-PC\mykem, battery and restart settings as above), running from `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent`. The package download was checked against the dev app (200, 52 MB zip with the five files and Work's config).
 
 ### 3.10 On the panel, and the exit test
 

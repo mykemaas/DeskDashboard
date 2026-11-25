@@ -27,6 +27,7 @@ public static class AdminHosting
         services.AddRazorComponents().AddInteractiveServerComponents();
         services.AddMudServices();
         services.AddSingleton<AdminAccount>();
+        services.AddSingleton<Kvm.AgentPackage>();
 
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(o =>
@@ -103,6 +104,22 @@ public static class AdminHosting
                 AgentConfigFile.FileName(machine));
         }).RequireAuthorization();
 
+        // The agent package for one PC: exe, install script and that PC's config (with its token). Admin cookie only.
+        app.MapGet("/admin/kvm/agent-package/{machineId}", async (string machineId, IOptionsMonitor<KvmOptions> kvm, ISystemStatus system,
+            Kvm.AgentPackage package, HttpContext http) =>
+        {
+            var machine = kvm.CurrentValue.Machines.FirstOrDefault(m => string.Equals(m.Id, machineId, StringComparison.OrdinalIgnoreCase));
+            if (machine is null) return Results.NotFound();
+            if (string.IsNullOrEmpty(machine.Token))
+                return Results.Problem("Generate a token for this PC first.", statusCode: StatusCodes.Status409Conflict);
+            if (!package.IsAvailable)
+                return Results.Problem("The agent isn't on this machine. deploy.ps1 builds it into the Pi's install.", statusCode: StatusCodes.Status404NotFound);
+            var s = system.Read();
+            var zip = await package.BuildAsync(machine, s.IPv4 is { } ip ? $"http://{ip}" : $"http://{s.HostName}.local", http.RequestAborted);
+            http.Response.RegisterForDispose(new TempFile(zip));
+            return Results.File(zip, "application/zip", Kvm.AgentPackage.FileName(machine));
+        }).RequireAuthorization();
+
         account.MapPost("/logout", async (HttpContext http) =>
         {
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -119,4 +136,13 @@ public static class AdminHosting
 
     private static bool IsLocal(string? url) =>
         !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal);
+}
+
+/// <summary>Deletes a temp file once the response that sent it is done.</summary>
+internal sealed class TempFile(string path) : IDisposable
+{
+    public void Dispose()
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
 }

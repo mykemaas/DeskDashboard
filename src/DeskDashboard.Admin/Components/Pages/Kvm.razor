@@ -11,6 +11,7 @@
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
 @inject TimeProvider Time
+@inject DeskDashboard.Admin.Kvm.AgentPackage Package
 
 <PageTitle>KVM · DeskDashboard</PageTitle>
 <MudText Typo="Typo.h4" GutterBottom="true">KVM</MudText>
@@ -84,12 +85,27 @@
                     <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Key" OnClick="() => GenerateTokenAsync(machine)">
                         @(string.IsNullOrEmpty(machine.Token) ? "Generate token" : "Rotate token")
                     </MudButton>
+                </MudStack>
+
+                <MudDivider Class="my-4" />
+                <MudText Typo="Typo.subtitle2" Class="mb-1">Install the agent on @machine.DisplayName</MudText>
+                <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Download"
+                               Href="@($"admin/kvm/agent-package/{Uri.EscapeDataString(machine.Id)}")" Target="_blank"
+                               Disabled="@(string.IsNullOrEmpty(machine.Token) || _packageInfo is null)">Download agent package</MudButton>
+                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Settings"
                                Href="@($"admin/kvm/agent-config/{Uri.EscapeDataString(machine.Id)}")" Target="_blank"
-                               Disabled="@string.IsNullOrEmpty(machine.Token)">Download agent config</MudButton>
+                               Disabled="@string.IsNullOrEmpty(machine.Token)">Config only</MudButton>
                 </MudStack>
                 <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-2 d-block">
-                    Put the file next to the agent, or pass it to <code>install-agent.ps1 -ConfigPath</code> on that PC.
+                    @if (_packageInfo is null)
+                    {
+                        <span>The agent package isn't on this machine (deploy.ps1 builds it into the Pi's install).</span>
+                    }
+                    else
+                    {
+                        <span>KvmAgent @_packageInfo. On @machine.DisplayName: download, unzip, double-click <code>install.cmd</code>. No admin rights needed; it starts at sign-in.</span>
+                    }
                 </MudText>
             </MudPaper>
         </MudItem>
@@ -114,11 +130,13 @@
     private KvmStateDto _state = null!;
     private List<EditMachine> _edit = [];
     private bool _busy;
+    private string? _packageInfo;
     private Timer? _tick;
 
     protected override void OnInitialized()
     {
         _state = State.Current;
+        _packageInfo = Package.Describe();
         _edit = Options.CurrentValue.Machines.Select(m => new EditMachine
         {
             Id = m.Id, DisplayName = m.DisplayName, Port = m.Port, Accent = m.Accent, Token = m.Token,
