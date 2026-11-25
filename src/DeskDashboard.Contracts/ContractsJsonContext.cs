@@ -9,6 +9,7 @@ namespace DeskDashboard.Contracts;
 /// </summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(KvmReport))]
+[JsonSerializable(typeof(AgentPackageInfo))]
 [JsonSerializable(typeof(KvmStateDto))]
 [JsonSerializable(typeof(SwitchResult))]
 [JsonSerializable(typeof(AudioStateDto))]

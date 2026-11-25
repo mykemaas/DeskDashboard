@@ -39,6 +39,31 @@ public sealed class AgentPackage(IWebHostEnvironment env)
         return lines.ElementAtOrDefault(1) is { } built ? $"{version} (built {built})" : version;
     }
 
+    private (DateTime Stamp, string Hash)? _hash;
+
+    /// <summary>The full version line from version.txt ("0.1.0+f3f8f3b"), or null without a package.</summary>
+    public string? FullVersion
+    {
+        get
+        {
+            var file = Path.Combine(Directory, "version.txt");
+            return IsAvailable && File.Exists(file) ? File.ReadLines(file).FirstOrDefault()?.Trim() : null;
+        }
+    }
+
+    /// <summary>KvmAgent.exe's SHA-256 as lower-case hex, cached until the file changes. Null without a package.</summary>
+    public string? ExeSha256()
+    {
+        var exe = Path.Combine(Directory, "KvmAgent.exe");
+        if (!File.Exists(exe)) return null;
+        var stamp = File.GetLastWriteTimeUtc(exe);
+        if (_hash is { } h && h.Stamp == stamp) return h.Hash;
+        using var stream = File.OpenRead(exe);
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(stream));
+        _hash = (stamp, hash);
+        return hash;
+    }
+
     /// <summary>"DeskDashboard-KvmAgent-work.zip".</summary>
     public static string FileName(KvmMachine machine) => $"DeskDashboard-KvmAgent-{machine.Id}.zip";
 

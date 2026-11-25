@@ -9,6 +9,10 @@ public static class KvmRoutes
     public const string Toggle = "/api/v1/kvm/toggle";
     public const string SelectTemplate = "/api/v1/kvm/select/{machineId}";
 
+    /// <summary>The Pi's agent package (Phase 8 self-update): version and hash, and this PC's zip. Agent token.</summary>
+    public const string PackageInfo = "/api/v1/agent/package/info";
+    public const string Package = "/api/v1/agent/package";
+
     public static string Select(string machineId) => $"/api/v1/kvm/select/{Uri.EscapeDataString(machineId)}";
 }
 
@@ -77,3 +81,6 @@ public interface IAgentClient
     /// <summary>The panel's Slack feed was opened: the PC's unseen count goes to 0.</summary>
     Task SlackSeen();
 }
+
+/// <summary>The agent package the Pi carries: its version ("0.2.0+1a2b3c4") and KvmAgent.exe's SHA-256 (hex), for self-update.</summary>
+public sealed record AgentPackageInfo(string Version, string ExeSha256);

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using System.Text.Json.Serialization;
 using DeskDashboard.Contracts;
 using DeskDashboard.Core.ContextPanels;
@@ -77,6 +78,23 @@ public static class KvmApi
         }).RequireAuthorization(AgentPolicy);
 
         app.MapGet(KvmRoutes.State, (IKvmState kvm) => kvm.Current).RequireAuthorization(ControlPolicy);
+
+        // Self-update (Phase 8): what package the Pi carries, and this PC's zip (the machine comes from the token).
+        app.MapGet(KvmRoutes.PackageInfo, ([Microsoft.AspNetCore.Mvc.FromServices] DeskDashboard.Admin.Kvm.AgentPackage package) =>
+            package.FullVersion is { } v && package.ExeSha256() is { } hash ? Results.Ok(new AgentPackageInfo(v, hash)) : Results.NotFound())
+            .RequireAuthorization(AgentPolicy);
+        app.MapGet(KvmRoutes.Package, async (HttpContext http, IOptionsMonitor<KvmOptions> kvm,
+            [Microsoft.AspNetCore.Mvc.FromServices] DeskDashboard.Core.Diagnostics.ISystemStatus system,
+            [Microsoft.AspNetCore.Mvc.FromServices] DeskDashboard.Admin.Kvm.AgentPackage package) =>
+        {
+            var machine = kvm.CurrentValue.Machines.FirstOrDefault(m => string.Equals(m.Id, http.User.AgentMachineId(), StringComparison.OrdinalIgnoreCase));
+            if (machine is null) return Results.NotFound();
+            if (!package.IsAvailable) return Results.NotFound();
+            var s = system.Read();
+            var zip = await package.BuildAsync(machine, s.IPv4 is { } ip ? $"http://{ip}" : $"http://{s.HostName}.local", http.RequestAborted);
+            http.Response.RegisterForDispose(new DeleteOnDispose(zip));
+            return Results.File(zip, "application/zip", DeskDashboard.Admin.Kvm.AgentPackage.FileName(machine));
+        }).RequireAuthorization(AgentPolicy);
 
         // A PC's volume and launchers as the Pi knows them, and commands to it (Phase 4; the admin page, testing,
         // Stream Deck-style tools). "selected" as the machine id means whichever PC has the KVM.
@@ -204,5 +222,14 @@ public sealed class KvmStateBroadcaster(IKvmState kvm, IHubContext<AgentHub, IAg
         {
             logger.LogWarning(ex, "Couldn't push the KVM state to the agents");
         }
+    }
+}
+
+/// <summary>Deletes a temp file once the response is sent.</summary>
+internal sealed class DeleteOnDispose(string path) : IDisposable
+{
+    public void Dispose()
+    {
+        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }
