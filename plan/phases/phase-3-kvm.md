@@ -1,0 +1,206 @@
+# Phase 3: KVM detection, agent, and control
+
+**Status:** 📝 Planned · **Roadmap:** [07-roadmap.md § Phase 3](../07-roadmap.md)
+
+## Goal
+
+The panel always shows which PC has the keyboard and mouse, and whether each PC is awake, has its display off, is asleep or is offline. Tapping the other PC on the panel switches the KVM and confirms it. A hotkey on either PC does the same.
+
+**Exit criteria (from the roadmap):** tapping **Work** on the panel switches the KVM and confirms within about 5 s (a PC sees its USB change 2.5–3 s after the press; Phase 0.7). The hotkey on either PC switches it. The panel always shows the right PC.
+
+## Prerequisites
+
+- Phase 0.7 hardware in place: PC817C module on GPIO17 (pin 11) and GND (pin 9), output on the Control cable's red (+3 V) and black wires. 200 ms pulses, ≥ 3 s apart, 20/20 toggles ([09](../09-kvm-control-hardware.md#interface-circuit-parts-purchased-35-mm-trs-cable--optocoupler)).
+- Phase 0.8 detection values ([05 § Configuration](../05-kvm-agent.md#configuration)): present = any of `05E3:0610` (KVM hub), `046D:C52B` (receiver), `1A2C:4324` (keyboard); 1 s debounce; a burst of 2 notifications 2–3 s after a press. Asleep = display off on both PCs, plus Suspend where it arrives (Home only).
+- The `deskdashboard` user is already in the `gpio` group (setup.sh and the unit's `SupplementaryGroups`).
+- Phase 2's admin site, `SettingsStore` and `IOptionsMonitor` live reload. The Home layout already reserves the `kvm` slot (360 px, a placeholder today).
+- Spike code to reuse: [spikes/UsbDiscover](../../spikes/UsbDiscover) (WMI snapshot, `WM_DEVICECHANGE` on a hidden window with an explicit `CreateHandle()`, display-state and power notifications).
+
+## Task order
+
+```mermaid
+flowchart TD
+    C["3.1 Contracts"] --> S["3.2 KvmStateService"]
+    C --> H["3.3 Agent auth, API, hub"]
+    S --> H
+    S --> W["3.4 KvmSwitchService + GPIO"]
+    H --> W
+    W --> UI["3.5 KVM widget"]
+    H --> AD["3.6 Admin KVM page"]
+    C --> A1["3.7 Agent: detection, power, CLI"]
+    A1 --> A2["3.8 Agent: hub client, hotkey, tray"]
+    H --> A2
+    AD --> I["3.9 install-agent.ps1, both PCs"]
+    A2 --> I
+    UI --> E["3.10 On the panel, exit test"]
+    I --> E
+```
+
+The Pi side (3.2–3.6) can be built and tested on the dev PC with the fake switch driver and `tools/fake-agents.http`, before any agent exists.
+
+## Tasks
+
+### 3.1 `DeskDashboard.Contracts`
+
+**Why:** the Pi and the agent must agree on the wire format, and the agent shouldn't reference the Pi's assemblies.
+
+**Steps:**
+- [ ] New `src/DeskDashboard.Contracts` (`net10.0`, no dependencies): `KvmReport`, `ReportReason`, `MachinePowerState`, `KvmStateDto` (what `/kvm/state` and the hub broadcast), `SwitchResult` (`Confirmed`, `AlreadySelected`, `Unconfirmed`, `Refused` + reason).
+- [ ] Hub method names as constants and two interfaces: `IAgentHub` (agent → Pi: `Report(KvmReport)`, `Toggle()`) and `IAgentClient` (Pi → agent: `State(KvmStateDto)`; later phases add commands).
+- [ ] `ContractsJsonContext` (System.Text.Json source generation, camelCase, enums as strings).
+- [ ] Round-trip tests.
+
+**Done when:** both the App and the agent can reference it, and JSON round-trips.
+
+### 3.2 `KvmStateService` (Pi)
+
+**Why:** the selection and power-state rules are the heart of the feature. They're pure logic, so they get thorough unit tests with `FakeTimeProvider`.
+
+**Steps:**
+- [ ] `KvmOptions` (section `Kvm`): `StaleAfterSeconds` 45, `Machines` (`Id`, `DisplayName`, `Accent`, `Port`; defaults Home = 1, Work = 2), `Switch` (`GpioPin` 17, `PulseMilliseconds` 200, `LockoutMilliseconds` **3000**, `ConfirmSeconds` 5, `MaxPulses` 2). *(Fixes 04's stale 1500 ms lockout.)*
+- [ ] Keep the latest report per machine with the time received; online/offline from `StaleAfterSeconds` and from hub connect/disconnect.
+- [ ] Power state machine and selection rules exactly as [04 § KVM](../04-widgets.md#kvm-kvm-phase-3): one candidate → selected; two → most recent `Change` wins, flagged ambiguous; none, with one online and absent and the other offline → the offline one, inferred ("asleep?"); otherwise unknown.
+- [ ] `DisplayOff` and `Suspend` both map to "asleep" for the screen-power rule later (Phase 6), but stay distinct for display.
+- [ ] Persist the last state to `<DataDir>/kvm-state.json` (atomic write, on change only), and load it at startup as "last known" until fresh reports arrive.
+- [ ] `Changed` event; a `Snapshot` record for the widget, admin page and hub broadcast.
+- [ ] Tests: every row of the selection flowchart and every power transition, stale timeout, ambiguity, persistence round trip, unknown machine ids rejected.
+
+**Record:** nothing on hardware. **Done when:** the tests cover the 04 diagrams.
+
+### 3.3 Agent auth, report API and SignalR hub (Pi)
+
+**Why:** reports and the hotkey must arrive quickly and only from your agents.
+
+**Steps:**
+- [ ] **Tokens, one per machine** (`Kvm:Machines[].Token`, 32 random bytes, base64url), generated in the admin site. The token identifies the machine, so one PC can't report as the other, and one PC's token can be rotated alone. Compared in constant time.
+- [ ] An `AgentToken` authentication scheme (`Authorization: Bearer …`) beside the cookie scheme; it sets a `machine` claim. Policy `Agent` for the agent routes; policy `Control` = agent token **or** admin cookie.
+- [ ] `POST /api/v1/kvm/report` (Agent; the body's `MachineId` must match the token's), `GET /api/v1/kvm/state` (Control).
+- [ ] SignalR hub `/hubs/agent` (Agent): `Report`, `Toggle`; connect/disconnect feed online/offline at once; the Pi pushes `State` to all agents on every change (the tray icon uses it). Keep-alive 15 s, client timeout 45 s.
+- [ ] Reports are also accepted for unknown-to-the-layout but configured machines; unknown machine ids → 403.
+- [ ] Tests with `WebApplicationFactory`-style in-memory hosting: no token → 401, wrong machine → 403, report updates state, hub round trip.
+
+**Record:** report-to-state latency on the Pi (log timestamp vs. receive). **Done when:** `tools/fake-agents.http` (written here) drives the state on the dev PC.
+
+### 3.4 `KvmSwitchService` with GPIO and fake drivers (Pi)
+
+**Why:** the KVM button only toggles, so switching must be closed-loop ([09 § Closed-loop switching](../09-kvm-control-hardware.md#closed-loop-switching)).
+
+**Steps:**
+- [ ] `IKvmSwitchDriver.PulseAsync`. `GpioKvmSwitchDriver`: `System.Device.Gpio` (libgpiod) on GPIO17, opened at startup and driven low; on Windows or without `/dev/gpiochip0`, `FakeKvmSwitchDriver`, which logs and (in Development) simulates the other PC's reports after 2.5 s so the UI flow can be tested without hardware.
+- [ ] `SelectAsync(machineId)`: no-op if already selected and confirmed; else pulse, wait up to `ConfirmSeconds` for the target present or the previous PC absent; if the wrong PC is confirmed (state was unknown), wait out the lockout and pulse once more; at most `MaxPulses`. Returns a `SwitchResult`.
+- [ ] `ToggleAsync()` (hotkey): pulse once, then confirm the same way.
+- [ ] One switch at a time (a semaphore); the lockout applies across all callers, including the admin page's "Pulse once". Every pulse logged with its reason.
+- [ ] `POST /api/v1/kvm/select/{machineId}` and `POST /api/v1/kvm/toggle` (Control).
+- [ ] Tests with a fake driver and `FakeTimeProvider`: confirm, already selected, wrong PC then retry, nothing → unconfirmed, lockout, concurrency.
+- [ ] On the Pi: `curl` the toggle endpoint twice (even number, ending on Home) and watch the KVM.
+
+**Record:** pulse-to-confirm time. **Done when:** an API call switches the real KVM and the state confirms.
+
+### 3.5 KVM widget (panel)
+
+**Why:** the panel's main control.
+
+**Steps:**
+- [ ] `KvmWidget` replaces the placeholder: two `KvmButton`s per [design/02 § KVM button](../design/02-components.md#kvm-button-kvmbutton) (142 px each, 12 px gap): selected confirmed / inferred, not selected, switching (dashed accent border, static 4 px bar), not confirmed / ambiguous (⚠ + reason), offline (55 %). Power dot colours from the tokens.
+- [ ] Tap the other PC → `SelectAsync`; "Switching…" then ✓ or "Switched? (unconfirmed)". Tapping the selected PC does nothing.
+- [ ] Long-press → diagnostics overlay: per machine, last report and reason, power state, agent version, keyboard/mouse flags, connection (hub or HTTP); a **Pulse once** button (two-tap confirm) to resync.
+- [ ] Widget tests (headless): each visual state from a state snapshot; tap calls the switch service; tapping the selected PC doesn't.
+
+**Done when:** the panel shows the fake-agent states correctly on the dev PC.
+
+### 3.6 Admin KVM page
+
+**Why:** names, ports and tokens without SSH, and a config file for each PC's agent.
+
+**Steps:**
+- [ ] Machines: display name, accent colour, KVM port; saved through `SettingsStore`.
+- [ ] Per machine: **Generate / Rotate token** (with a warning that the PC's agent must get the new config), **Download agent config** (`appsettings.json` with `MachineId`, `DisplayName`, `DashboardUrl` = the Pi's IPv4 address, `Token`, and the Phase 0.8 device list).
+- [ ] Live state per machine (same snapshot as the widget), and buttons: Switch to Home, Switch to Work, Pulse once (confirm dialog).
+- [ ] The Status page gains the KVM card ([10](../10-web-admin.md#pages)).
+
+**Done when:** a downloaded config works unchanged with the agent.
+
+### 3.7 KvmAgent: detection, power, CLI
+
+**Why:** the PCs are the only source of truth for the selection (no status line on the KVM).
+
+**Steps:**
+- [ ] New `src/DeskDashboard.KvmAgent` (`net10.0-windows`, WinForms, no main window), single-instance by named mutex, config from `%ProgramData%\DeskDashboard\KvmAgent\appsettings.json` with a `%LOCALAPPDATA%` fallback (no admin needed), logs as rolling files in `%LOCALAPPDATA%\DeskDashboard\KvmAgent\logs`.
+- [ ] `IUsbPresenceDetector`: WMI snapshot of `USB\VID_` devices against the matchers; `WM_DEVICECHANGE` (receiver and keyboard interface notifications) → 1 s debounce → snapshot; a 5 s poll as a safety net. Port from the UsbDiscover spike.
+- [ ] Power: `GUID_CONSOLE_DISPLAY_STATE` (display on/off/dimmed), `PowerModeChanged` (suspend/resume), `SessionEnding` (shutdown). Each produces a report with the right `Reason`.
+- [ ] Report logic in a testable class (no Win32): what to send for each event, change detection, heartbeat every 15 s. Tests in `tests/DeskDashboard.KvmAgent.Tests` (`net10.0-windows`).
+- [ ] CLI: `list`, `discover` (the keypress-free version from Phase 0.8: snapshot, then watch for the burst of changes when you switch with the KVM's own button), `test` (one HTTP report, print the result), `toggle`.
+
+**Record:** detection delay from `WM_DEVICECHANGE` to report. **Done when:** `test` and `list` work on this PC against the Pi.
+
+### 3.8 KvmAgent: hub client, hotkey, tray
+
+**Steps:**
+- [ ] SignalR client to `/hubs/agent` with the bearer token, automatic reconnect with backoff (0, 2, 5, 10, 30 s, then every 30 s); on reconnect send a fresh `Startup`-style full report. If the hub is down, fall back to `POST /kvm/report` for the latest report only (no queue).
+- [ ] `Suspend` and `Shutdown` reports are best effort with a 1 s timeout.
+- [ ] Global hotkey `Ctrl+Alt+Win+K` (configurable) → hub `Toggle()`.
+- [ ] Tray icon (on by default): colour = selected / not selected / Pi unreachable, from the Pi's `State` push; menu: Switch KVM, Send test report, Open config folder, View log, Exit.
+- [ ] Measure the agent's memory and CPU on both PCs.
+
+**Done when:** pressing the hotkey on this PC switches to Work, and reports keep flowing through a Pi restart.
+
+### 3.9 `install-agent.ps1` and both PCs
+
+**Steps:**
+- [ ] Publish single-file, self-contained `win-x64`.
+- [ ] `deploy/scripts/install-agent.ps1 [-ConfigPath <downloaded appsettings.json>] [-Update] [-Uninstall]`: copy to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`, place the config, register a Task Scheduler task (at logon, current user, restart every 1 min on failure), start it. No admin rights. Fallback if Task Scheduler is blocked by policy: a Startup-folder shortcut.
+- [ ] Install on Home (this PC), then on Work (you copy the zip and config over; the Work laptop may have corporate restrictions, see R28).
+
+**Done when:** both agents start at logon and show as online on the panel.
+
+### 3.10 On the panel, and the exit test
+
+- [ ] Tap Work → switches and confirms; tap Home → back. Ten rounds, record times. *(Always end on Home.)*
+- [ ] Hotkey on Home → Work; hotkey on Work → Home.
+- [ ] Sleep each PC: Work shows Display off/Asleep, Home shows Asleep; wake them.
+- [ ] Shut down or sign out of one PC: Offline within 45 s (immediately if the hub disconnect is clean).
+- [ ] Restart the Pi app with both agents connected: the panel shows the last known state at once, then live state within seconds.
+- [ ] Ambiguity check (optional): a second keyboard plugged straight into one PC → ⚠ ambiguous, not a wrong answer.
+- [ ] Pi memory and CPU with both agents connected.
+- [ ] Confirm the KVM labels are readable from your seat (carried from the design checklist).
+
+## Results
+
+| Item | Value |
+|---|---|
+| Tap → confirmed (10 rounds, min / median / max) | |
+| Hotkey → switched and confirmed | |
+| Report latency (PC event → Pi state) | |
+| Offline detection (clean disconnect / power loss) | |
+| Agent memory and CPU (Home / Work) | |
+| Pi RSS and idle CPU with both agents connected | |
+| Unconfirmed or wrong switches during testing | |
+
+## Decisions made
+
+| Decision | Value | Reason |
+|---|---|---|
+| Agent tokens | One per machine, not a shared secret | The token identifies the machine (no spoofing the other PC), and one PC can be rotated alone |
+| Lockout | 3000 ms (04's 1500 ms was from before Phase 0.7) | Presses 2.3 s apart were unreliable in Phase 0.7 |
+
+## Notes and surprises
+
+*(Fill in as you go.)*
+
+## Exit criteria
+
+- [ ] Tapping **Work** on the panel switches the KVM and confirms within about 5 s.
+- [ ] The hotkey on either PC switches it.
+- [ ] The panel always shows the right PC, through sleep, shutdown and a Pi restart.
+
+## Docs to update when done
+
+| Doc | What changes |
+|---|---|
+| [01-architecture.md](../01-architecture.md) | Contracts as built, per-machine tokens |
+| [04-widgets.md](../04-widgets.md) | KVM widget and `KvmStateService` as built; lockout 3000 ms |
+| [05-kvm-agent.md](../05-kvm-agent.md) | Agent as built: config locations, reconnect, CLI, measured footprint |
+| [09-kvm-control-hardware.md](../09-kvm-control-hardware.md) | Switch service as built, measured confirm times |
+| [10-web-admin.md](../10-web-admin.md) | KVM page as built |
+| [08-risks-and-open-questions.md](../08-risks-and-open-questions.md) | Close R5 (sync) with measurements; R28 |
+| [07-roadmap.md](../07-roadmap.md) | Tick the Phase 3 items |
