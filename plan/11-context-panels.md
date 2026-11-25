@@ -172,6 +172,7 @@ These two profiles go in the same `Profiles` array as Zoom's:
 **StarCraft II cheat codes:**
 - The codes come from Blizzard's official list (Wings of Liberty era, published 2010). They work in **single-player only**.
 - Using any cheat (except `OverEngineeredCodPiece`) **disables achievements** until you start a new campaign or load an earlier save. The panel shows this as a one-line note in its header.
+- **Verified 2026-11-25 (Phase 5):** typed by the agent as scan codes at a 10 ms character delay from a normal-privilege agent, every button worked on Home (which campaigns were tried wasn't recorded).
 - 🔬 Verify each code still works in the current client. Some may differ in the Heart of the Swarm and Legacy of the Void campaigns. Since codes live in `panels.json` on the PC, fixing or adding one is just an edit there.
 - Buttons marked **`Toggle`** (god mode, fog and others) are switched off by entering the same code again. The panel shows a "toggles" badge on those buttons. It can't read the game's actual state, so it doesn't track whether they're currently on.
 - Instant win and instant loss use **`Confirm`**, so a stray tap can't end a mission.

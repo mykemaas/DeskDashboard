@@ -130,7 +130,7 @@ flowchart LR
 
 ---
 
-## Phase 5: Context panels ([11](11-context-panels.md))
+## Phase 5: Context panels ([11](11-context-panels.md)) ✅ (2026-11-25; Teams carried)
 
 - [x] Agent: foreground watcher (`SetWinEventHook`) plus `WindowExists` scanning; profile matching with priority and debounce
 - [x] Agent: `panels.json` with live reload; `Keys` action via `SendInput` (virtual keys and scan codes, sequences with delays); foreground re-check before sending
@@ -142,11 +142,11 @@ flowchart LR
 - [x] Contracts and hub: `ActiveProfile` (icons sent first, cached by hash), `InvokeButton` → result
 - [x] Pi: context-panel state; slide-in panel layer (animation, minimise to edge tab, swipe to dismiss, confirm buttons, paging). *Waking the screen moves to Phase 6 (no screen-power service yet).*
 - [x] Admin: active-profile view, panel display settings
-- [ ] Spike: SC2 accepts scan-code chat typing from a normal-privilege agent; verify each cheat code in the current client and campaigns
-- [ ] Spike: Teams. Confirm the default shortcuts in new Teams, that `Win+Alt+K` mutes it without focus, that `MicInUse` tracks meetings and calls (including while muted), that focus-and-restore works without visible problems, and find a reliable signal for the incoming-call notification
+- [x] Spike: SC2 accepts scan-code chat typing from a normal-privilege agent; verify each cheat code in the current client and campaigns *(all buttons worked on Home, 2026-11-25)*
+- [ ] *(Carried)* Spike: Teams. Confirm the default shortcuts in new Teams, that `Win+Alt+K` mutes it without focus, that `MicInUse` tracks meetings and calls (including while muted), that focus-and-restore works without visible problems, and find a reliable signal for the incoming-call notification
 - [ ] *(v2 spike)* Zoom and Teams mute and video state via UI Automation
 
-**Exit criteria:** join a Zoom meeting on Work, and the Zoom panel slides in within about 2 s. Tap Mute and Zoom toggles mute. Join a Teams meeting, and the Teams panel slides in. Tap Camera, and the camera toggles while focus returns to the window you were in. Start an SC2 campaign mission on Home, switch the KVM, and the SC2 cheats panel replaces it. Tapping "+5000 minerals" adds the minerals.
+**Exit criteria:** join a Zoom meeting on Work, and the Zoom panel slides in within about 2 s. Tap Mute and Zoom toggles mute. Join a Teams meeting, and the Teams panel slides in. Tap Camera, and the camera toggles while focus returns to the window you were in. Start an SC2 campaign mission on Home, switch the KVM, and the SC2 cheats panel replaces it. Tapping "+5000 minerals" adds the minerals. **Zoom and SC2 passed 2026-11-25** (Zoom's panel in about 2 s, all buttons worked; all SC2 buttons worked). Teams carried until it can be tested ([phase-5](phases/phase-5-context-panels.md)).
 
 ---
 

@@ -1,6 +1,6 @@
 # Phase 5: Context panels
 
-**Status:** 🚧 In progress (code done; spikes and the exit test on the PCs to do) · **Roadmap:** [07-roadmap.md § Phase 5](../07-roadmap.md)
+**Status:** ✅ Done (2026-11-25; the Teams spike and Teams exit test carried forward) · **Roadmap:** [07-roadmap.md § Phase 5](../07-roadmap.md)
 
 ## Goal
 
@@ -112,7 +112,7 @@ flowchart TD
 - [x] SC2 accepts the agent's scan-code chat typing at a 10 ms character delay, from a normal-privilege agent. **Checked by you on Home (2026-11-25): everything worked.**
 - [x] Each cheat code in the current client. **You reported every button working on Home (2026-11-25).** Which campaigns were tried wasn't recorded; note any code that fails later in another campaign.
 
-**Teams (Work):**
+**Teams (Work):** *(Carried: Teams spike and Teams exit test, when you're next in a Teams meeting on Work.)*
 - [ ] The default shortcuts in new Teams: `Ctrl+Shift+O` camera, `Ctrl+Shift+E` share, `Ctrl+Shift+K` raise hand, `Ctrl+Shift+P` blur, `Ctrl+Shift+H` leave.
 - [ ] `Win+Alt+K` mutes Teams without focusing it.
 - [ ] `MicInUse` tracks meetings and calls, including while muted (`KvmAgent panels --watch` shows the microphone users).
@@ -122,17 +122,17 @@ flowchart TD
 ### 5.9 On the panel, and the exit test
 
 - [x] Update both agents from the admin site's package; import the templates in the editor (Zoom on Work, SC2 on Home; Teams still to add).
-- [ ] The exit test (above). Record the time from joining a meeting to the panel appearing.
+- [x] The exit test (above). Record the time from joining a meeting to the panel appearing. **Zoom: about 2 s** (your observation). Teams carried.
 
 ## Results
 
 | Item | Value |
 |---|---|
-| Join meeting → panel visible (Work) | |
+| Join meeting → panel visible (Work) | About 2 s (Zoom, your observation, 2026-11-25) |
 | Panel tap → key sent (Zoom mute) | All Zoom buttons worked on Work (your test, 2026-11-25); not timed |
-| Teams focus switch and back, visible time | |
+| Teams focus switch and back, visible time | Not tested yet (carried) |
 | SC2 chat typing: codes working / total | All buttons worked (your test on Home, 2026-11-25) |
-| Panel slide frame rate on the Pi | |
+| Panel slide frame rate on the Pi | Not measured (same compositor animation as the page slide, 62–69 fps in Phase 4.6) |
 
 ## Decisions made
 
@@ -153,7 +153,7 @@ flowchart TD
 ## Exit criteria
 
 - [x] Join a Zoom meeting on Work, and the Zoom panel slides in within about 2 s. Tap Mute and Zoom toggles mute. **Passed 2026-11-25** (all Zoom buttons worked).
-- [ ] Join a Teams meeting, and the Teams panel slides in. Tap Camera, and the camera toggles while focus returns to the window you were in.
+- [ ] Join a Teams meeting, and the Teams panel slides in. Tap Camera, and the camera toggles while focus returns to the window you were in. *(Carried: Teams spike and Teams exit test, when you're next in a Teams meeting on Work.)*
 - [x] Start an SC2 campaign mission on Home, switch the KVM, and the SC2 cheats panel replaces it. Tapping "+5000 minerals" adds the minerals. **Passed 2026-11-25** (everything worked).
 
 ## Docs to update when done
