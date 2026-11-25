@@ -93,6 +93,27 @@ public sealed class SettingsStore
         }
     }
 
+    /// <summary>
+    /// Replaces the whole file (settings import). The previous file is kept as <see cref="BackupPath"/>. If
+    /// <paramref name="keepSection"/> is given and the new settings lack it, the current one is carried over
+    /// (so importing a backup without the admin password doesn't lock you out).
+    /// </summary>
+    public async Task ReplaceAllAsync(JsonObject root, string? keepSection = null, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (keepSection is not null && root[keepSection] is null && (await ReadAsync(ct))[keepSection] is { } current)
+                root[keepSection] = current.DeepClone();
+            await WriteAtomicAsync(root, ct);
+            _logger.LogInformation("Replaced all settings (import)");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private async Task WriteAtomicAsync(JsonObject root, CancellationToken ct)
     {
         var dir = System.IO.Path.GetDirectoryName(Path)!;

@@ -86,10 +86,10 @@ flowchart LR
 - [x] **System time zone**: picker with search, suggesting the zone from the geocoding result; applied with `timedatectl set-timezone` (no D-Bus library needed), allowed by the existing polkit rule (checked on the Pi). .NET's cached local zone is cleared and clocks redraw at once. On Windows: read-only, with a message.
 - [x] Save through `SettingsStore` → `IOptionsMonitor` → the weather tile and clock update with no restart. The page shows the live weather line for the saved location.
 
-### 2.9 Status and System pages
+### 2.9 Status and System pages ✅ (screenshot on the Pi to confirm)
 
-- [ ] **Status:** app version and uptime, `firstFrameMs`, weather last update per location, Pi CPU temperature and `get_throttled` (decoded), Wi-Fi signal, live panel screenshot (`/api/v1/screenshot`, refreshed every few seconds).
-- [ ] **System:** live log tail (last 500 lines), restart app (exit code → systemd restarts), reboot / power off (logind over D-Bus), export / import `settings.json`.
+- [x] **Status:** app version and uptime, `firstFrameMs`, display mode, weather last update and last error per location, Pi address, CPU temperature and `get_throttled` (decoded), Wi-Fi signal, time sync, system uptime, and a live panel screenshot (`/api/v1/screenshot`, `RenderTargetBitmap` of the root view, admin-only), all refreshed every 5 s.
+- [x] **System:** live log tail (last 500 lines from an in-memory `LogBuffer`, since the service user can't read its unit's journal), restart app, reboot / power off (`systemctl`, allowed by the polkit rule), export (`/api/v1/settings/export`) / import `settings.json` (import keeps the current admin password if the file has none; previous file kept as `.bak`), change the admin password. Every action asks for confirmation.
 
 ### 2.10 On the panel, and carried over from Phase 1
 

@@ -28,6 +28,30 @@ public sealed class SettingsStoreTests : IDisposable
         new(Options.Create(new StorageOptions { DataDir = _dir }), NullLogger<SettingsStore>.Instance);
 
     [Fact]
+    public async Task Import_replaces_everything_but_keeps_a_section_the_file_lacks()
+    {
+        var store = Store();
+        await store.SaveSectionAsync("Admin", new Dictionary<string, string> { ["PasswordHash"] = "hash" });
+        await store.SaveSectionAsync("Weather:Units", "imperial");
+
+        await store.ReplaceAllAsync(new JsonObject { ["Weather"] = new JsonObject { ["Units"] = "metric" } }, keepSection: "Admin");
+
+        var json = await store.ReadAsync();
+        Assert.Equal("metric", (string?)json["Weather"]?["Units"]);
+        Assert.Equal("hash", (string?)json["Admin"]?["PasswordHash"]); // not locked out
+        Assert.True(File.Exists(store.BackupPath));
+    }
+
+    [Fact]
+    public async Task Import_with_its_own_section_uses_it()
+    {
+        var store = Store();
+        await store.SaveSectionAsync("Admin", new Dictionary<string, string> { ["PasswordHash"] = "old" });
+        await store.ReplaceAllAsync(new JsonObject { ["Admin"] = new JsonObject { ["PasswordHash"] = "restored" } }, keepSection: "Admin");
+        Assert.Equal("restored", (string?)(await store.ReadAsync())["Admin"]?["PasswordHash"]);
+    }
+
+    [Fact]
     public async Task Creates_the_file_and_nested_sections()
     {
         var store = Store();

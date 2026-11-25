@@ -1,4 +1,6 @@
 using DeskDashboard.App.Hosting;
+using DeskDashboard.Core.Diagnostics;
+using DeskDashboard.Core.Settings;
 using DeskDashboard.Core.Time;
 
 namespace DeskDashboard.App.Api;
@@ -30,6 +32,19 @@ public static class ApiEndpoints
                 info.FirstFrameMs is { } ms ? Math.Round(ms) : null,
                 sync.IsSynchronized,
                 env.EnvironmentName));
+
+        // Admin-only (cookie; agents' bearer tokens arrive in Phase 3).
+        api.MapGet("/screenshot", async (IScreenshotService screenshots, HttpContext http) =>
+            await screenshots.CaptureAsync(http.RequestAborted) is { } png
+                ? Results.File(png, "image/png")
+                : Results.StatusCode(StatusCodes.Status503ServiceUnavailable))
+            .RequireAuthorization();
+
+        api.MapGet("/settings/export", async (SettingsStore store, HttpContext http) =>
+        {
+            var json = (await store.ReadAsync(http.RequestAborted)).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(json), "application/json", $"deskdashboard-settings-{DateTime.Now:yyyyMMdd-HHmm}.json");
+        }).RequireAuthorization();
 
         return app;
     }

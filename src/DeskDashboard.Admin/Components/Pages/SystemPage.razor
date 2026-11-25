@@ -1,4 +1,164 @@
 @page "/system"
+@using System.Text.Json
+@using System.Text.Json.Nodes
+@using DeskDashboard.Core.Diagnostics
+@using DeskDashboard.Core.Settings
+@implements IDisposable
+@inject LogBuffer Logs
+@inject IAppControl AppControl
+@inject ISystemPower Power
+@inject SettingsStore Store
+@inject AdminAccount Admin
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
 <PageTitle>System · DeskDashboard</PageTitle>
 <MudText Typo="Typo.h4" GutterBottom="true">System</MudText>
-<MudText Color="Color.Secondary">Arrives in Phase 2.9.</MudText>
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" md="4">
+        <MudPaper Outlined="true" Class="pa-4 mb-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Power</MudText>
+            <MudStack Spacing="2">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="RestartAppAsync">Restart the dashboard</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@Icons.Material.Filled.Replay" OnClick="RebootAsync" Disabled="!Power.IsSupported">Reboot the Pi</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@Icons.Material.Filled.PowerSettingsNew" OnClick="PowerOffAsync" Disabled="!Power.IsSupported">Shut down the Pi</MudButton>
+                @if (!Power.IsSupported)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">Reboot and shut down only work on the Pi.</MudText>
+                }
+            </MudStack>
+        </MudPaper>
+
+        <MudPaper Outlined="true" Class="pa-4 mb-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Settings backup</MudText>
+            <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+                Everything set on this site, as one JSON file (including the admin password's hash).
+            </MudText>
+            <MudButton Href="api/v1/settings/export" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Class="mb-3">Export settings</MudButton>
+            <MudText Typo="Typo.body2" Class="mb-1">Import (replaces all settings; the current file is kept as settings.json.bak):</MudText>
+            <InputFile OnChange="ImportAsync" accept=".json,application/json" />
+        </MudPaper>
+
+        <MudPaper Outlined="true" Class="pa-4">
+            <MudText Typo="Typo.h6" GutterBottom="true">Admin password</MudText>
+            <MudTextField T="string" @bind-Value="_current" Label="Current password" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-2" />
+            <MudTextField T="string" @bind-Value="_new" Label="New password" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-2"
+                          HelperText="@($"At least {AdminAccount.MinimumLength} characters")" />
+            <MudTextField T="string" @bind-Value="_confirm" Label="Confirm new password" InputType="InputType.Password" Variant="Variant.Outlined" Class="mb-3" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="ChangePasswordAsync">Change password</MudButton>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="8">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-2">
+                <MudText Typo="Typo.h6">Log</MudText>
+                <MudSpacer />
+                <MudSwitch T="bool" @bind-Value="_follow" Color="Color.Primary" Label="Follow" />
+                <MudText Typo="Typo.caption" Color="Color.Secondary">Last @LogBuffer.Capacity lines, newest first</MudText>
+            </MudStack>
+            <div style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.45;max-height:70vh;overflow:auto;white-space:pre-wrap;word-break:break-word">
+                @foreach (var line in _lines)
+                {
+                    <div style="@LineStyle(line)">@line.Time.ToString("HH:mm:ss") @line.LevelText <b>@line.Category</b> @line.Message</div>
+                }
+            </div>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyList<LogLine> _lines = [];
+    private bool _follow = true;
+    private int _dirty;
+    private Timer? _flush;
+    private string? _current;
+    private string? _new;
+    private string? _confirm;
+
+    protected override void OnInitialized()
+    {
+        _lines = Logs.Snapshot().Reverse().ToList();
+        Logs.Added += OnLogAdded;
+        // Redraw at most twice a second, however chatty the log is.
+        _flush = new Timer(_ =>
+        {
+            if (!_follow || Interlocked.Exchange(ref _dirty, 0) == 0) return;
+            InvokeAsync(() => { _lines = Logs.Snapshot().Reverse().ToList(); StateHasChanged(); });
+        }, null, 500, 500);
+    }
+
+    private void OnLogAdded(object? sender, LogLine line) => Interlocked.Exchange(ref _dirty, 1);
+
+    private static string LineStyle(LogLine l) => l.Level switch
+    {
+        Microsoft.Extensions.Logging.LogLevel.Warning => "color:#FFD180",
+        >= Microsoft.Extensions.Logging.LogLevel.Error => "color:#FF8A80",
+        Microsoft.Extensions.Logging.LogLevel.Debug or Microsoft.Extensions.Logging.LogLevel.Trace => "color:#7D8896",
+        _ => "",
+    };
+
+    private async Task<bool> ConfirmAsync(string title, string message, string yes) =>
+        await Dialogs.ShowMessageBoxAsync(title, message, yesText: yes, cancelText: "Cancel") == true;
+
+    private async Task RestartAppAsync()
+    {
+        if (!await ConfirmAsync("Restart the dashboard?", "The panel goes dark for a few seconds, and this page reconnects.", "Restart")) return;
+        Snackbar.Add("Restarting…", Severity.Info);
+        AppControl.RestartApp();
+    }
+
+    private async Task RebootAsync()
+    {
+        if (!await ConfirmAsync("Reboot the Pi?", "The panel and this site are back in about a minute.", "Reboot")) return;
+        var error = await Power.RebootAsync();
+        Snackbar.Add(error ?? "Rebooting…", error is null ? Severity.Info : Severity.Error);
+    }
+
+    private async Task PowerOffAsync()
+    {
+        if (!await ConfirmAsync("Shut down the Pi?", "It stays off until you unplug and replug the power.", "Shut down")) return;
+        var error = await Power.PowerOffAsync();
+        Snackbar.Add(error ?? "Shutting down…", error is null ? Severity.Info : Severity.Error);
+    }
+
+    private async Task ImportAsync(InputFileChangeEventArgs e)
+    {
+        const long maxBytes = 512 * 1024;
+        JsonObject root;
+        try
+        {
+            await using var stream = e.File.OpenReadStream(maxBytes);
+            root = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("The file isn't a JSON object.");
+        }
+        catch (Exception ex) when (ex is JsonException or IOException)
+        {
+            Snackbar.Add($"That file can't be imported: {ex.Message}", Severity.Error);
+            return;
+        }
+        if (!await ConfirmAsync("Import settings?", $"Replace all settings with {e.File.Name}? The current file is kept as settings.json.bak.", "Import")) return;
+        await Store.ReplaceAllAsync(root, keepSection: AdminSettings.SectionName);
+        Snackbar.Add("Imported. The panel picks up the new settings now.", Severity.Success);
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        var error = await Admin.ChangePasswordAsync(_current ?? "", _new ?? "", _confirm ?? "");
+        if (error is null)
+        {
+            _current = _new = _confirm = null;
+            Snackbar.Add("Password changed.", Severity.Success);
+        }
+        else
+        {
+            Snackbar.Add(error, Severity.Error);
+        }
+    }
+
+    public void Dispose()
+    {
+        Logs.Added -= OnLogAdded;
+        _flush?.Dispose();
+    }
+}

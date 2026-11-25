@@ -1,4 +1,125 @@
 @page "/"
+@using DeskDashboard.Core.Diagnostics
+@using DeskDashboard.Core.Weather
+@using Microsoft.Extensions.Options
+@implements IDisposable
+@inject ISystemStatus System
+@inject IAppRuntimeInfo Runtime
+@inject IWeatherService Weather
+@inject IOptionsMonitor<WeatherOptions> WeatherOptions
+@inject TimeProvider Time
+
 <PageTitle>Status · DeskDashboard</PageTitle>
-<MudText Typo="Typo.h4" GutterBottom="true">Status</MudText>
-<MudText Color="Color.Secondary">Live status arrives in Phase 2.9.</MudText>
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Status</MudText>
+    <MudSpacer />
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Refreshes every @RefreshSeconds s</MudText>
+</MudStack>
+
+<MudPaper Outlined="true" Class="pa-3 mb-4">
+    <MudText Typo="Typo.subtitle2" Color="Color.Secondary" Class="mb-2">The panel right now</MudText>
+    <img src="@($"api/v1/screenshot?t={_tick}")" alt="Screenshot of the panel" style="width:100%;max-width:1480px;aspect-ratio:1480/320;border-radius:12px;background:#0A0D12;display:block" />
+</MudPaper>
+
+<MudGrid Spacing="4">
+    <MudItem xs="12" md="4">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Dashboard</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td>Version</td><td>@_s?.Version</td></tr>
+                    <tr><td>Running for</td><td>@Ago(Runtime.StartedAt, suffix: false)</td></tr>
+                    <tr><td>First frame</td><td>@(Runtime.FirstFrameMs is { } ms ? $"{ms / 1000:0.0} s" : "–")</td></tr>
+                    <tr><td>Display</td><td>@Runtime.DisplayMode</td></tr>
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="4">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Raspberry Pi</MudText>
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    <tr><td>Address</td><td>@(_s?.IPv4 ?? "–") (@(_s?.HostName).local)</td></tr>
+                    <tr><td>CPU temperature</td><td>@(_s?.CpuTemperature is { } t ? $"{t:0} °C" : "–")</td></tr>
+                    <tr>
+                        <td>Throttling</td>
+                        <td>
+                            @if (_s?.Throttle is { } th)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="@(th.Raw == 0 ? Color.Success : th.ThrottledNow || th.UnderVoltageNow ? Color.Error : Color.Warning)">@th.Summary</MudChip>
+                            }
+                            else { <span>–</span> }
+                        </td>
+                    </tr>
+                    <tr><td>Wi-Fi</td><td>@(_s?.WifiSignalDbm is { } dbm ? $"{dbm} dBm" : "–")</td></tr>
+                    <tr><td>Time sync</td><td><MudText Typo="Typo.body2" Color="@(_s?.TimeSynced == true ? Color.Success : Color.Warning)">@(_s?.TimeSynced == true ? "NTP synced" : "Not synced")</MudText></td></tr>
+                    <tr><td>Up for</td><td>@(_s?.SystemUptime is { } up ? Duration(up) : "–")</td></tr>
+                </tbody>
+            </MudSimpleTable>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" md="4">
+        <MudPaper Outlined="true" Class="pa-4" Style="height:100%">
+            <MudText Typo="Typo.h6" GutterBottom="true">Weather</MudText>
+            @foreach (var id in WeatherOptions.CurrentValue.Locations.Keys)
+            {
+                var state = Weather.Get(id);
+                <MudText Typo="Typo.subtitle1">@(state?.LocationName ?? id)</MudText>
+                @if (state is null || !state.IsConfigured)
+                {
+                    <MudText Typo="Typo.body2" Color="Color.Warning">Not set up. <MudLink Href="location">Set the location</MudLink>.</MudText>
+                }
+                else
+                {
+                    <MudText Typo="Typo.body2">
+                        @if (state.Snapshot is { } snap)
+                        {
+                            @($"{Math.Round(snap.Current.Temperature)}{snap.TemperatureUnit}, {WmoCodes.Label(snap.Current.WeatherCode)}")
+                        }
+                    </MudText>
+                    <MudText Typo="Typo.body2" Color="@(state.IsStale(Time.GetUtcNow(), Weather.RefreshMinutes) ? Color.Warning : Color.Secondary)">
+                        Last update: @(state.LastSuccess is { } ok ? Ago(ok) : "never")
+                    </MudText>
+                    @if (state.LastError is { } err)
+                    {
+                        <MudText Typo="Typo.body2" Color="Color.Error">Last attempt failed: @err</MudText>
+                    }
+                }
+            }
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private const int RefreshSeconds = 5;
+    private Timer? _timer;
+    private SystemSnapshot? _s;
+    private long _tick;
+
+    protected override void OnInitialized()
+    {
+        _s = System.Read();
+        _tick = Time.GetUtcNow().ToUnixTimeMilliseconds();
+        _timer = new Timer(_ => InvokeAsync(() =>
+        {
+            _s = System.Read();
+            _tick = Time.GetUtcNow().ToUnixTimeMilliseconds();
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(RefreshSeconds), TimeSpan.FromSeconds(RefreshSeconds));
+    }
+
+    private string Ago(DateTimeOffset at, bool suffix = true)
+    {
+        var text = Duration(Time.GetUtcNow() - at);
+        return suffix ? (text == "under a minute" ? "just now" : $"{text} ago") : text;
+    }
+
+    private static string Duration(TimeSpan t) =>
+        t.TotalDays >= 1 ? $"{(int)t.TotalDays} d {t.Hours} h" :
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" :
+        t.TotalMinutes >= 1 ? $"{(int)t.TotalMinutes} min" :
+        "under a minute";
+
+    public void Dispose() => _timer?.Dispose();
+}

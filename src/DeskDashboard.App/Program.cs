@@ -6,6 +6,7 @@ using Avalonia.Platform;
 using DeskDashboard.Admin;
 using DeskDashboard.App.Api;
 using DeskDashboard.App.Hosting;
+using DeskDashboard.Core.Diagnostics;
 using DeskDashboard.Widgets;
 using Microsoft.Extensions.Options;
 
@@ -32,6 +33,10 @@ public static class Program
             ContentRootPath = AppContext.BaseDirectory, // find appsettings.json next to the binary, whatever the working dir
         });
         builder.AddDeskDashConfiguration();
+        // The admin System page's live log tail (the last 500 lines, in memory).
+        var logBuffer = new LogBuffer();
+        builder.Services.AddSingleton(logBuffer);
+        builder.Logging.AddProvider(new LogBufferProvider(logBuffer));
         builder.Host.UseSystemd(); // no-op unless running under systemd
         builder.Services.AddDeskDashApp(builder.Configuration);
         builder.Services.AddBuiltInWidgets();

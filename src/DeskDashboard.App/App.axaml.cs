@@ -44,6 +44,7 @@ public partial class App : Application
             Height = display.Height,
             OverlayService = _services.GetRequiredService<IOverlayService>(),
         };
+        _services.GetRequiredService<ScreenshotService>().Target = view;
 
         // Subscribe before assigning the view: in DRM (single-view) mode the TopLevel already exists, so the view
         // is attached synchronously on assignment and a later subscription would miss the event.

@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 namespace DeskDashboard.App.Hosting;
 
 /// <summary>Facts about this run, for /api/v1/health and the logs.</summary>
-public sealed class AppInfo
+public sealed class AppInfo : IAppRuntimeInfo
 {
     public string Version { get; } =
         typeof(AppInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
@@ -84,6 +84,10 @@ public static class DeskDashHosting
     public static IServiceCollection AddDeskDashApp(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<AppInfo>();
+        services.AddSingleton<IAppRuntimeInfo>(sp => sp.GetRequiredService<AppInfo>());
+        services.AddSingleton<ISystemPower, SystemctlPower>();
+        services.AddSingleton<ScreenshotService>();
+        services.AddSingleton<IScreenshotService>(sp => sp.GetRequiredService<ScreenshotService>());
         services.AddSingleton(TimeProvider.System);
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.Configure<DisplayOptions>(configuration.GetSection(DisplayOptions.SectionName));
