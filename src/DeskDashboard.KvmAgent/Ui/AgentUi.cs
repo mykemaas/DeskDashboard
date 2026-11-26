@@ -52,6 +52,10 @@ public interface IAgentUiHost
     /// <summary>The Settings page's view of the agent (Phase 8.3); null until the agent has started.</summary>
     IAgentSettings? Settings { get; }
 
+    /// <summary>This PC's launchers and the launcher that runs them (the Launchers page); null until the agent has started.</summary>
+    DeskDashboard.KvmAgent.Launchers.LauncherStore? Launchers { get; }
+    DeskDashboard.KvmAgent.Launchers.ShellLauncher? Shell { get; }
+
     /// <summary>Agent:ShowTrayIcon. Off: the window opens from the Start menu entry (a second launch).</summary>
     bool ShowTrayIcon { get; }
 
@@ -355,6 +359,8 @@ internal sealed class MainWindow : Window
     private readonly ContentControl _page = new() { Margin = new Thickness(28, 20, 28, 20) };
     private readonly OverviewPage _overview;
     private SettingsPage? _settings;
+    private LaunchersPage? _launchers;
+    private readonly ContentControl _footer = new();
     private static readonly (string Id, string Label)[] Pages =
     [
         ("overview", "Overview"), ("launchers", "Launchers"), ("panels", "Panels"),
@@ -366,17 +372,23 @@ internal sealed class MainWindow : Window
         _host = host;
         _overview = new OverviewPage(host);
         Title = "DeskDashboard Agent";
-        Width = 1080; Height = 720; MinWidth = 800; MinHeight = 560;
+        Width = 1180; Height = 760; MinWidth = 900; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         this.Bind(BackgroundProperty, this.GetResourceObservable("AgentMicaBrush"));
         foreach (var (id, label) in Pages) _nav.Items.Add(new ListBoxItem { Content = label, Tag = id, Padding = new Thickness(12, 8) });
-        _nav.SelectionChanged += (_, _) => Show((_nav.SelectedItem as ListBoxItem)?.Tag as string ?? "overview");
+        _nav.SelectionChanged += (_, _) => OnNavigate();
+        var inner = new DockPanel();
+        DockPanel.SetDock(_footer, Avalonia.Controls.Dock.Bottom);
+        inner.Children.Add(_footer);
+        inner.Children.Add(new ScrollViewer { Content = _page });
         var content = new Border
         {
             CornerRadius = new CornerRadius(8, 0, 0, 0),
             BorderThickness = new Thickness(1, 1, 0, 0),
-            Child = new ScrollViewer { Content = _page },
+            ClipToBounds = true,
+            Child = inner,
         };
+        Closing += OnClosing;
         content.Bind(Border.BackgroundProperty, content.GetResourceObservable("AgentLayerBrush"));
         content.Bind(Border.BorderBrushProperty, content.GetResourceObservable("AgentStrokeBrush"));
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -399,11 +411,58 @@ internal sealed class MainWindow : Window
         _settings?.UpdateStatus(s);
     }
 
+    /// <summary>
+    /// Leaving a page with unsaved changes asks first (agent design 08 § D): Save, Don't save, or Cancel (stay).
+    /// True when it's fine to leave.
+    /// </summary>
+    private async Task<bool> MayLeaveAsync()
+    {
+        if (_page.Content is not IEditingPage { Dirty: true } editing) return true;
+        var answer = await new UnsavedDialog(editing.What, editing.Summary).ShowDialog<string?>(this);
+        switch (answer)
+        {
+            case "save": return editing.Save();
+            case "discard": editing.Revert(); return true;
+            default: return false;
+        }
+    }
+
+    private bool _closingChecked;
+
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_closingChecked || _page.Content is not IEditingPage { Dirty: true }) return;
+        e.Cancel = true;
+        if (!await MayLeaveAsync()) return;
+        _closingChecked = true;
+        Close();
+    }
+
+    private string _current = "overview";
+    private bool _reverting;
+
+    private async void OnNavigate()
+    {
+        if (_reverting) return;
+        var page = (_nav.SelectedItem as ListBoxItem)?.Tag as string ?? "overview";
+        if (page == _current && _page.Content is not null) return;
+        if (!await MayLeaveAsync())
+        {
+            _reverting = true;
+            Navigate(_current);
+            _reverting = false;
+            return;
+        }
+        _current = page;
+        Show(page);
+    }
+
     private void Show(string page)
     {
         _page.Content = page switch
         {
             "overview" => _overview,
+            "launchers" when _host.Launchers is { } store && _host.Shell is { } shell => _launchers ??= new LaunchersPage(store, shell),
             "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label,
                 "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
             "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),
@@ -411,6 +470,7 @@ internal sealed class MainWindow : Window
             _ => Ui.MovingPage("About & logs", $"DeskDashboard Agent {AgentCore.Version}. The log viewer arrives in Phase 8.7.", "Open log", _host.OpenLog),
         };
         if (page == "overview") _overview.Update(_host.Status());
+        _footer.Content = (_page.Content as IEditingPage)?.SaveBar;
     }
 }
 
@@ -565,6 +625,13 @@ internal static class Ui
         b.Bind(Border.BackgroundProperty, b.GetResourceObservable("AgentCard2Brush"));
         return b;
     }
+
+    /// <summary>An icon and words for a button ("+ Add").</summary>
+    public static Control IconLabel(string glyph, string text) => new StackPanel
+    {
+        Orientation = Orientation.Horizontal, Spacing = 8,
+        Children = { GlyphText(glyph, 14), new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center } },
+    };
 
     public static TextBlock GlyphText(string glyph, double size) =>
         new() { Text = glyph, FontFamily = Glyph.Font, FontSize = size, VerticalAlignment = VerticalAlignment.Center };

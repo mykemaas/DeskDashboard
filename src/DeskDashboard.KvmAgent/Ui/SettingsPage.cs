@@ -386,8 +386,10 @@ internal sealed class SettingsPage : UserControl
 /// <summary>Segoe Fluent Icons code points used by Settings.</summary>
 internal static class Glyphs
 {
-    public const string Plug = "", Key = "", Download = "", Pc = "", Keyboard = "", Usb = "",
-        Power = "", Pin = "", Sliders = "", Folder = "", Delete = "", Cancel = "", Check = "";
+    public const string Plug = "\uE839", Key = "\uE8D7", Download = "\uE896", Pc = "\uE977", Keyboard = "\uE765", Usb = "\uE88E",
+        Power = "\uE7E8", Pin = "\uE718", Sliders = "\uE9E9", Folder = "\uE8B7", Delete = "\uE74D", Cancel = "\uE711", Check = "\uE73E",
+        Add = "\uE710", More = "\uE712", Grip = "\uE76F", Play = "\uE768", Undo = "\uE7A7", Apps = "\uE71D", Link = "\uE71B",
+        Program = "\uE943", Up = "\uE70E", Down = "\uE70D";
 }
 
 /// <summary>A Fluent content dialog: title, body, buttons that name the action (agent design 08).</summary>
@@ -711,6 +713,22 @@ internal sealed class FindDevicesDialog : AgentDialog
         Vid = r.Device.Vid,
         Pid = r.Device.Pid,
     }).ToList());
+}
+
+/// <summary>"Save changes to Launchers?" when leaving a page or closing with unsaved changes (agent design 08 § D).</summary>
+internal sealed class UnsavedDialog : AgentDialog
+{
+    public UnsavedDialog(string what, string summary) : base($"Save changes to {what}?", 440)
+    {
+        Body.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            Text = $"You changed: {(summary.Length > 0 ? summary : "something")}. If you leave without saving, the changes are lost.",
+        });
+        AddButton("Save", () => Close("save"), accent: true);
+        AddButton("Don't save", () => Close("discard"));
+        AddButton("Cancel", () => Close(null));
+    }
 }
 
 /// <summary>Uninstall, with the choice to keep or remove the launchers, panels and settings.</summary>

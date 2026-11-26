@@ -248,6 +248,8 @@ public static class Program
         ui.SetVolume = v => audio?.SetVolumeAsync(v) ?? Task.CompletedTask;
         ui.OpenEditor = OpenEditor;
         ui.ConfigFolder = Path.GetDirectoryName(path)!;
+        ui.Launchers = launchers;
+        ui.Shell = shell;
         panelService.ActiveChanged += (_, _) => RefreshTray();
 
         // The keyboard just came back from the other PC: keys held while it left never got their key-up here.

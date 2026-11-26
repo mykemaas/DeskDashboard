@@ -16,6 +16,8 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
     public Action<string> OpenEditor { get; set; } = _ => { };
     public string ConfigFolder { get; set; } = "";
     public IAgentSettings? Settings { get; set; }
+    public Launchers.LauncherStore? Launchers { get; set; }
+    public Launchers.ShellLauncher? Shell { get; set; }
     public bool ShowTrayIcon => options.ShowTrayIcon;
 
     public event EventHandler? OpenRequested;
