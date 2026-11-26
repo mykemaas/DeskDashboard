@@ -59,7 +59,8 @@ if (-not $SkipBuild) {
         Copy-Item (Join-Path $repo "artifacts/ddstatus/ddstatus.exe") $agentOut
         Copy-Item (Join-Path $repo "deploy/agent/README.txt") $agentOut
         $version = (Get-Item (Join-Path $agentOut "KvmAgent.exe")).VersionInfo.ProductVersion
-        Set-Content (Join-Path $agentOut "version.txt") "$version`n$((Get-Date).ToString('yyyy-MM-dd HH:mm'))" -NoNewline
+        # Line 3, UTC: agents only offer themselves a newer build than the one running (Phase 8.9 self-update).
+        Set-Content (Join-Path $agentOut "version.txt") "$version`n$((Get-Date).ToString('yyyy-MM-dd HH:mm'))`n$((Get-Date).ToUniversalTime().ToString('o'))" -NoNewline
         Write-Host ("    KvmAgent {0}, {1:N1} MB" -f $version, ((Get-Item (Join-Path $agentOut "KvmAgent.exe")).Length / 1MB))
     }
     Invoke-Native "Pack" { tar -czf $tarball -C $out . }

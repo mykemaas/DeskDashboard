@@ -72,6 +72,18 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
 
     public Action<Exception> UiError { get; set; } = _ => { };
 
+    public Updates.UpdateService? Update { get; set; }
+    public event EventHandler<Notice>? Noticed;
+    public Action<Notice> LogNotice { get; set; } = _ => { };
+    private readonly NotificationGate _gate = new();
+
+    public void Notify(Notice notice)
+    {
+        if (!_gate.Allow(notice)) return;
+        LogNotice(notice);
+        Noticed?.Invoke(this, notice);
+    }
+
     void IAgentUiHost.ReportUiError(Exception ex) => UiError(ex);
 
     private static void Open(string folder)

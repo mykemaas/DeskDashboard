@@ -31,6 +31,8 @@
     <EmbeddedResource Include="..\DeskDashboard.Core\Styles\Icons.axaml" LogicalName="PanelIcons.axaml" Link="Panels\PanelIcons.axaml" />
   </ItemGroup>
   <ItemGroup>
+    <!-- When this exe was built (UTC): self-update only offers a newer build than the running one (Phase 8.9). -->
+    <AssemblyMetadata Include="BuildTime" Value="$([System.DateTime]::UtcNow.ToString('o'))" />
     <InternalsVisibleTo Include="DeskDashboard.KvmAgent.Tests" />
   </ItemGroup>
 </Project>

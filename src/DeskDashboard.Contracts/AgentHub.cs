@@ -86,7 +86,7 @@ public interface IAgentClient
 }
 
 /// <summary>The agent package the Pi carries: its version ("0.2.0+1a2b3c4") and KvmAgent.exe's SHA-256 (hex), for self-update.</summary>
-public sealed record AgentPackageInfo(string Version, string ExeSha256);
+public sealed record AgentPackageInfo(string Version, string ExeSha256, DateTimeOffset? BuiltAt = null);
 
 /// <summary>A PC's name on the panel (up to <see cref="MaxLength"/> characters), set from its agent.</summary>
 public sealed record AgentNameDto(string DisplayName)

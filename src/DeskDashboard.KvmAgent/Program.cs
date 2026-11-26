@@ -47,7 +47,8 @@ public static class Program
                 "test" => Test(configPath).GetAwaiter().GetResult(),
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
                 "release-keys" => ReleaseKeys(),
-                "install" => InstallCli(configPath, start: !args.Contains("--no-start")),
+                "install" => InstallCli(configPath, start: !args.Contains("--no-start"), keepConfig: args.Contains("--keep-config"),
+                    after: int.TryParse(Opt("--after"), out var oldAgent) ? oldAgent : null, updated: Opt("--updated")),
                 "uninstall" => UninstallCli(args.Contains("--remove-config")),
                 "launchers" => ListLaunchers(configPath, Opt("--icons")),
                 "editor" => OpenEditorStandalone(configPath, Positional(args) == "panels"),
@@ -224,7 +225,13 @@ public static class Program
                 return "Couldn't reach the Pi to switch the KVM.";
             }
         }
-        void Toggle() => _ = Task.Run(SwitchAsync);
+        // The hotkey: a failed switch says so (the tray and window show it too, but nobody is looking at them).
+        void Toggle() => _ = Task.Run(async () =>
+        {
+            var result = await SwitchAsync();
+            if (!result.StartsWith("Switched", StringComparison.Ordinal))
+                ui.Notify(new Notice(NoticeKind.SwitchFailed, "The KVM didn't switch", result, "open:overview", "Open", StatusTone.Bad));
+        });
 
         ui.Status = () => AgentStatus.From(options.MachineId, options.DisplayName, pi.LastState,
             pi.IsConnected || (core.LastSent is not null && !core.Unsent), pi.IsConnected, pi.LastContact,
@@ -267,7 +274,32 @@ public static class Program
 
         // Settings (Phase 8.3): saved to the config and applied live; it owns the hotkey's registration.
         var settings = new AgentSettingsController(options, path!, window, Toggle, core, RefreshTray, AgentApp.Shutdown, logger);
-        settings.ApplyHotkey();
+        if (settings.ApplyHotkey() == HotkeyRegistration.Taken)
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(3000); // once the tray is up
+                ui.Notify(new Notice(NoticeKind.HotkeyTaken, $"{options.ToggleHotkey} is taken", "Another app registered it first, so the hotkey won't switch the KVM. Pick another in Settings.", "open:settings", "Settings", StatusTone.Warn));
+            });
+
+        // Self-update (Phase 8.9): ask the Pi on start, on every reconnect and every 3 h; offer it once per version.
+        using var update = new Updates.UpdateService(options, logger);
+        ui.Update = update;
+        ui.LogNotice = n => logger.LogInformation("Notification: {Title} ({Text})", n.Title, n.Text);
+        update.Changed += (_, s) =>
+        {
+            if (s.State == Updates.UpdateState.Available && update.CanUpdate)
+                ui.Notify(new Notice(NoticeKind.UpdateReady, $"Update ready: {s.Version}", "The panel has a newer agent. Takes about 10 seconds; your settings, launchers and panels stay.", "update", "Update now", Key: s.Version));
+        };
+        pi.Connected += (_, _) => _ = update.CheckAsync();
+        Updates.UpdateService.CleanUp();
+        if (Updates.UpdateResult.Take() is { } updated)
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(3000);
+                ui.Notify(updated.Ok
+                    ? new Notice(NoticeKind.Updated, $"Updated to {updated.Text}", "Everything carried over: settings, launchers and panels.", Tone: StatusTone.Ok)
+                    : new Notice(NoticeKind.UpdateFailed, "The update didn't install", $"{updated.Text} The previous version is running.", "open:about", "Details", StatusTone.Bad));
+            });
         ui.Settings = settings;
         ThreadPool.RegisterWaitForSingleObject(openRequests, (_, _) => ui.RequestOpen(), null, Timeout.Infinite, executeOnlyOnce: false);
 
@@ -287,6 +319,7 @@ public static class Program
             catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }
         });
         pi.Start();
+        update.Start();
         _ = Task.Run(async () =>
         {
             try { await core.StartAsync(); }
@@ -579,10 +612,31 @@ public static class Program
         }
     }
 
-    private static int InstallCli(string? configPath, bool start)
+    /// <summary>
+    /// <c>install</c>; a self-update (Phase 8.9) runs it from the downloaded package with <c>--keep-config --after
+    /// &lt;old agent&gt; --updated &lt;version&gt;</c>: wait for the old agent to exit (its exe is in use until then),
+    /// install over it keeping the settings, leave a note for the new agent, and start it. If anything fails, the old
+    /// agent is started again, so the PC is never left without one.
+    /// </summary>
+    private static int InstallCli(string? configPath, bool start, bool keepConfig = false, int? after = null, string? updated = null)
     {
-        foreach (var step in Installer.Install(configPath)) Console.WriteLine(step);
-        Console.WriteLine(TestReport());
+        if (after is { } pid)
+        {
+            try { using var old = System.Diagnostics.Process.GetProcessById(pid); old.WaitForExit(30_000); }
+            catch (ArgumentException) { } // already gone
+        }
+        try
+        {
+            foreach (var step in Installer.Install(configPath, keepConfig)) Console.WriteLine(step);
+            Console.WriteLine(TestReport());
+            if (updated is not null) Updates.UpdateResult.Write(true, updated);
+        }
+        catch (Exception ex) when (updated is not null)
+        {
+            Updates.UpdateResult.Write(false, ex.Message);
+            Installer.StartInstalled(); // the previous agent, still in place
+            return 2;
+        }
         if (start) { Installer.StartInstalled(); Console.WriteLine("Started."); }
         return 0;
     }

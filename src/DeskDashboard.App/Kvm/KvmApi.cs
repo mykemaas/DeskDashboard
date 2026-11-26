@@ -81,7 +81,7 @@ public static class KvmApi
 
         // Self-update (Phase 8): what package the Pi carries, and this PC's zip (the machine comes from the token).
         app.MapGet(KvmRoutes.PackageInfo, ([Microsoft.AspNetCore.Mvc.FromServices] DeskDashboard.Admin.Kvm.AgentPackage package) =>
-            package.FullVersion is { } v && package.ExeSha256() is { } hash ? Results.Ok(new AgentPackageInfo(v, hash)) : Results.NotFound())
+            package.FullVersion is { } v && package.ExeSha256() is { } hash ? Results.Ok(new AgentPackageInfo(v, hash, package.BuiltAt)) : Results.NotFound())
             .RequireAuthorization(AgentPolicy);
         app.MapGet(KvmRoutes.Package, async (HttpContext http, IOptionsMonitor<KvmOptions> kvm,
             [Microsoft.AspNetCore.Mvc.FromServices] DeskDashboard.Core.Diagnostics.ISystemStatus system,

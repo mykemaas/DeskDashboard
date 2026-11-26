@@ -37,11 +37,13 @@ public static class Installer
     }
 
     /// <summary>Installs or updates. Returns the steps done, for the message box or console.</summary>
-    public static IReadOnlyList<string> Install(string? configPath)
+    /// <summary>Installs or updates. <paramref name="keepConfig"/>: a self-update, which never replaces this PC's settings.</summary>
+    public static IReadOnlyList<string> Install(string? configPath, bool keepConfig = false)
     {
         var steps = new List<string>();
         var source = Environment.ProcessPath ?? throw new InvalidOperationException("Can't tell where this program is.");
-        configPath ??= PackageConfig();
+        if (!keepConfig) configPath ??= PackageConfig();
+        else configPath = null;
         if (configPath is null && !File.Exists(InstalledConfig))
             throw new InvalidOperationException("No config: download this PC's agent package from the admin site's KVM page.");
 

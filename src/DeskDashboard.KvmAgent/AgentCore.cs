@@ -54,6 +54,11 @@ public sealed class AgentCore : IAsyncDisposable
         _logger = logger ?? NullLogger.Instance;
     }
 
+    /// <summary>When this exe was built (UTC, from the BuildTime assembly metadata), or null.</summary>
+    public static DateTimeOffset? BuildTime { get; } =
+        typeof(AgentCore).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "BuildTime")?.Value is { } v
+        && DateTimeOffset.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
+
     /// <summary>"0.1.0+f3f8f3b": the version plus the build's short commit, so the Pi can tell builds apart.</summary>
     public static string Version { get; } = DeskDashboard.Contracts.AgentVersion.Short(
         typeof(AgentCore).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);

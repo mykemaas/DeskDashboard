@@ -85,6 +85,15 @@ public interface IAgentUiHost
 
     void Exit();
 
+    /// <summary>Self-update from the Pi (Phase 8.9); null until the agent has started.</summary>
+    DeskDashboard.KvmAgent.Updates.UpdateService? Update { get; }
+
+    /// <summary>Raised (any thread) for a notification that passed the no-repeat gate.</summary>
+    event EventHandler<Notice>? Noticed;
+
+    /// <summary>Shows a notification unless the same one was shown in the last 10 minutes.</summary>
+    void Notify(Notice notice);
+
     /// <summary>A UI bug: logged, and the agent keeps running (its tray, hotkey and reports matter more than a page).</summary>
     void ReportUiError(Exception ex);
 }
@@ -157,6 +166,10 @@ internal sealed class AgentTray
     private readonly IAgentUiHost _host;
     private readonly TrayIcon _icon;
     private readonly NativeMenuItem _switch = new("Switch KVM");
+    private readonly NativeMenuItem _update = new("Update") { IsVisible = false };
+    private NoticeWindow? _notices;
+    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromSeconds(15) };
+    private DateTimeOffset? _unreachableSince;
     private readonly ClickSorter _clicks;
     private readonly Dictionary<TrayLook, WindowIcon> _icons = [];
     private MainWindow? _window;
@@ -171,6 +184,7 @@ internal sealed class AgentTray
         {
             _switch,
             Item("Open DeskDashboard Agent", () => OpenWindow()),
+            _update,
             new NativeMenuItemSeparator(),
             Item("Release stuck keys", () => host.ReleaseStuckKeys()),
             Item("Send test report", () => _ = host.SendTestReportAsync()),
@@ -186,6 +200,11 @@ internal sealed class AgentTray
         TrayIcon.SetIcons(app, [_icon]);
         host.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
         host.OpenRequested += (_, _) => Dispatcher.UIThread.Post(() => OpenWindow());
+        host.Noticed += (_, n) => Dispatcher.UIThread.Post(() => (_notices ??= new NoticeWindow(Act)).Show(n));
+        _update.Click += (_, _) => _ = UpdateNowAsync();
+        if (host.Update is { } update) update.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
+        _watch.Tick += (_, _) => WatchConnection();
+        _watch.Start();
         Refresh();
     }
 
@@ -205,8 +224,30 @@ internal sealed class AgentTray
         _icon.IsVisible = _host.ShowTrayIcon;
         _switch.Header = s.OtherPc is { } o ? $"Switch to {o.Name}    ({s.Hotkey})" : "Switch KVM";
         _switch.IsEnabled = s.CanSwitch;
+        var up = _host.Update?.Status;
+        _update.IsVisible = up is { Available: true } && _host.Update!.CanUpdate;
+        _update.Header = up?.State is DeskDashboard.KvmAgent.Updates.UpdateState.Downloading or DeskDashboard.KvmAgent.Updates.UpdateState.Installing ? $"Updating to {up.Version}…" : $"Update to {up?.Version}";
         _flyout?.Update(s);
         _window?.Update(s);
+    }
+
+    /// <summary>A notification's action.</summary>
+    private void Act(string action)
+    {
+        if (action == "update") _ = UpdateNowAsync();
+        else if (action.StartsWith("open:", StringComparison.Ordinal)) OpenWindow(action[5..]);
+    }
+
+    public Task UpdateNowAsync() => AgentUpdate.NowAsync(_host);
+
+    /// <summary>The panel unreachable for more than a minute: say so once (and not again within 10 minutes).</summary>
+    private void WatchConnection()
+    {
+        var s = _host.Status();
+        if (s.Reachable) { _unreachableSince = null; return; }
+        _unreachableSince ??= DateTimeOffset.UtcNow;
+        if (DateTimeOffset.UtcNow - _unreachableSince > TimeSpan.FromMinutes(1))
+            _host.Notify(new Notice(NoticeKind.PanelUnreachable, "Can't reach the panel", $"{s.Connection}. The hotkey and the panel's buttons won't work until it's back.", "open:overview", "Open", StatusTone.Warn));
     }
 
     private void ToggleFlyout()
@@ -255,6 +296,24 @@ internal sealed class AgentTray
         _window.Update(_host.Status());
         _window.Navigate(page);
         _window.Activate();
+    }
+}
+
+/// <summary>"Update now", from the tray, a notification or the window.</summary>
+internal static class AgentUpdate
+{
+    /// <summary>Installs the update the Pi offers; the agent exits when the installer has taken over.</summary>
+    public static async Task NowAsync(IAgentUiHost host)
+    {
+        if (host.Update is not { } update) return;
+        var version = update.Status.Version;
+        if (await update.InstallAsync())
+        {
+            host.Notify(new Notice(NoticeKind.Updated, $"Updating to {version}…", "The agent restarts in a few seconds, with your settings, launchers and panels.", Key: "installing"));
+            DispatcherTimer.RunOnce(host.Exit, TimeSpan.FromSeconds(1));
+            return;
+        }
+        host.Notify(new Notice(NoticeKind.UpdateFailed, "The update didn't install", update.Status.Message ?? "Try again later.", "open:about", "Details", StatusTone.Bad, Key: update.Status.Message));
     }
 }
 
@@ -510,6 +569,7 @@ internal sealed class OverviewPage : UserControl
     private readonly TextBlock _hotkey = Ui.Caption("");
     private readonly StackPanel _rows = new() { Spacing = 4 };
     private readonly TextBlock _result = Ui.Caption("");
+    private readonly ContentControl _update = new() { Margin = new Thickness(0, 12, 0, 0) };
 
     public OverviewPage(IAgentUiHost host)
     {
@@ -525,6 +585,7 @@ internal sealed class OverviewPage : UserControl
                 Ui.Section("KVM"),
                 new UniformGrid { Columns = 2, ColumnSpacing = 12, Children = { _thisCard, _otherCard } },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { _switch, _hotkey } },
+                _update,
                 Ui.Section("This PC"),
                 _rows,
                 Ui.Section("Quick actions"),
@@ -542,6 +603,26 @@ internal sealed class OverviewPage : UserControl
         };
     }
 
+    /// <summary>"Update ready" with Update now, while the Pi has a newer agent (agent design 06 § B).</summary>
+    private Control? UpdateCard()
+    {
+        if (_host.Update is not { Status: { Available: true } st } update) return null;
+        var busy = st.State is DeskDashboard.KvmAgent.Updates.UpdateState.Downloading or DeskDashboard.KvmAgent.Updates.UpdateState.Installing;
+        var now = Ui.Button(busy ? "Updating…" : "Update now", () => AgentUpdate.NowAsync(_host));
+        now.Classes.Add("accent");
+        now.IsEnabled = !busy && update.CanUpdate;
+        now.Margin = new Thickness(0);
+        var text = st.State == DeskDashboard.KvmAgent.Updates.UpdateState.Failed ? st.Message ?? "The update didn't install."
+            : update.CanUpdate ? $"The panel has a newer agent ({update.CurrentVersion} now). Takes about 10 seconds; the agent restarts and keeps your launchers, panels and settings."
+            : st.Message ?? "";
+        var dock = new DockPanel();
+        DockPanel.SetDock(now, Avalonia.Controls.Dock.Right);
+        dock.Children.Add(now);
+        dock.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 12, 0), Children = { new TextBlock { Text = $"Update ready: {st.Version}", FontWeight = FontWeight.SemiBold }, Ui.Caption(text) } });
+        var color = Ui.ToneColor(st.State == DeskDashboard.KvmAgent.Updates.UpdateState.Failed ? StatusTone.Bad : StatusTone.Info);
+        return new Border { Child = dock, Padding = new Thickness(16, 12), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Background = new SolidColorBrush(color, 0.12), BorderBrush = new SolidColorBrush(color, 0.45) };
+    }
+
     public void Update(AgentStatus s)
     {
         _headline.Text = s.Headline;
@@ -550,6 +631,7 @@ internal sealed class OverviewPage : UserControl
         _switch.Content = s.OtherPc is { } t ? $"Switch to {t.Name}" : "Switch KVM";
         _switch.IsEnabled = s.CanSwitch;
         _hotkey.Text = $"Hotkey {s.Hotkey}";
+        _update.Content = UpdateCard();
         _rows.Children.Clear();
         _rows.Children.Add(Ui.Row("Panel", s.Connection, s.Reachable ? ("Connected", StatusTone.Ok) : ("Unreachable", StatusTone.Bad)));
         _rows.Children.Add(Ui.Row("On the panel now", s.PanelLine, null));

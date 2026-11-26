@@ -51,6 +51,18 @@ public sealed class AgentPackage(IWebHostEnvironment env)
         }
     }
 
+    /// <summary>When the package was built (UTC, version.txt's third line; deploy.ps1 writes it), or null for an older package.</summary>
+    public DateTimeOffset? BuiltAt
+    {
+        get
+        {
+            var file = Path.Combine(Directory, "version.txt");
+            if (!IsAvailable || !File.Exists(file)) return null;
+            return File.ReadLines(file).ElementAtOrDefault(2) is { } line
+                && DateTimeOffset.TryParse(line.Trim(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
+        }
+    }
+
     /// <summary>KvmAgent.exe's SHA-256 as lower-case hex, cached until the file changes. Null without a package.</summary>
     public string? ExeSha256()
     {

@@ -28,7 +28,7 @@ public sealed class AgentPackageApiTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(agent, "KvmAgent.exe"), "pretend exe");
         await File.WriteAllTextAsync(Path.Combine(agent, "README.txt"), "readme");
         await File.WriteAllTextAsync(Path.Combine(agent, "ddstatus.exe"), "relay");
-        await File.WriteAllTextAsync(Path.Combine(agent, "version.txt"), "0.2.0+abc1234\n2026-11-25 17:00");
+        await File.WriteAllTextAsync(Path.Combine(agent, "version.txt"), "0.2.0+abc1234\n2026-11-25 17:00\n2026-11-25T22:00:00.0000000Z");
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = _root });
         builder.WebHost.UseTestServer();
@@ -86,6 +86,7 @@ public sealed class AgentPackageApiTests : IAsyncLifetime
         var info = await Client(WorkToken).GetFromJsonAsync<AgentPackageInfo>(KvmRoutes.PackageInfo);
         Assert.Equal("0.2.0+abc1234", info!.Version);
         Assert.Equal(Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("pretend exe"u8.ToArray())), info.ExeSha256);
+        Assert.Equal(new DateTimeOffset(2026, 11, 25, 22, 0, 0, TimeSpan.Zero), info.BuiltAt); // agents only offer themselves newer builds
     }
 
     [Fact]
