@@ -8,7 +8,7 @@ using Avalonia.Threading;
 using Avalonia.Input.Platform;
 using DeskDashboard.Contracts;
 using DeskDashboard.KvmAgent.Integrations;
-// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+// Short names for the Avalonia types used here.
 using Button = Avalonia.Controls.Button;
 using ComboBox = Avalonia.Controls.ComboBox;
 using Control = Avalonia.Controls.Control;

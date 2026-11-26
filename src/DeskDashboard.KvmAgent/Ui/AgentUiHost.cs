@@ -13,7 +13,6 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
     public Func<Task<string>> SendTest { get; set; } = () => Task.FromResult("Not ready yet.");
     public Func<string> ReleaseKeys { get; set; } = () => "";
     public Func<int, Task> SetVolume { get; set; } = _ => Task.CompletedTask;
-    public Action<string> OpenEditor { get; set; } = _ => { };
     public string ConfigFolder { get; set; } = "";
     public IAgentSettings? Settings { get; set; }
     public Launchers.LauncherStore? Launchers { get; set; }
@@ -67,26 +66,18 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
     Task<string> IAgentUiHost.SendTestReportAsync() => SendTest();
     string IAgentUiHost.ReleaseStuckKeys() => ReleaseKeys();
     Task IAgentUiHost.SetVolumeAsync(int volume) => SetVolume(volume);
-    void IAgentUiHost.OpenEditor(string page) => OpenEditor(page);
 
     public void OpenLog() => Open(FileLoggerProvider.DefaultDirectory);
 
     public void OpenConfigFolder() => Open(ConfigFolder);
 
-    public Stream TrayIcon(TrayLook look)
+    public Stream TrayIcon(TrayLook look) => TrayArt.Draw(look switch
     {
-        using var icon = LegacyTrayIcon.Draw(look switch
-        {
-            TrayLook.Selected or TrayLook.Switching => TrayState.Selected,
-            TrayLook.Other => TrayState.NotSelected,
-            TrayLook.Unknown => TrayState.Unknown,
-            _ => TrayState.PiUnreachable,
-        });
-        var stream = new MemoryStream();
-        icon.Save(stream);
-        stream.Position = 0;
-        return stream;
-    }
+        TrayLook.Selected or TrayLook.Switching => TrayState.Selected,
+        TrayLook.Other => TrayState.NotSelected,
+        TrayLook.Unknown => TrayState.Unknown,
+        _ => TrayState.PiUnreachable,
+    });
 
     public void Exit() => AgentApp.Shutdown();
 

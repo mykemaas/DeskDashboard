@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Drawing;
 using System.Drawing.Drawing2D;
 using DeskDashboard.Contracts;
 
@@ -21,46 +21,13 @@ public static class TrayStatus
     }
 }
 
-/// <summary>The optional tray icon: a coloured monitor glyph and a menu. Call <see cref="Update"/> on the UI thread.</summary>
-internal sealed class LegacyTrayIcon : IDisposable
+/// <summary>
+/// The tray icon's picture: a monitor outline in the state's colour, filled when this PC is selected (agent design
+/// 01 § A). Drawn with System.Drawing (GDI+, no WinForms) as a PNG that Avalonia's tray icon takes.
+/// </summary>
+internal static class TrayArt
 {
-    private readonly NotifyIcon _icon;
-    private readonly Dictionary<TrayState, Icon> _icons = [];
-    private TrayState? _shown;
-
-    public LegacyTrayIcon(Action switchKvm, Action sendTest, Action releaseKeys, Action openEditor, string configFolder, string logFolder)
-    {
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("Switch KVM", null, (_, _) => switchKvm());
-        menu.Items.Add("Launchers && Panels…", null, (_, _) => openEditor());
-        menu.Items.Add("Release stuck keys", null, (_, _) => releaseKeys());
-        menu.Items.Add("Send test report", null, (_, _) => sendTest());
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Open config folder", null, (_, _) => Open(configFolder));
-        menu.Items.Add("View log", null, (_, _) => Open(logFolder));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => Application.Exit());
-        _icon = new NotifyIcon { ContextMenuStrip = menu, Visible = true, Text = "DeskDashboard KVM" };
-        _icon.DoubleClick += (_, _) => switchKvm();
-        Update(TrayState.PiUnreachable, "DeskDashboard KVM: connecting…");
-    }
-
-    public void Update(TrayState state, string tooltip)
-    {
-        if (_shown != state)
-        {
-            if (!_icons.TryGetValue(state, out var icon)) _icons[state] = icon = Draw(state);
-            _icon.Icon = icon;
-            _shown = state;
-        }
-        _icon.Text = tooltip.Length > 127 ? tooltip[..127] : tooltip;
-    }
-
-    public void ShowBalloon(string text, bool warning) =>
-        _icon.ShowBalloonTip(3000, "DeskDashboard KVM", text, warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
-
-    /// <summary>A monitor outline in the state's colour; filled when this PC is selected.</summary>
-    internal static Icon Draw(TrayState state)
+    public static MemoryStream Draw(TrayState state)
     {
         var color = state switch
         {
@@ -80,19 +47,9 @@ internal sealed class LegacyTrayIcon : IDisposable
             g.DrawLine(pen, 16, 23, 16, 27);
             g.DrawLine(pen, 10, 28, 22, 28);
         }
-        return Icon.FromHandle(bmp.GetHicon());
-    }
-
-    private static void Open(string folder)
-    {
-        Directory.CreateDirectory(folder);
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
-    }
-
-    public void Dispose()
-    {
-        _icon.Visible = false;
-        _icon.Dispose();
-        foreach (var i in _icons.Values) i.Dispose();
+        var stream = new MemoryStream();
+        bmp.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+        stream.Position = 0;
+        return stream;
     }
 }

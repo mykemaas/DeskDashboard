@@ -4,10 +4,10 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>KvmAgent</AssemblyName>
     <RootNamespace>DeskDashboard.KvmAgent</RootNamespace>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- Per-monitor DPI from the first window on (the hidden window is created before Avalonia starts). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.Management" />
@@ -16,7 +16,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
-    <!-- Phase 8: the new UI (agent design). WinForms stays until the old editor is fully replaced (8.10). -->
+    <!-- Icon extraction and the tray icon's drawing (GDI+; WinForms went in Phase 8.10). -->
+    <PackageReference Include="System.Drawing.Common" />
+    <!-- The UI (agent design, Phase 8): Avalonia. -->
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />

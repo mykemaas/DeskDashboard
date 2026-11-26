@@ -17,7 +17,7 @@ using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Launchers;
 using DeskDashboard.KvmAgent.Panels;
 using DeskDashboard.KvmAgent.Settings;
-// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+// Short names for the Avalonia types used here.
 using Button = Avalonia.Controls.Button;
 using CheckBox = Avalonia.Controls.CheckBox;
 using ComboBox = Avalonia.Controls.ComboBox;

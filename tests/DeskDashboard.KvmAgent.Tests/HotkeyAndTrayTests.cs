@@ -1,4 +1,3 @@
-using System.Windows.Forms;
 using DeskDashboard.Contracts;
 
 namespace DeskDashboard.KvmAgent.Tests;

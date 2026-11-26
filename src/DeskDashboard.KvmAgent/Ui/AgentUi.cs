@@ -9,7 +9,7 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
-// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+// Short names for the Avalonia types used here.
 using Application = Avalonia.Application;
 using Button = Avalonia.Controls.Button;
 using Control = Avalonia.Controls.Control;
@@ -46,8 +46,6 @@ public interface IAgentUiHost
     void OpenLog();
     void OpenConfigFolder();
 
-    /// <summary>The existing editor (WinForms) on a page: "launchers", "panels", "integrations". Until those pages are ported.</summary>
-    void OpenEditor(string page);
 
     /// <summary>The Settings page's view of the agent (Phase 8.3); null until the agent has started.</summary>
     IAgentSettings? Settings { get; }
@@ -552,8 +550,7 @@ internal sealed class MainWindow : Window
             "panels" when _host.Panels is { } panels && _host.PanelService is { } service => _panels ??= new PanelsPage(_host, panels, service, _host.Launchers),
             "integrations" when _host.Integrations is { } integrations && _host.Slack is { } slack && _host.Claude is { } claude =>
                 _integrations ??= new IntegrationsPage(_host, integrations, slack, claude),
-            "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label,
-                "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
+            "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label, "The agent is still starting.", "Open config folder", _host.OpenConfigFolder),
             "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),
             "settings" => Ui.MovingPage("Settings", "The agent is still starting.", "Open config folder", _host.OpenConfigFolder),
             _ => _about ??= new AboutPage(_host),

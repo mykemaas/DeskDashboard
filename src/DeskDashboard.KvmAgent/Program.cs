@@ -3,7 +3,6 @@ using System.Text.Json;
 using DeskDashboard.Contracts;
 using DeskDashboard.KvmAgent.Actions;
 using DeskDashboard.KvmAgent.Audio;
-using DeskDashboard.KvmAgent.Editor;
 using DeskDashboard.KvmAgent.Integrations;
 using DeskDashboard.KvmAgent.Launchers;
 using DeskDashboard.KvmAgent.Panels;
@@ -53,7 +52,6 @@ public static class Program
                 "setup" => SetupApp.Run(SetupMode.Install, Opt("--config") ?? Installer.InstalledConfig, snapshot: Opt("--snapshot")), // development
                 "uninstall" => UninstallCli(args.Contains("--remove-config")),
                 "launchers" => ListLaunchers(configPath, Opt("--icons")),
-                "editor" => OpenEditorStandalone(configPath, Positional(args) == "panels"),
                 "launch" => LaunchOne(configPath, Positional(args)),
                 "volume" => Volume(Positional(args)),
                 "panels" => Panels(configPath, args.Contains("--watch")),
@@ -85,14 +83,13 @@ public static class Program
               KvmAgent.exe test            detect once, send one report, print the Pi's answer
               KvmAgent.exe toggle          ask the Pi to press the KVM button (then waits for confirmation)
               KvmAgent.exe install         install or update for this user (no admin); double-clicking the exe in
-                [--config path] [--no-start]   the downloaded package does the same after asking
-              KvmAgent.exe uninstall       remove the sign-in task and the installed exe [--remove-config]
+                [--config path] [--no-start]   the downloaded package opens the setup wizard instead
+              KvmAgent.exe uninstall       remove the sign-in task and the installed exe [--remove-config] [--ui]
               KvmAgent.exe release-keys    release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down
               KvmAgent.exe volume [n|mute|unmute]   show or set this PC's volume (what the panel controls)
               KvmAgent.exe launchers       list this PC's launchers (launchers.json next to the config)
                 [--icons folder]           and save their icons there as PNGs
               KvmAgent.exe launch <id>     run one of them, as the panel would
-              KvmAgent.exe editor [panels] open the Launchers & Panels editor (also in the tray menu)
               KvmAgent.exe panels          list this PC's context-panel profiles (panels.json next to the config)
                 [--watch]                  and print the active profile, foreground window and microphone users
                                            as they change (Ctrl+C to stop)
@@ -144,8 +141,6 @@ public static class Program
         logger.LogInformation("KvmAgent {Version} starting as {Machine}, reporting to {Url} (config {Path})",
             AgentCore.Version, options.MachineId, options.DashboardUrl, path);
 
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        UseSystemTheme();
         using var http = new PiClient(options);
         var pi = new PiConnection(options, http, logger);
         var core = new AgentCore(options, new WmiPresenceDetector(() => options.Devices), pi, logger: logger);
@@ -184,18 +179,6 @@ public static class Program
         using var window = new AgentWindow(core, logger);
         window.Start();
 
-        LauncherEditorForm? editor = null;
-        void OpenEditor(string page)
-        {
-            if (editor is not { IsDisposed: false })
-            {
-                editor = new LauncherEditorForm(launchers, shell, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName, panels, actions, integrations);
-                editor.Show();
-            }
-            editor.WindowState = FormWindowState.Normal;
-            editor.SelectPage(page);
-            editor.Activate();
-        }
         // The new UI (Phase 8.2) reads its state through this host and is told when anything changes.
         var ui = new AgentUiHost(options);
         void RefreshTray() => ui.RaiseChanged();
@@ -258,7 +241,6 @@ public static class Program
             return released.Count == 0 ? "No keys were stuck." : $"Released {string.Join(", ", released)}.";
         };
         ui.SetVolume = v => audio?.SetVolumeAsync(v) ?? Task.CompletedTask;
-        ui.OpenEditor = OpenEditor;
         ui.ConfigFolder = Path.GetDirectoryName(path)!;
         ui.Launchers = launchers;
         ui.Shell = shell;
@@ -331,7 +313,7 @@ public static class Program
             catch (Exception ex) { logger.LogError(ex, "Startup detection failed"); }
         });
 
-        // Avalonia owns this thread's message loop from here; it also services the hidden window, the hook and the old editor.
+        // Avalonia owns this thread's message loop from here; it also services the hidden window and the foreground hook.
         ui.OpenOnStart = open || snapshot is not null;
         ui.OpenPage = openPage ?? "overview";
         ui.SnapshotPath = snapshot;
@@ -467,30 +449,6 @@ public static class Program
         return 0;
     }
 
-    /// <summary>Light or dark like Windows (the editor). Experimental in WinForms, hence the pragma.</summary>
-    private static void UseSystemTheme()
-    {
-#pragma warning disable WFO5001
-        Application.SetColorMode(SystemColorMode.System);
-#pragma warning restore WFO5001
-    }
-
-    private static int OpenEditorStandalone(string? configPath, bool panelsPage)
-    {
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        UseSystemTheme();
-        var (options, _, _) = AgentOptions.Load(configPath);
-        using var store = LauncherStoreFor(configPath);
-        using var panels = new PanelStore(Path.GetDirectoryName(store.Path)!);
-        var shell = new ShellLauncher(store, new WindowsShellOps());
-        var runner = new ActionRunner(shell, new InputSender(), shell, null);
-        using var integrations = new IntegrationSettingsStore(Path.GetDirectoryName(store.Path)!);
-        var form = new LauncherEditorForm(store, shell, options?.DisplayName ?? Environment.MachineName, panels, runner, integrations);
-        if (panelsPage) form.ShowPanelsPage();
-        Application.Run(form);
-        return 0;
-    }
-
     private static int LaunchOne(string? configPath, string? id)
     {
         if (id is null) { Console.WriteLine("Usage: KvmAgent launch <id>"); return 1; }
@@ -591,34 +549,8 @@ public static class Program
         return 0;
     }).GetAwaiter().GetResult();
 
+    /// <summary>The downloaded package's exe, double-clicked: the setup wizard (Phase 8.8).</summary>
     private static int InstallInteractive() => SetupApp.Run(SetupMode.Install, Installer.PackageConfig());
-
-    /// <summary>The message boxes the setup wizard (Phase 8.8) replaced; kept until WinForms goes (8.10).</summary>
-    private static int InstallWithMessageBoxes()
-    {
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-        var config = Installer.PackageConfig()!;
-        var (options, _, _) = AgentOptions.Load(config);
-        var who = options is null ? "this PC" : $"this PC as \"{(string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName)}\", reporting to {options.DashboardUrl}";
-        var answer = MessageBox.Show(
-            $"Install the DeskDashboard KVM agent for {Environment.UserName}?\n\nIt runs {who}, starts when you sign in, and needs no admin rights. An installed agent is updated in place.",
-            "DeskDashboard KVM agent", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
-        if (answer != DialogResult.OK) return 1;
-        try
-        {
-            var steps = Installer.Install(config).ToList();
-            steps.Add(TestReport());
-            Installer.StartInstalled();
-            MessageBox.Show(string.Join("\n", steps.Select(s => "• " + s)) + "\n\nLook for the monitor icon in the tray (it may be under the ^ arrow). Ctrl+Alt+Win+K switches the KVM.",
-                "DeskDashboard KVM agent installed", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"The install didn't finish: {ex.Message}", "DeskDashboard KVM agent", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return 2;
-        }
-    }
 
     /// <summary>
     /// <c>install</c>; a self-update (Phase 8.9) runs it from the downloaded package with <c>--keep-config --after

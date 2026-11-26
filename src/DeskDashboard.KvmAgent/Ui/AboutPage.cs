@@ -7,7 +7,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using DeskDashboard.KvmAgent.Diagnostics;
 using DeskDashboard.KvmAgent.Updates;
-// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+// Short names for the Avalonia types used here.
 using Button = Avalonia.Controls.Button;
 using Control = Avalonia.Controls.Control;
 using HorizontalAlignment = Avalonia.Layout.HorizontalAlignment;

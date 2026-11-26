@@ -8,7 +8,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using DeskDashboard.KvmAgent.Settings;
-// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+// Short names for the Avalonia types used here.
 using Button = Avalonia.Controls.Button;
 using CheckBox = Avalonia.Controls.CheckBox;
 using ComboBox = Avalonia.Controls.ComboBox;
@@ -561,7 +561,7 @@ internal sealed class KeyboardHook : IDisposable
         {
             _down.Add(vk);
             bool ctrl = Has(0x11, 0xA2, 0xA3), alt = Has(0x12, 0xA4, 0xA5), shift = Has(0x10, 0xA0, 0xA1), win = Has(0x5B, 0x5C);
-            var name = ((System.Windows.Forms.Keys)vk).ToString();
+            var name = ((Keys)vk).ToString();
             var chord = HotkeyText.From(ctrl, alt, shift, win, name);
             var live = string.Join('+', new[] { ctrl ? "Ctrl" : null, alt ? "Alt" : null, shift ? "Shift" : null, win ? "Win" : null }.Where(s => s is not null)) + (chord is null ? "+…" : "");
             Dispatcher.UIThread.Post(() => Chord?.Invoke(chord, chord ?? (live == "+…" ? "" : live)));

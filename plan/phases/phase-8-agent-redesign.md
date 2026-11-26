@@ -52,7 +52,7 @@ flowchart TD
 
 ### 8.2 Avalonia shell 🚧
 - [x] Agent on Avalonia 12 (Desktop, Fluent): `App`, theme from the agent design tokens (light/dark, accent = this PC's machine accent from the Pi, default by port).
-- [ ] Win32 message-only window replacing `AgentWindow`'s WinForms form (USB arrival/removal, power, display state, hotkey). *(For now the WinForms hidden window stays: Avalonia's message loop services it; display state and USB reports checked working on Home.)*
+- [x] Win32 window replacing `AgentWindow`'s WinForms form (USB arrival/removal, power, display state, session end, hotkey): done in 8.10, as a never-shown top-level window rather than a message-only one (see 8.10).
 - [x] Tray: icon states (selected, other, switching, unknown, offline), menu (Switch to …, Open, Release stuck keys, Send test report, Open log, Exit), **left-click flyout**, **double-click opens the window**. *(Built; to be tried by hand on Home: clicks can't be scripted.)*
 - [x] Main window: navigation pane, Overview (both PCs, Pi link, active panel, volume, Slack, Claude Code, quick actions with inline results). Pages not built yet open the existing editor.
 - [x] Tests: tray state mapping, double-click detection, the status snapshot (7 tests).
@@ -135,8 +135,14 @@ flowchart TD
 
 **As built:** [Updates/UpdateService.cs](../../src/DeskDashboard.KvmAgent/Updates/UpdateService.cs), [Ui/Notifications.cs](../../src/DeskDashboard.KvmAgent/Ui/Notifications.cs), `Program.InstallCli` (`--keep-config`, `--after`, `--updated`). **Decision changed:** notifications are the agent's own small window above the tray (in its theme, without taking focus, gone after 8 s unless the pointer is on it), not Windows toasts: toasts through the Community Toolkit need the agent to target a Windows SDK, which adds the WinRT projection to the exe, working against 8.10's size goal for a handful of notices. They don't go to the notification centre.
 
-### 8.10 Remove WinForms
-- [ ] `UseWindowsForms` off; the old editor and `TrayIcon` deleted; exe size recorded.
+### 8.10 Remove WinForms 🚧
+- [x] `UseWindowsForms` off (agent and its tests); the old editor (Launchers & Panels form, Panels and Integrations pages, app picker, key recorder) and the WinForms tray deleted; the message-box installer gone.
+- [x] `AgentWindow` is plain Win32 (`RegisterClassEx`/`CreateWindowEx`, a `WndProc` on the UI thread that Avalonia's message loop dispatches): USB device-interface notifications, display state, suspend/resume, session end (`WM_QUERYENDSESSION`, replacing `SystemEvents.SessionEnding`), the hotkey. A hidden top-level window (`WS_POPUP`, tool window), not message-only as planned: suspend/resume and session end are broadcast to top-level windows only.
+- [x] WinForms' `Keys` names became the agent's own `Keys` enum (generated from WinForms: codes 1–0xFE, same names and aliases), so hotkeys, Keys actions and recorded keys read and write the same text.
+- [x] System.Drawing stays, as the System.Drawing.Common package (no WinForms): `IconExtractor` (icons to PNG) and the tray icon's drawing (`TrayArt`, now a PNG for Avalonia's tray icon).
+- [x] Per-monitor DPI from an app manifest (WinForms' `ApplicationHighDpiMode` went with it; the hidden window exists before Avalonia starts).
+- [x] **Exe 61.9 MB → 49.2 MB** (below the 51.3 MB of the WinForms-only agent before Phase 8). 188 tests pass without WinForms; installed on Home: starts cleanly (no notification-registration warnings), hub connected, 50 MB working set.
+- [ ] Tried by hand on Home: the hotkey, a KVM switch (USB arrival/removal), display off and on, sleep.
 
 ### 8.11 On both PCs: exit test
 - [ ] Install with the wizard on Home and Work; edit every former hand-edited setting in the window; publish an update on the Pi and install it with one click on each.
@@ -145,12 +151,12 @@ flowchart TD
 
 | Item | Value |
 |---|---|
-| Agent exe size before / after | 51.3 MB (WinForms) → 61.8 MB with Avalonia added (8.2; WinForms still in) |
+| Agent exe size before / after | 51.3 MB (WinForms) → 61.8 MB with Avalonia added (8.2; WinForms still in) → **49.2 MB** without WinForms (8.10) |
 | Agent start time before / after | |
 
 ## Notes and surprises
 
-- **WinForms and Avalonia in one project clash on names** (`Application`, `Button`, `Control`, `Color`, `Orientation`…): the new UI file aliases them until WinForms goes (8.10). A `using` alias can't beat a type in an enclosing namespace, so the old `TrayIcon` class became `LegacyTrayIcon`.
+- **WinForms and Avalonia in one project clash on names** (`Application`, `Button`, `Control`, `Color`, `Orientation`…): the UI files aliased them until WinForms went (8.10); the aliases stay as short names. A `using` alias can't beat a type in an enclosing namespace, so the old `TrayIcon` class had become `LegacyTrayIcon` (now `TrayArt`, drawing only).
 - **The flyout first opened mid-screen:** with `SizeToContent` the window's height isn't known until after its first layout, so it was placed using a default height. It's now placed with the last known size before showing, and placed again on every size change while visible. The header icons use the Windows icon font (Segoe Fluent Icons, falling back to MDL2 Assets) rather than emoji and arrows, so they line up. Tray clicks were tried by hand on Home on 2026-11-26: the flyout works.
 - **WinUI resource names** (`CardBackgroundFillColorDefaultBrush` and friends) don't exist in Avalonia's Fluent theme; the agent defines its own light/dark tokens from the agent design.
 

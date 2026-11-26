@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using DeskDashboard.Contracts;
 using DeskDashboard.KvmAgent.Actions;
-using DeskDashboard.KvmAgent.Editor;
 using DeskDashboard.KvmAgent.Panels;
 using Microsoft.Extensions.Time.Testing;
 
@@ -355,13 +354,14 @@ public sealed class PanelTests : IDisposable
     }
 
     [Theory]
-    [InlineData(Keys.Control | Keys.Shift, Keys.M, "Ctrl+Shift+M")]
-    [InlineData(Keys.Alt, Keys.D4, "Alt+4")]
-    [InlineData(Keys.None, Keys.F5, "F5")]
-    [InlineData(Keys.Control, Keys.Return, "Ctrl+Enter")]
-    public void Recorded_keys_read_back_as_the_same_chord(Keys modifiers, Keys key, string expected)
+    [InlineData(true, true, false, Keys.M, "Ctrl+Shift+M")]
+    [InlineData(false, false, true, Keys.D4, "Alt+4")]
+    [InlineData(false, false, false, Keys.F5, "F5")]
+    [InlineData(true, false, false, Keys.Return, "Ctrl+Enter")]
+    public void Recorded_keys_read_back_as_the_same_chord(bool ctrl, bool shift, bool alt, Keys key, string expected)
     {
-        var text = KeyRecorderForm.Format(modifiers, key);
+        // What the recorder does with a key the hook saw: name it as Keys does, then normalise for the Keys action.
+        var text = KeySequence.Normalize(DeskDashboard.KvmAgent.Settings.HotkeyText.From(ctrl, alt, shift, false, key.ToString())!);
         Assert.Equal(expected, text);
         Assert.NotNull(KeyChord.Parse(text));
     }

@@ -8,9 +8,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using DeskDashboard.KvmAgent.Editor;
+
 using DeskDashboard.KvmAgent.Launchers;
-// WinForms (still referenced until 8.10) brings a global using System.Windows.Forms; these names mean Avalonia's here.
+// Short names for the Avalonia types used here.
 using Button = Avalonia.Controls.Button;
 using Control = Avalonia.Controls.Control;
 using HorizontalAlignment = Avalonia.Layout.HorizontalAlignment;
@@ -178,7 +178,7 @@ internal sealed class LaunchersPage : UserControl, IEditingPage
 
     private void OnStoreChanged()
     {
-        // launchers.json changed on disk (a hand edit, or the old editor): take it unless there's unsaved work here.
+        // launchers.json changed on disk (a hand edit): take it unless there's unsaved work here.
         if (_store.Launchers.SequenceEqual(_draft.Saved)) return;
         if (!_draft.Dirty) { Revert(); return; }
         _diskChanged = true;
@@ -790,7 +790,7 @@ internal sealed class AppPickerDialog : AgentDialog
         {
             _search.Focus();
             // Shell COM on the UI (STA) thread, after the window has painted.
-            Dispatcher.UIThread.Post(() => { _running = Running(); _apps = AppPickerForm.Enumerate(); Fill(); }, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => { _running = Running(); _apps = StartMenuApps.Enumerate(); Fill(); }, DispatcherPriority.Background);
         };
         Closed += (_, _) => _iconTimer.Stop();
     }
