@@ -77,6 +77,48 @@ public sealed class IntegrationStatusTests : IDisposable
     }
 
     [Fact]
+    public void Projects_with_their_own_status_line_get_the_relay_in_front_and_back_on_disconnect()
+    {
+        var claudeDir = Directory.CreateDirectory(Path.Combine(_dir, ".claude")).FullName;
+        var withLocal = Directory.CreateDirectory(Path.Combine(_dir, "repoA", ".claude")).Parent!.FullName;
+        var withShared = Directory.CreateDirectory(Path.Combine(_dir, "repoB", ".claude")).Parent!.FullName;
+        var plain = Directory.CreateDirectory(Path.Combine(_dir, "repoC")).FullName;
+        File.WriteAllText(Path.Combine(withLocal, ".claude", "settings.local.json"), """{ "permissions": { "allow": ["Bash(ls)"] }, "statusLine": { "type": "command", "command": "node trail.cjs" } }""");
+        var shared = """{ "statusLine": { "type": "command", "command": "bash team.sh", "padding": 1 } }""";
+        File.WriteAllText(Path.Combine(withShared, ".claude", "settings.json"), shared);
+        var claudeJson = Path.Combine(_dir, ".claude.json");
+        File.WriteAllText(claudeJson, new JsonObject { ["projects"] = new JsonObject
+        {
+            [withLocal.Replace('\\', '/')] = new JsonObject(), [withLocal.Replace('\\', '/').ToUpperInvariant()] = new JsonObject(), // the same folder twice, as Claude Code does
+            [withShared.Replace('\\', '/')] = new JsonObject(), [plain.Replace('\\', '/')] = new JsonObject(), ["C:/gone/away"] = new JsonObject(),
+        } }.ToJsonString());
+        var relay = Path.Combine(_dir, "ddstatus.exe");
+        File.WriteAllText(relay, "");
+        var connector = new ClaudeConnector(claudeDir, managedPaths: [], claudeJson: claudeJson);
+
+        var found = connector.ProjectStatusLines();
+        Assert.Equal(["repoA", "repoB"], found.Select(p => p.Name).Order());
+        Assert.All(found, p => Assert.False(p.HasRelay));
+
+        var r = connector.ConnectProjects(new ClaudeSettings { Connected = true }, relay, found.Select(p => p.Dir));
+        Assert.True(r.Ok);
+        var localA = JsonNode.Parse(File.ReadAllText(Path.Combine(withLocal, ".claude", "settings.local.json")))!;
+        Assert.Equal(ClaudeConnector.Command(relay, "node trail.cjs"), (string?)localA["statusLine"]!["command"]);
+        Assert.Equal("Bash(ls)", (string?)localA["permissions"]!["allow"]![0]); // the rest kept
+        var localB = JsonNode.Parse(File.ReadAllText(Path.Combine(withShared, ".claude", "settings.local.json")))!;
+        Assert.Equal(ClaudeConnector.Command(relay, "bash team.sh"), (string?)localB["statusLine"]!["command"]);
+        Assert.Equal(1, (int)localB["statusLine"]!["padding"]!);
+        Assert.Equal(shared, File.ReadAllText(Path.Combine(withShared, ".claude", "settings.json"))); // the shared file untouched
+        Assert.All(connector.ProjectStatusLines(), p => Assert.True(p.HasRelay));
+
+        var d = connector.Disconnect(r.Settings);
+        Assert.True(d.Ok);
+        Assert.Equal("node trail.cjs", (string?)JsonNode.Parse(File.ReadAllText(Path.Combine(withLocal, ".claude", "settings.local.json")))!["statusLine"]!["command"]);
+        Assert.Null(JsonNode.Parse(File.ReadAllText(Path.Combine(withShared, ".claude", "settings.local.json")))!["statusLine"]);
+        Assert.Null(d.Settings.Projects);
+    }
+
+    [Fact]
     public void The_budget_only_applies_to_pay_per_use()
     {
         Assert.True(IntegrationStatus.BudgetApplies(ClaudeMode.ApiSpend));

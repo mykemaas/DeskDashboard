@@ -13,7 +13,10 @@ public sealed record ConnectResult(bool Ok, string Message, ClaudeSettings Setti
 /// Telemetry is pointed at the agent only if nothing else configures it. Managed settings are read, never written;
 /// <c>.credentials.json</c> is never read.
 /// </summary>
-public sealed class ClaudeConnector(string? claudeDir = null, IReadOnlyList<string>? managedPaths = null)
+/// <summary>A project that sets its own status line (in its .claude folder), which wins over the user's: sessions there don't run the relay unless it's added there too.</summary>
+public sealed record ProjectStatusLine(string Dir, string Name, string Command, bool HasRelay);
+
+public sealed class ClaudeConnector(string? claudeDir = null, IReadOnlyList<string>? managedPaths = null, string? claudeJson = null)
 {
     public const string RelayFileName = "ddstatus.exe";
     public const string OtlpEndpoint = "http://127.0.0.1:4318";
@@ -173,10 +176,101 @@ public sealed class ClaudeConnector(string? claudeDir = null, IReadOnlyList<stri
         }
     }
 
+    /// <summary>~/.claude.json: Claude Code's own state, including the projects it has been used in.</summary>
+    public string ClaudeJsonPath => claudeJson ?? Path.Combine(Path.GetDirectoryName(ClaudeDir.TrimEnd('\\', '/'))!, ".claude.json");
+
+    /// <summary>
+    /// Projects Claude Code knows (from ~/.claude.json) whose .claude/settings.local.json or settings.json sets a status
+    /// line. Project settings win over the user's, so in those the relay only runs if it's added there.
+    /// </summary>
+    public IReadOnlyList<ProjectStatusLine> ProjectStatusLines()
+    {
+        var list = new List<ProjectStatusLine>();
+        JsonObject? projects;
+        try { projects = File.Exists(ClaudeJsonPath) ? JsonNode.Parse(File.ReadAllText(ClaudeJsonPath))?["projects"] as JsonObject : null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return list; }
+        if (projects is null) return list;
+        foreach (var dir in projects.Select(p => p.Key.Replace('/', '\\')).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Directory.Exists(dir)) continue;
+            if (ProjectCommand(dir) is { } command)
+                list.Add(new ProjectStatusLine(dir, Path.GetFileName(dir.TrimEnd('\\')), command, command.Contains(RelayFileName, StringComparison.OrdinalIgnoreCase)));
+        }
+        return list;
+    }
+
+    /// <summary>The project's effective status line command: settings.local.json's, else settings.json's.</summary>
+    private static string? ProjectCommand(string dir)
+    {
+        foreach (var name in new[] { "settings.local.json", "settings.json" })
+            if (Read(Path.Combine(dir, ".claude", name))?["statusLine"]?["command"]?.ToString() is { Length: > 0 } c) return c;
+        return null;
+    }
+
+    private static JsonObject? Read(string path)
+    {
+        try { return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject : null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>
+    /// Puts the relay in front of these projects' own status lines, in their settings.local.json (personal and not
+    /// committed; it wins over settings.json, which is never touched). Their own status line keeps showing.
+    /// </summary>
+    public ConnectResult ConnectProjects(ClaudeSettings current, string relayPath, IEnumerable<string> dirs)
+    {
+        if (!File.Exists(relayPath)) return new(false, $"{RelayFileName} isn't installed next to the agent.", current);
+        var done = current.Projects?.ToList() ?? [];
+        var names = new List<string>();
+        foreach (var dir in dirs)
+        {
+            var local = Path.Combine(dir, ".claude", "settings.local.json");
+            try
+            {
+                var settings = Read(local) ?? [];
+                if (File.Exists(local) && Read(local) is null) throw new InvalidOperationException($"{local} isn't valid JSON.");
+                if (ProjectCommand(dir) is not { } command || command.Contains(RelayFileName, StringComparison.OrdinalIgnoreCase)) continue;
+                var previous = settings["statusLine"]?.DeepClone() as JsonObject;
+                var line = new JsonObject { ["type"] = "command", ["command"] = Command(relayPath, command) };
+                var padding = previous?["padding"] ?? Read(Path.Combine(dir, ".claude", "settings.json"))?["statusLine"]?["padding"];
+                if (padding is not null) line["padding"] = padding.DeepClone();
+                settings["statusLine"] = line;
+                Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+                var tmp = local + ".ddtmp";
+                File.WriteAllText(tmp, settings.ToJsonString(Write));
+                File.Move(tmp, local, overwrite: true);
+                done.RemoveAll(p => string.Equals(p.Dir, dir, StringComparison.OrdinalIgnoreCase));
+                done.Add(new ConnectedProject { Dir = dir, PreviousLocal = previous });
+                names.Add(Path.GetFileName(dir.TrimEnd('\\')));
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                return new(false, $"Couldn't update {local}: {ex.Message}", current with { Projects = done });
+            }
+        }
+        return new(true, names.Count == 0 ? "Nothing to add." : $"Added the relay to {string.Join(", ", names)}. Their own status line keeps showing; new sessions there send limits.",
+            current with { Projects = done });
+    }
+
+    /// <summary>Takes the relay out of the projects it was added to, putting back what their settings.local.json had.</summary>
+    private static void DisconnectProjects(ClaudeSettings current)
+    {
+        foreach (var p in current.Projects ?? [])
+        {
+            var local = Path.Combine(p.Dir, ".claude", "settings.local.json");
+            if (Read(local) is not { } settings || !IsOurs(settings["statusLine"])) continue;
+            if (p.PreviousLocal is { } prev) settings["statusLine"] = prev.DeepClone();
+            else settings.Remove("statusLine");
+            try { File.WriteAllText(local, settings.ToJsonString(Write)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     public ConnectResult Disconnect(ClaudeSettings current)
     {
         try
         {
+            DisconnectProjects(current);
             var settings = ReadSettings();
             if (IsOurs(settings["statusLine"]))
             {
@@ -190,7 +284,7 @@ public sealed class ClaudeConnector(string? claudeDir = null, IReadOnlyList<stri
                 if (env.Count == 0) settings.Remove("env");
             }
             WriteSettings(settings);
-            return new(true, "Disconnected; your Claude Code settings are as they were.", current with { Connected = false, PreviousStatusLine = null, AddedEnv = null });
+            return new(true, "Disconnected; your Claude Code settings are as they were.", current with { Connected = false, PreviousStatusLine = null, AddedEnv = null, Projects = null });
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
         {

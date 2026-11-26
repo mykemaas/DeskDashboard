@@ -38,6 +38,16 @@ public sealed record ClaudeSettings
 
     /// <summary>The <c>env</c> keys Connect added (so Disconnect removes only those).</summary>
     public List<string>? AddedEnv { get; init; }
+
+    /// <summary>Projects whose own status line the relay was put in front of (their settings.local.json), for Disconnect.</summary>
+    public List<ConnectedProject>? Projects { get; init; }
+}
+
+/// <summary>A project the relay was added to: its folder, and its settings.local.json status line before (null: it had none there).</summary>
+public sealed record ConnectedProject
+{
+    public string Dir { get; init; } = "";
+    public JsonObject? PreviousLocal { get; init; }
 }
 
 public sealed record IntegrationSettings

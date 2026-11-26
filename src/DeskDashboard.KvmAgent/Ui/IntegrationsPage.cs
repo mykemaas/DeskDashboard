@@ -146,6 +146,20 @@ internal sealed class IntegrationsPage : UserControl
         _body.Children.Add(claudeHeader);
         if (claude.Problem is not null)
             _body.Children.Add(claude.ProblemTitle is null ? new Border { Padding = new Thickness(62, 4, 0, 4), Child = Ui.Caption(claude.Problem) } : InfoBar(claude.Tone, claude.ProblemTitle, claude.Problem));
+        if (s.Claude.Connected && Projects().Where(p => !p.HasRelay).ToList() is { Count: > 0 } own)
+        {
+            var add = Ui.Button("Add the relay there", () =>
+            {
+                var r = _connector.ConnectProjects(_store.Current.Claude, RelayPath(), own.Select(p => p.Dir));
+                Save(x => x with { Claude = r.Settings });
+                _projectsAt = default;
+                Say(r.Message, r.Ok);
+                Build();
+            });
+            var names = string.Join(", ", own.Select(p => p.Name));
+            _body.Children.Add(InfoBar(StatusTone.Warn, $"{own.Count} project{(own.Count == 1 ? "" : "s")} set{(own.Count == 1 ? "s" : "")} its own status line: {names}",
+                "Project settings win over yours, so Claude Code sessions there run that status line instead of the relay and send no limits. Adding the relay keeps their status line showing (in each project's settings.local.json, never the shared settings.json).", add));
+        }
         if (!s.Claude.Connected && claude.Problem is null)
             _body.Children.Add(new Border { Padding = new Thickness(62, 4, 0, 4), Child = Ui.Caption("Connect sets Claude Code's status line to the agent's relay (your own status line keeps running behind it) and backs up its settings first. Disconnect puts everything back.") });
 
@@ -165,6 +179,20 @@ internal sealed class IntegrationsPage : UserControl
         budgetRow.Opacity = applies ? 1 : 0.55;
         _body.Children.Add(budgetRow);
         _body.Children.Add(HowItConnects(s, relay, lastRun, now));
+    }
+
+    private IReadOnlyList<ProjectStatusLine> _projects = [];
+    private DateTimeOffset _projectsAt;
+
+    /// <summary>Projects with their own status line (re-read every 30 s: ~/.claude.json can be large).</summary>
+    private IReadOnlyList<ProjectStatusLine> Projects()
+    {
+        if (DateTimeOffset.UtcNow - _projectsAt > TimeSpan.FromSeconds(30))
+        {
+            _projects = _connector.ProjectStatusLines();
+            _projectsAt = DateTimeOffset.UtcNow;
+        }
+        return _projects;
     }
 
     /// <summary>The relay next to this exe, else the installed one (a development build runs from elsewhere).</summary>
@@ -214,6 +242,8 @@ internal sealed class IntegrationsPage : UserControl
                     Option("Status line relay", $"Session and week limits. Your own status line still runs behind it. Only terminal sessions draw a status line. {(lastRun is null ? "Claude Code hasn't run it yet." : lastRun.Describe(now) + ".")}",
                         Ui.Pill(installed ? "Installed" : s.Claude.Connected ? "Missing" : "Not installed", installed ? StatusTone.Ok : s.Claude.Connected ? StatusTone.Bad : StatusTone.Neutral), indent: 16),
                     Option("Cost events (OpenTelemetry, this PC only)", "Spend from every session, VS Code included. Takes effect for sessions started after you change it.", telemetry, indent: 16),
+                    Option("Projects with their own status line", Projects() is { Count: > 0 } ps ? string.Join(" · ", ps.Select(p => $"{p.Name}: {(p.HasRelay ? "relay added" : "no relay")}")) : "None: every project uses yours",
+                        new Border(), indent: 16),
                     Option("Backup of your Claude settings", $"{_connector.BackupPath}{(File.Exists(_connector.BackupPath) ? "" : " (made on Connect)")} · Disconnect restores what Connect changed", backup, indent: 16),
                 },
             },
