@@ -62,11 +62,11 @@ public sealed class UpdateService : IDisposable
 
     /// <summary>
     /// Is the Pi's package a newer build than this one? A different version string is a different build; versions
-    /// carry a commit, not an order, so the build times decide (an older package on the Pi is never offered). Without
-    /// times, a different build counts.
+    /// carry a commit, not an order, so the build times decide: an older package on the Pi is never offered, nor one
+    /// without a build time (built before self-update existed, so certainly older; found on Home, 2026-11-26).
     /// </summary>
     public static bool IsUpdate(string current, DateTimeOffset? currentBuilt, AgentPackageInfo? pi) =>
-        pi is not null && AgentVersion.IsOutdated(current, pi.Version) && (pi.BuiltAt is not { } piBuilt || currentBuilt is not { } built || piBuilt > built);
+        pi is { BuiltAt: { } piBuilt } && AgentVersion.IsOutdated(current, pi.Version) && (currentBuilt is not { } built || piBuilt > built);
 
     public DateTimeOffset? CurrentBuildTime { get; init; } = AgentCore.BuildTime;
 

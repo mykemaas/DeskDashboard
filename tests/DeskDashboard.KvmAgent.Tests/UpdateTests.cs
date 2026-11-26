@@ -64,7 +64,7 @@ public sealed class UpdateTests : IDisposable
         var built = new DateTimeOffset(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
         Assert.True(UpdateService.IsUpdate("0.1.0+aaaaaaa", built, new AgentPackageInfo("0.1.0+bbbbbbbcccc", "x", built.AddHours(1))));
         Assert.False(UpdateService.IsUpdate("0.1.0+aaaaaaa", built, new AgentPackageInfo("0.1.0+bbbbbbbcccc", "x", built.AddHours(-1)))); // older: never a downgrade
-        Assert.True(UpdateService.IsUpdate("0.1.0+aaaaaaa", built, new AgentPackageInfo("0.1.0+bbbbbbbcccc", "x")));                   // an old Pi without times
+        Assert.False(UpdateService.IsUpdate("0.1.0+aaaaaaa", built, new AgentPackageInfo("0.1.0+bbbbbbbcccc", "x")));                  // a package from before build times: older
         Assert.False(UpdateService.IsUpdate("0.1.0+aaaaaaa", built, new AgentPackageInfo("0.1.0+aaaaaaa1234", "x", built.AddHours(1))));
         Assert.False(UpdateService.IsUpdate("0.1.0+aaaaaaa", built, null));
     }
@@ -72,7 +72,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Check_offers_the_pis_version_with_the_agent_token()
     {
-        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbbcccc", "x") };
+        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbbcccc", "x", DateTimeOffset.UnixEpoch) };
         using var service = Service(pi);
         var states = new List<UpdateState>();
         service.Changed += (_, s) => states.Add(s.State);
@@ -89,13 +89,13 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task Up_to_date_no_package_and_a_failed_check()
     {
-        var pi = new FakePi { Info = new AgentPackageInfo("0.1.0+aaaaaaa999", "x") };
+        var pi = new FakePi { Info = new AgentPackageInfo("0.1.0+aaaaaaa999", "x", DateTimeOffset.UnixEpoch) };
         using var service = Service(pi);
         Assert.Equal(UpdateState.Idle, (await service.CheckAsync()).State);
         pi.Info = null;
         Assert.Equal("The panel has no agent package.", (await service.CheckAsync()).Message);
 
-        pi.Info = new AgentPackageInfo("0.2.0+bbbbbbb", "x");
+        pi.Info = new AgentPackageInfo("0.2.0+bbbbbbb", "x", DateTimeOffset.UnixEpoch);
         await service.CheckAsync();
         pi.Down = true;
         var s = await service.CheckAsync();
@@ -106,7 +106,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task A_download_that_doesnt_match_the_hash_installs_nothing()
     {
-        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbb", Convert.ToHexStringLower(SHA256.HashData("the real one"u8))), Zip = Package("something else"u8.ToArray()) };
+        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbb", Convert.ToHexStringLower(SHA256.HashData("the real one"u8)), DateTimeOffset.UnixEpoch), Zip = Package("something else"u8.ToArray()) };
         using var service = Service(pi);
         await service.CheckAsync();
 
@@ -121,7 +121,7 @@ public sealed class UpdateTests : IDisposable
     public async Task A_matching_download_goes_on_to_start_the_installer()
     {
         var exe = "not really a program"u8.ToArray();
-        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbb", Convert.ToHexStringLower(SHA256.HashData(exe))), Zip = Package(exe) };
+        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbb", Convert.ToHexStringLower(SHA256.HashData(exe)), DateTimeOffset.UnixEpoch), Zip = Package(exe) };
         using var service = Service(pi);
         await service.CheckAsync();
 
@@ -134,7 +134,7 @@ public sealed class UpdateTests : IDisposable
     [Fact]
     public async Task A_development_build_never_installs_itself()
     {
-        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbb", "x"), Zip = Package([1]) };
+        var pi = new FakePi { Info = new AgentPackageInfo("0.2.0+bbbbbbb", "x", DateTimeOffset.UnixEpoch), Zip = Package([1]) };
         using var service = Service(pi, installed: false);
         var s = await service.CheckAsync();
         Assert.Equal(UpdateState.Available, s.State);
