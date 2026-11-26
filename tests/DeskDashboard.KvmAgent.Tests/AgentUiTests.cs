@@ -134,6 +134,16 @@ public sealed class AgentUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void About_opens_with_the_log_and_the_update_state()
+    {
+        var host = new AgentUiHost(new AgentOptions { MachineId = "home", DashboardUrl = "http://pi.test", Token = "t" });
+        host.Update = new DeskDashboard.KvmAgent.Updates.UpdateService(new AgentOptions { DashboardUrl = "http://pi.test", Token = "t" }, installedCopy: false);
+        var window = Show(new AboutPage(host));
+        Pump();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Launchers_survive_emptying_and_refilling()
     {
         using var store = new LauncherStore(_dir, watch: false);

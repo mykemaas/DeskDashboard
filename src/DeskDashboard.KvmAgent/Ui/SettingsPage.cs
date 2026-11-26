@@ -390,7 +390,7 @@ internal static class Glyphs
         Power = "\uE7E8", Pin = "\uE718", Sliders = "\uE9E9", Folder = "\uE8B7", Delete = "\uE74D", Cancel = "\uE711", Check = "\uE73E",
         Add = "\uE710", More = "\uE712", Grip = "\uE76F", Play = "\uE768", Undo = "\uE7A7", Apps = "\uE71D", Link = "\uE71B",
         Program = "\uE943", Up = "\uE70E", Down = "\uE70D", Copy = "\uE8C8", Record = "\uE7C8", Layers = "\uE81E", Mic = "\uE720",
-        Info = "\uE946", Rename = "\uE8AC", Bell = "\uEA8F";
+        Info = "\uE946", Rename = "\uE8AC", Bell = "\uEA8F", Open = "\uE8A7";
 }
 
 /// <summary>A Fluent content dialog: title, body, buttons that name the action (agent design 08).</summary>

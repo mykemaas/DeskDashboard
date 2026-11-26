@@ -188,7 +188,7 @@ internal sealed class AgentTray
             new NativeMenuItemSeparator(),
             Item("Release stuck keys", () => host.ReleaseStuckKeys()),
             Item("Send test report", () => _ = host.SendTestReportAsync()),
-            Item("Open log", host.OpenLog),
+            Item("Open log", () => OpenWindow("about")),
             new NativeMenuItemSeparator(),
             Item("Exit", host.Exit),
         };
@@ -442,6 +442,7 @@ internal sealed class MainWindow : Window
     private LaunchersPage? _launchers;
     private PanelsPage? _panels;
     private IntegrationsPage? _integrations;
+    private AboutPage? _about;
     private readonly ContentControl _footer = new();
     private static readonly (string Id, string Label)[] Pages =
     [
@@ -552,7 +553,7 @@ internal sealed class MainWindow : Window
                 "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
             "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),
             "settings" => Ui.MovingPage("Settings", "The agent is still starting.", "Open config folder", _host.OpenConfigFolder),
-            _ => Ui.MovingPage("About & logs", $"DeskDashboard Agent {AgentCore.Version}. The log viewer arrives in Phase 8.7.", "Open log", _host.OpenLog),
+            _ => _about ??= new AboutPage(_host),
         };
         if (page == "overview") _overview.Update(_host.Status());
         _footer.Content = (_page.Content as IEditingPage)?.SaveBar;

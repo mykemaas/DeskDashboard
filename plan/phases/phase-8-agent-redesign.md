@@ -105,8 +105,14 @@ flowchart TD
 
 **As built:** [Integrations/IntegrationStatus.cs](../../src/DeskDashboard.KvmAgent/Integrations/IntegrationStatus.cs) (headers and problems; no UI), [Ui/IntegrationsPage.cs](../../src/DeskDashboard.KvmAgent/Ui/IntegrationsPage.cs); `SlackCollector.LastNotificationAt` and `Problem`. With this page every part of the old editor has a replacement in the new window; the editor itself goes in 8.10.
 
-### 8.7 About & logs
-- [ ] As designed ([mockups](../agent-design/mockups/index.html) 03–06), each replacing its WinForms page; the shared dialogs (key recorder with sequences and Win combos, icon picker, app picker) built once.
+### 8.7 About & logs 🚧
+- [x] Version, build time and where it runs (installed copy or not); **Copy diagnostics** (version, OS, paths, this PC, panel address and connection, token masked, KVM state, hotkey, devices, timing, update state, the last 200 log lines with the token scrubbed even if something logged it); **Open config folder**.
+- [x] The update bar: "Update ready: x" with **Update now** and Later (also shows a failed update's reason), or "Up to date · checked 3 min ago" with **Check now**.
+- [x] Today's log in the window, newest first: All / Warnings / Errors, search, warnings and errors tinted, **Open file**; re-read every 2 s and redrawn only when it grew. The tray's "Open log" now opens this page instead of the folder.
+- [x] Tests: log lines parsed and junk skipped, newest-first filtering by level and words, diagnostics never carry the token (3); a headless open of the page (1).
+- [ ] Tried by hand on Home (arrives through the self-update).
+
+**As built:** [Diagnostics/AgentLog.cs](../../src/DeskDashboard.KvmAgent/Diagnostics/AgentLog.cs) (`AgentLog`, `AgentDiagnostics`; no UI), [Ui/AboutPage.cs](../../src/DeskDashboard.KvmAgent/Ui/AboutPage.cs). ([mockups](../agent-design/mockups/index.html) 03–06), each replacing its WinForms page; the shared dialogs (key recorder with sequences and Win combos, icon picker, app picker) built once.
 
 ### 8.8 Setup wizard and uninstall
 - [ ] Replaces the install message boxes; live steps; failure guidance; Uninstall dialog.
