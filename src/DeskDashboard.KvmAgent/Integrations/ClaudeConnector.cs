@@ -132,6 +132,47 @@ public sealed class ClaudeConnector(string? claudeDir = null, IReadOnlyList<stri
         }
     }
 
+    /// <summary>
+    /// Turns the cost events (OpenTelemetry to this agent) on or off. Connected: applied to ~/.claude/settings.json now,
+    /// for sessions started after; otherwise remembered for the next Connect. Never touches telemetry set up elsewhere.
+    /// </summary>
+    public ConnectResult SetTelemetry(ClaudeSettings current, bool on)
+    {
+        if (!current.Connected)
+            return new(true, on ? "Cost events will be set up when you connect." : "Cost events won't be set up when you connect.", current with { Telemetry = on });
+        try
+        {
+            var settings = ReadSettings();
+            var env = settings["env"] as JsonObject ?? [];
+            var added = current.AddedEnv?.ToList() ?? [];
+            if (on)
+            {
+                if (TelemetryConfiguredElsewhere(settings, current.AddedEnv))
+                    return new(true, "Claude Code's telemetry already goes elsewhere, so it was left alone; spend comes from the status line.", current with { Telemetry = true });
+                foreach (var (k, v) in TelemetryEnv)
+                {
+                    if (env[k] is null) added.Add(k);
+                    env[k] = v;
+                }
+                settings["env"] = env;
+            }
+            else
+            {
+                foreach (var k in added)
+                    if (env[k]?.ToString() == TelemetryEnv.GetValueOrDefault(k)) env.Remove(k);
+                added.Clear();
+                if (env.Count == 0) settings.Remove("env"); else settings["env"] = env;
+            }
+            WriteSettings(settings);
+            return new(true, on ? "Cost events on, for Claude Code sessions started from now." : "Cost events off, for Claude Code sessions started from now.",
+                current with { Telemetry = on, AddedEnv = added.Distinct().ToList() });
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return new(false, $"Couldn't update {SettingsPath}: {ex.Message}", current);
+        }
+    }
+
     public ConnectResult Disconnect(ClaudeSettings current)
     {
         try

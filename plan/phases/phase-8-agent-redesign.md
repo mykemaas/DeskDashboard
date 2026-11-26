@@ -95,7 +95,17 @@ flowchart TD
 
 **As built:** [Panels/PanelDraft.cs](../../src/DeskDashboard.KvmAgent/Panels/PanelDraft.cs) (`PanelDraft`, `ButtonAction`, `KeySequence`; no UI), [Ui/PanelsPage.cs](../../src/DeskDashboard.KvmAgent/Ui/PanelsPage.cs) (page, `PanelIconSet`, icon picker, key recorder, running-app picker), `PanelService.TestAsync`/`Check` (the tap's focus logic factored out so Test and the panel share it). Differences from the mockup: profiles have no on/off switch (panels.json has no such field; remove or rename the app instead), and profiles show a coloured letter rather than the app's icon. The window now opens at 1320 × 860 to fit the three columns. Learned: a button can't be outside the tabs once a panel has tabs (panels.json has either Buttons or Groups), so clearing one button's tab puts it in the first tab, and "Put all on one page" is how to go back.
 
-### 8.6 Integrations · 8.7 About & logs
+### 8.6 Integrations 🚧
+- [x] Status first: each integration's header says what it's doing now with a pill (Slack: "Reading the notifications Slack shows on this PC · last one 3 min ago", "2 unread · 1 DM or mention"; Claude Code: "Connected · Claude subscription (detected) · 1 session running", "Session 42% · week 18%", coloured at 80 % and 95 %), and problems in plain words with what to do (Slack's store unreadable with **Try again** and **Copy details**; no limits without a terminal session; managed status line; relay missing; cost events port busy; not signed in).
+- [x] Slack: on/off in the header, message text, the kinds as chips. Claude Code: Connect / Disconnect, the session and week meters with reset times, "Show usage as" (Automatic names what it detected), the monthly budget enabled only for API-key or cloud usage, and **How it connects** (relay installed, cost events, the settings backup with Open folder).
+- [x] The cost-events switch now applies at once while connected (`ClaudeConnector.SetTelemetry`: adds or removes only the agent's own env keys in ~/.claude/settings.json, never telemetry set up elsewhere); before, it waited silently for the next Connect.
+- [x] Changes apply at once (no save bar); the page refreshes every 5 s and on each change, except while you're typing in a field.
+- [x] Tests: the status lines for both (7 cases), the budget rule, the live telemetry switch (on, off, not connected, other settings kept), and a headless open of the page with settings changing (5 tests).
+- [ ] Tried by hand on Home.
+
+**As built:** [Integrations/IntegrationStatus.cs](../../src/DeskDashboard.KvmAgent/Integrations/IntegrationStatus.cs) (headers and problems; no UI), [Ui/IntegrationsPage.cs](../../src/DeskDashboard.KvmAgent/Ui/IntegrationsPage.cs); `SlackCollector.LastNotificationAt` and `Problem`. With this page every part of the old editor has a replacement in the new window; the editor itself goes in 8.10.
+
+### 8.7 About & logs
 - [ ] As designed ([mockups](../agent-design/mockups/index.html) 03–06), each replacing its WinForms page; the shared dialogs (key recorder with sequences and Win combos, icon picker, app picker) built once.
 
 ### 8.8 Setup wizard and uninstall

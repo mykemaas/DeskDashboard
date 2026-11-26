@@ -187,6 +187,17 @@ public sealed class SlackCollector : IDisposable
 
     public void Start() => _timer = _time.CreateTimer(_ => _ = PollAsync(), null, TimeSpan.Zero, PollInterval);
 
+    /// <summary>When the newest Slack notification Windows stored arrived (the Integrations page: "last one 3 min ago").</summary>
+    public DateTimeOffset? LastNotificationAt { get; private set; }
+
+    /// <summary>Why the notifications can't be read right now, or null.</summary>
+    public string? Problem { get { lock (_gate) return _status; } }
+
+    private void Seen(RawToast t)
+    {
+        if (SlackToastParser.Parse(t.Xml) is not null && (LastNotificationAt is null || t.At > LastNotificationAt)) LastNotificationAt = t.At;
+    }
+
     /// <summary>One poll: new toasts, and "is Slack in front" (which clears the count). Safe from any thread.</summary>
     public async Task PollAsync()
     {
@@ -204,11 +215,15 @@ public sealed class SlackCollector : IDisposable
                 // Start after what's already there: old toasts aren't news. Keep the last few for the feed, though.
                 _lastOrder = _source.LatestOrder();
                 foreach (var t in _source.ReadAfter(Math.Max(0, _lastOrder - 200), 200).TakeLast(Recent))
+                {
                     Remember(t, settings);
+                    Seen(t);
+                }
             }
             foreach (var t in _source.ReadAfter(_lastOrder, 50))
             {
                 _lastOrder = t.Order;
+                Seen(t);
                 if (Remember(t, settings) is { } dto) fresh.Add(dto);
             }
             lock (_gate) _status = null;

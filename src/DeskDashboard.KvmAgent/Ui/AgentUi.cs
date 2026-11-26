@@ -60,6 +60,11 @@ public interface IAgentUiHost
     DeskDashboard.KvmAgent.Panels.PanelStore? Panels { get; }
     DeskDashboard.KvmAgent.Panels.PanelService? PanelService { get; }
 
+    /// <summary>Slack and Claude Code on this PC (the Integrations page).</summary>
+    DeskDashboard.KvmAgent.Integrations.IntegrationSettingsStore? Integrations { get; }
+    DeskDashboard.KvmAgent.Integrations.SlackCollector? Slack { get; }
+    DeskDashboard.KvmAgent.Integrations.ClaudeUsageCollector? Claude { get; }
+
     /// <summary>Agent:ShowTrayIcon. Off: the window opens from the Start menu entry (a second launch).</summary>
     bool ShowTrayIcon { get; }
 
@@ -377,6 +382,7 @@ internal sealed class MainWindow : Window
     private SettingsPage? _settings;
     private LaunchersPage? _launchers;
     private PanelsPage? _panels;
+    private IntegrationsPage? _integrations;
     private readonly ContentControl _footer = new();
     private static readonly (string Id, string Label)[] Pages =
     [
@@ -481,6 +487,8 @@ internal sealed class MainWindow : Window
             "overview" => _overview,
             "launchers" when _host.Launchers is { } store && _host.Shell is { } shell => _launchers ??= new LaunchersPage(store, shell),
             "panels" when _host.Panels is { } panels && _host.PanelService is { } service => _panels ??= new PanelsPage(_host, panels, service, _host.Launchers),
+            "integrations" when _host.Integrations is { } integrations && _host.Slack is { } slack && _host.Claude is { } claude =>
+                _integrations ??= new IntegrationsPage(_host, integrations, slack, claude),
             "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label,
                 "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
             "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),

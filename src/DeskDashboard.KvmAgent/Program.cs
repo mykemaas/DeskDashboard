@@ -253,6 +253,9 @@ public static class Program
         ui.UiError = ex => logger.LogError(ex, "UI error (the agent keeps running)");
         ui.Panels = panels;
         ui.PanelService = panelService;
+        ui.Integrations = integrations;
+        ui.Slack = slack;
+        ui.Claude = claude;
         panelService.ActiveChanged += (_, _) => RefreshTray();
 
         // The keyboard just came back from the other PC: keys held while it left never got their key-up here.

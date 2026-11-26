@@ -1,0 +1,80 @@
+using System.Globalization;
+using DeskDashboard.Contracts;
+using DeskDashboard.KvmAgent.Ui;
+
+namespace DeskDashboard.KvmAgent.Integrations;
+
+/// <summary>An integration's header on the Integrations page (agent design 05): what it's doing, a pill, and a problem in plain words.</summary>
+public sealed record IntegrationLine(string Subtitle, string Pill, StatusTone Tone, string? ProblemTitle = null, string? Problem = null);
+
+/// <summary>Status first (Phase 8.6): computed from the settings and the collectors' state; no UI.</summary>
+public static class IntegrationStatus
+{
+    public static IntegrationLine Slack(SlackSettings s, SlackSummaryDto? summary, string? problem, DateTimeOffset? lastAt, DateTimeOffset now)
+    {
+        if (!s.Enabled) return new("Off: the panel doesn't see this PC's Slack", "Off", StatusTone.Neutral);
+        if (problem is not null)
+            return new("Windows' notification store couldn't be opened", "Can't read", StatusTone.Bad,
+                "Can't read Windows' notifications.",
+                $"The store is locked, or its format changed after a Windows update. Slack still works; the panel just won't see it. ({problem})");
+        var sub = "Reading the notifications Slack shows on this PC" + (lastAt is { } t ? $" · last one {AgentStatus.Ago(t, now)}" : " · none yet");
+        if (s.Kinds.Count == 0) return new(sub, "Nothing chosen", StatusTone.Warn, "Nothing to tell the panel.", "Choose at least one kind of message below.");
+        var pill = summary is null || summary.Unseen == 0 ? "Nothing unread"
+            : $"{summary.Unseen} unread{(summary.UnseenMentionsAndDms > 0 ? $" · {summary.UnseenMentionsAndDms} DM or mention" : "")}";
+        return new(sub, pill, summary?.UnseenMentionsAndDms > 0 ? StatusTone.Info : StatusTone.Ok);
+    }
+
+    public static IntegrationLine Claude(ClaudeSettings s, ClaudeUsageDto? usage, bool managedStatusLine, string? otlpProblem, bool relayInstalled, DateTimeOffset now)
+    {
+        var mode = s.Mode ?? usage?.Mode;
+        var how = mode is { } m && m is not (ClaudeMode.NotConnected) ? $"{ModeWords(m)}{(s.Mode is null ? " (detected)" : "")}" : null;
+        var sessions = usage?.ActiveSessions.Count ?? 0;
+        var parts = new List<string> { s.Connected ? "Connected" : "Not connected" };
+        if (how is not null) parts.Add(how);
+        if (sessions > 0) parts.Add($"{sessions} session{(sessions == 1 ? "" : "s")} running");
+        var sub = string.Join(" · ", parts);
+
+        if (managedStatusLine)
+            return new(sub, "Managed", StatusTone.Warn, "Your organisation's settings set Claude Code's status line.",
+                "The relay can't be added here, so session and week limits can't be read. The panel shows cost only (when the cost events can be sent).");
+        if (!relayInstalled)
+            return new(sub, s.Connected ? "Relay missing" : "Not connected", StatusTone.Warn, $"{ClaudeConnector.RelayFileName} isn't next to the agent.",
+                "Install the agent again from the admin site's package; it carries the relay.");
+        if (!s.Connected) return new(sub, "Not connected", StatusTone.Neutral);
+        if (otlpProblem is not null)
+            return new(sub, "Cost events off", StatusTone.Warn, "The agent can't receive cost events.", otlpProblem);
+        if (mode == ClaudeMode.NotSignedIn) return new(sub, "Not signed in", StatusTone.Warn, "Claude Code isn't signed in on this PC.", "Run claude in a terminal and sign in.");
+        if (usage?.Session is { } session)
+        {
+            var worst = Math.Max(session.UsedPercent, usage.Week?.UsedPercent ?? 0);
+            var tone = worst >= 95 ? StatusTone.Bad : worst >= 80 ? StatusTone.Warn : StatusTone.Ok;
+            return new(sub, $"Session {Pct(session.UsedPercent)}{(usage.Week is { } w ? $" · week {Pct(w.UsedPercent)}" : "")}", tone);
+        }
+        if (usage?.Spend is { } spend)
+        {
+            var text = $"${spend.UsedUsd.ToString("0.00", CultureInfo.InvariantCulture)}{(spend.LimitUsd is { } l ? $" of ${l.ToString("0", CultureInfo.InvariantCulture)}" : "")} {AgentStatus.PeriodWords(spend.Period)}{(spend.IsEstimate ? " (est.)" : "")}";
+            if (mode == ClaudeMode.Subscription)
+                return new(sub, "No limits yet", StatusTone.Warn, "Session and week limits need a terminal session.",
+                    $"Sessions in VS Code or the desktop app don't draw a status line, so the panel shows this month's usage at API prices instead ({text}). Run claude in a terminal to see limits.");
+            var over = spend.LimitUsd is { } lim && lim > 0 ? (double)(spend.UsedUsd / lim) * 100 : 0;
+            return new(sub, text, over >= 95 ? StatusTone.Bad : over >= 80 ? StatusTone.Warn : StatusTone.Ok);
+        }
+        return new(sub, "No readings yet", StatusTone.Neutral, null,
+            usage?.Status ?? "Start a Claude Code session on this PC; its usage shows here within a minute.");
+    }
+
+    /// <summary>The budget is only shown against spend you pay per use.</summary>
+    public static bool BudgetApplies(ClaudeMode? mode) => mode is ClaudeMode.ApiSpend or ClaudeMode.CloudSpend;
+
+    public static string ModeWords(ClaudeMode mode) => mode switch
+    {
+        ClaudeMode.Subscription => "Claude subscription",
+        ClaudeMode.GatewaySpend => "gateway spend limit",
+        ClaudeMode.ApiSpend => "API key",
+        ClaudeMode.CloudSpend => "Bedrock, Vertex or Foundry",
+        ClaudeMode.NotSignedIn => "not signed in",
+        _ => "not connected",
+    };
+
+    private static string Pct(double v) => v.ToString("0", CultureInfo.InvariantCulture) + "%";
+}

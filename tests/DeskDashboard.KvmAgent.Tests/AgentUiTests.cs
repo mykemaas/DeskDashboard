@@ -50,8 +50,11 @@ public sealed class AgentUiTests : IDisposable
         for (var i = 0; i < 3; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
     }
 
-    private sealed class NoWindows : IWindowSystem, IMicUsage, IInputSender, ILauncherRunner, IUrlOpener
+    private sealed class NoWindows : IWindowSystem, IMicUsage, IInputSender, ILauncherRunner, IUrlOpener, DeskDashboard.KvmAgent.Integrations.ISlackToastSource, DeskDashboard.KvmAgent.Integrations.IClaudeAuthProbe
     {
+        public IReadOnlyList<DeskDashboard.KvmAgent.Integrations.RawToast> ReadAfter(long afterOrder, int limit) => [];
+        public long LatestOrder() => 0;
+        public Task<string?> AuthMethodAsync(CancellationToken ct) => Task.FromResult<string?>("claude.ai");
         public (IReadOnlyList<WindowInfo> Windows, WindowInfo? Foreground) Scan() => ([], null);
         public nint Foreground() => 0;
         public bool IsMinimized(nint window) => false;
@@ -111,6 +114,22 @@ public sealed class AgentUiTests : IDisposable
         page.Revert();
         Pump();
         Assert.False(page.Dirty);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Integrations_opens_and_rebuilds_as_settings_change()
+    {
+        using var store = new DeskDashboard.KvmAgent.Integrations.IntegrationSettingsStore(_dir, watch: false);
+        var fake = new NoWindows();
+        using var slack = new DeskDashboard.KvmAgent.Integrations.SlackCollector(store, fake, fake, (_, _) => Task.CompletedTask);
+        using var claude = new DeskDashboard.KvmAgent.Integrations.ClaudeUsageCollector(store, fake, (_, _) => Task.CompletedTask);
+        var host = new AgentUiHost(new AgentOptions { MachineId = "home" });
+        var window = Show(new IntegrationsPage(host, store, slack, claude));
+        store.Update(s => s with { Slack = s.Slack with { Enabled = false } });
+        Pump();
+        store.Update(s => s with { Claude = s.Claude with { Mode = DeskDashboard.Contracts.ClaudeMode.ApiSpend, MonthlyBudgetUsd = 50 } });
+        Pump();
         window.Close();
     }
 
