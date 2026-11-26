@@ -100,5 +100,7 @@ The touchscreen isn't the main place for configuration; there's no keyboard. A l
 | `/`, `/kvm`, `/screen`, … | Browser (admin site) | Cookie (admin password) |
 | `/api/v1/kvm/report`, `/api/v1/kvm/toggle`, `/api/v1/kvm/select/{id}` | KVM agents | Bearer token |
 | `/hubs/agent` (SignalR) | KVM agents: reports, volume, launchers | Bearer token |
+| `/api/v1/agent/package/info`, `/api/v1/agent/package` | KVM agents: self-update (the package's version, exe SHA-256 and build time; this PC's zip, the machine taken from the token) (Phase 8) | Bearer token |
+| `PUT /api/v1/agent/name` | KVM agents: rename this PC on the panel from the agent's Settings, saved into `Kvm:Machines` like the KVM page does (Phase 8) | Bearer token |
 | `/api/v1/health` | Monitoring | None |
 | `/api/v1/kvm/state`, `/api/v1/screenshot` | Admin site, tools | Cookie or bearer |

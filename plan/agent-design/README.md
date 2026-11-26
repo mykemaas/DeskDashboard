@@ -2,7 +2,7 @@
 
 A redesign of the Windows agent's UI (`DeskDashboard.KvmAgent`): the tray icon and menu, a new status flyout, one main window replacing the "Launchers & Panels" editor, a settings page for everything that's hand-edited today, and a setup wizard. The panel's own design is in [../design/](../design/README.md); this is its desktop sibling.
 
-**Status:** ✅ Design approved (2026-11-25), decisions made ([§ Decisions](#decisions)). Nothing here is built yet: it's **Phase 8** in the [roadmap](../07-roadmap.md), after Phase 7.
+**Status:** ✅ Built in **Phase 8** (2026-11-25 to 26; [phase doc](../phases/phase-8-agent-redesign.md)), the exit test on both PCs pending. Differences from the mockups are listed in [§ As built](#as-built).
 
 ## Mockups
 
@@ -116,6 +116,18 @@ The Pi already builds each PC's agent package for the admin site's KVM page (`Ag
 3. **One click updates.** The agent downloads its package from the Pi with its own token (a new agent-authorised endpoint; today the download needs the admin cookie), checks the version and hash, starts the new exe's installer, and exits. The installer replaces the old copy in place (as `KvmAgent install` already does, keeping `appsettings.json`, launchers, panels and integrations), restarts the agent, and the new agent reports "Updated to 0.2.0" once.
 4. **If it fails,** the old agent keeps running and says why ("The download was incomplete. Try again"). An update never leaves the PC without a working agent.
 5. **A newer Pi is the only source.** No internet download, no background installs; an agent newer than the Pi's package is left alone.
+
+## As built
+
+Built in Phase 8 as designed, with these differences (each explained in the [phase doc](../phases/phase-8-agent-redesign.md)):
+
+- **Notifications** are the agent's own small window above the tray, not Windows toasts (toasts would need a Windows-SDK target and its WinRT projection in the exe). They don't go to the notification centre.
+- **Self-update** asks an agent-token endpoint (`package/info`, on start, reconnect and every 3 h) instead of a field in the hub's KVM state, and offers only a **newer build by build time** (versions carry a commit, not an order). An update keeps this PC's settings (`install --keep-config`).
+- **No Mica** yet: solid backgrounds from the design's tokens.
+- **Previews** draw the panel's look in the agent (with the panel's own icon set, embedded) rather than hosting the panel's Avalonia views.
+- **Panels:** no per-profile on/off switch (panels.json has none); profiles show a coloured letter, not the app's icon; "Put all on one page" removes tabs.
+- **Settings:** renaming the PC goes through the Pi (the Pi owns the names); the Integrations page also finds projects whose own Claude Code status line hides the relay.
+- The exe ended at **49.2 MB**, smaller than the WinForms agent (51.3 MB), once WinForms was removed.
 
 ## As a phase
 
