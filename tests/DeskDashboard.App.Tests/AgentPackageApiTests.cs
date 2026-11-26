@@ -40,6 +40,8 @@ public sealed class AgentPackageApiTests : IAsyncLifetime
         });
         builder.Services.AddOptions<KvmOptions>().Bind(builder.Configuration.GetSection(KvmOptions.SectionName));
         builder.Services.AddSingleton<DeskDashboard.Admin.Kvm.AgentPackage>();
+        builder.Services.Configure<DeskDashboard.Core.Settings.StorageOptions>(o => o.DataDir = _root);
+        builder.Services.AddSingleton<DeskDashboard.Core.Settings.SettingsStore>();
         builder.Services.AddSingleton<ISystemStatus, FixedStatus>();
         // What MapKvmApi's other endpoints need (as in KvmApiTests).
         builder.Services.AddSingleton<KvmStateService>();
@@ -108,6 +110,32 @@ public sealed class AgentPackageApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client(token).GetAsync(KvmRoutes.PackageInfo)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client(token).GetAsync(KvmRoutes.Package)).StatusCode);
     }
+
+    [Fact]
+    public async Task An_agent_renames_its_own_PC_and_only_that()
+    {
+        using var response = await Client(HomeToken).PutAsJsonAsync(KvmRoutes.AgentName, new AgentNameDto("  Mikes PC "));
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var saved = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(_root, "settings.json")))!["Kvm"]!["Machines"]!.AsArray();
+        Assert.Equal("Mikes PC", (string?)saved[0]!["DisplayName"]);
+        Assert.Equal("Work", (string?)saved[1]!["DisplayName"]);
+        Assert.Equal(WorkToken, (string?)saved[1]!["Token"]); // the whole list, as the admin page saves it
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("A name far too long")]
+    public async Task A_bad_name_is_refused(string name)
+    {
+        using var response = await Client(HomeToken).PutAsJsonAsync(KvmRoutes.AgentName, new AgentNameDto(name));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(File.Exists(Path.Combine(_root, "settings.json")));
+    }
+
+    [Fact]
+    public async Task Renaming_needs_an_agent_token() =>
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client(null).PutAsJsonAsync(KvmRoutes.AgentName, new AgentNameDto("X"))).StatusCode);
 
     private sealed class FixedStatus : ISystemStatus
     {

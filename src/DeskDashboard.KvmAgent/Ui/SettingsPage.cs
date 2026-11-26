@@ -91,7 +91,7 @@ internal sealed class SettingsPage : UserControl
     private void Build()
     {
         var o = _settings.Current;
-        var name = string.IsNullOrWhiteSpace(o.DisplayName) ? o.MachineId : o.DisplayName;
+        var name = _host.Status().ThisPcName;
         _body.Children.Clear();
         _connection = Ui.Pill("…", StatusTone.Neutral);
         UpdateStatus(_host.Status());
@@ -109,11 +109,21 @@ internal sealed class SettingsPage : UserControl
 
         // ---- This PC
         _body.Children.Add(Ui.Section("This PC"));
-        var nameBox = new TextBox { Text = o.DisplayName, Width = 200, PlaceholderText = o.MachineId, VerticalAlignment = VerticalAlignment.Center };
-        void CommitName()
+        // The name the panel shows (the Pi keeps it; renaming here goes through the Pi).
+        var shown = _host.Status().ThisPcName;
+        var nameBox = new TextBox { Text = shown, Width = 200, MaxLength = DeskDashboard.Contracts.AgentNameDto.MaxLength, PlaceholderText = o.MachineId, VerticalAlignment = VerticalAlignment.Center };
+        var renaming = false;
+        async void CommitName()
         {
             var text = nameBox.Text?.Trim() ?? "";
-            if (text != _settings.Current.DisplayName) Save(x => x.DisplayName = text, $"Renamed to {(text.Length > 0 ? text : o.MachineId)} on the panel.");
+            if (renaming || text == shown) return;
+            renaming = true;
+            nameBox.IsEnabled = false;
+            var problem = await _settings.RenameAsync(text);
+            renaming = false;
+            nameBox.IsEnabled = true;
+            if (problem is null) { shown = text; Say($"Renamed to {text} on the panel."); }
+            else { Say(problem, StatusTone.Bad); nameBox.Text = shown; }
         }
         nameBox.LostFocus += (_, _) => CommitName();
         nameBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) CommitName(); };

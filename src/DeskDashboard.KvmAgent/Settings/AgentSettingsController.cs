@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using DeskDashboard.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -26,6 +27,12 @@ public interface IAgentSettings
     void PauseHotkey(bool paused);
 
     Task<ConnectionCheck> CheckConnectionAsync(string url, string token);
+
+    /// <summary>
+    /// Renames this PC on the panel: the Pi keeps the name (the admin KVM page edits the same one), then the local
+    /// config follows. Null when done, else why not.
+    /// </summary>
+    Task<string?> RenameAsync(string name);
     Task<IReadOnlyDictionary<string, UsbDevice>> UsbDevicesAsync();
 
     /// <summary>Null when the agent isn't installed (no sign-in task or shortcut).</summary>
@@ -155,6 +162,27 @@ internal sealed class AgentSettingsController(
         {
             return new(false, $"Can't reach {uri.Host}: {(ex is TaskCanceledException ? "no answer in 5 s" : ex.Message)}");
         }
+    }
+
+    public async Task<string?> RenameAsync(string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0) return "Give this PC a name.";
+        if (name.Length > AgentNameDto.MaxLength) return $"Keep it to {AgentNameDto.MaxLength} characters: it's a button label on the panel.";
+        using var http = new HttpClient { BaseAddress = new Uri(live.DashboardUrl.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(5) };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", live.Token);
+        try
+        {
+            using var r = await http.PutAsJsonAsync(KvmRoutes.AgentName.TrimStart('/'), new AgentNameDto(name), ContractsJsonContext.Default.AgentNameDto);
+            if (r.StatusCode == HttpStatusCode.NotFound) return "The panel is too old to rename from here: rename it on the admin site's KVM page.";
+            if (!r.IsSuccessStatusCode) return $"The panel refused: {(int)r.StatusCode} {r.ReasonPhrase}.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return "Can't reach the panel, so the name can't change now. Try again when it's connected.";
+        }
+        logger.LogInformation("Renamed on the panel: {Name}", name);
+        return Save(o => o.DisplayName = name);
     }
 
     public Task<IReadOnlyDictionary<string, UsbDevice>> UsbDevicesAsync() =>

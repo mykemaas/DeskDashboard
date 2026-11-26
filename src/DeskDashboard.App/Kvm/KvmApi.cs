@@ -96,6 +96,27 @@ public static class KvmApi
             return Results.File(zip, "application/zip", DeskDashboard.Admin.Kvm.AgentPackage.FileName(machine));
         }).RequireAuthorization(AgentPolicy);
 
+        // The agent's Settings page renames its own PC (Phase 8.3): saved like the admin KVM page does (the whole PC
+        // list into settings.json), so the panel, the admin site and both agents pick it up through IOptionsMonitor.
+        app.MapPut(KvmRoutes.AgentName, async (AgentNameDto body, HttpContext http, IOptionsMonitor<KvmOptions> kvm,
+            [Microsoft.AspNetCore.Mvc.FromServices] DeskDashboard.Core.Settings.SettingsStore store) =>
+        {
+            var name = body.DisplayName?.Trim() ?? "";
+            if (name.Length is 0 or > AgentNameDto.MaxLength)
+                return Results.Problem($"The name must be 1–{AgentNameDto.MaxLength} characters.", statusCode: StatusCodes.Status400BadRequest);
+            var id = http.User.AgentMachineId();
+            var machines = kvm.CurrentValue.Machines;
+            if (!machines.Any(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase))) return Results.NotFound();
+            var list = machines.Select(m => new KvmMachine
+            {
+                Id = m.Id, Port = m.Port, Accent = m.Accent, Token = m.Token,
+                DisplayName = string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase) ? name : m.DisplayName,
+            }).ToList();
+            var result = await store.SaveSectionAsync($"{KvmOptions.SectionName}:{nameof(KvmOptions.Machines)}", list, http.RequestAborted);
+            return result.Saved ? Results.NoContent()
+                : Results.Problem(string.Join(" ", result.Errors.Select(e => e.ErrorMessage)), statusCode: StatusCodes.Status400BadRequest);
+        }).RequireAuthorization(AgentPolicy);
+
         // A PC's volume and launchers as the Pi knows them, and commands to it (Phase 4; the admin page, testing,
         // Stream Deck-style tools). "selected" as the machine id means whichever PC has the KVM.
         // Cached launcher icons (the admin PC Controls page).
