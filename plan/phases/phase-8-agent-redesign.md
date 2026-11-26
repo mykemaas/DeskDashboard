@@ -111,9 +111,15 @@ flowchart TD
 ### 8.8 Setup wizard and uninstall
 - [ ] Replaces the install message boxes; live steps; failure guidance; Uninstall dialog.
 
-### 8.9 Notifications and self-update
-- [ ] Toasts: switch failed, Pi unreachable > 1 min, hotkey taken, settings need a look, update ready (never repeated within 10 min).
-- [ ] Update: offer when the Pi's version is newer; Update now → download, verify hash, run the new exe's installer, exit; "Updated to x" once after.
+### 8.9 Notifications and self-update 🚧
+- [x] Notifications: switch failed (from the hotkey), panel unreachable for more than a minute, hotkey taken, update ready (once per version), "Updating to x…", "Updated to x" after the restart, update failed; never the same one twice within 10 minutes (`NotificationGate`). One action each (Update now, Open, Settings, Details).
+- [x] Update: the agent asks the Pi (`package/info`) 30 s after start, on every hub reconnect and every 3 h. A different build that's **newer by build time** is offered: in a notification, the tray menu ("Update to x") and an Overview card. **Update now** downloads this PC's package with the agent token, checks KvmAgent.exe's SHA-256 against what the Pi announced, and starts the new exe as `install --keep-config --after <pid> --updated <version>`; the agent exits. The installer waits for it, installs over it **keeping this PC's settings** (the package's appsettings.json is never extracted), leaves a note, and starts the new agent, which says "Updated to x" once. If the install fails, the old agent is started again and says why.
+- [x] Build times: the agent exe carries its UTC build time (`BuildTime` assembly metadata); deploy.ps1 writes a third, UTC line to version.txt; `AgentPackageInfo` gained `BuiltAt`. Without them a Pi carrying an older build than the PC (as now: Home is ahead of the Pi between deploys) would be offered as an "update".
+- [x] Only the installed copy updates itself: a development build run from elsewhere sees the offer but never installs.
+- [x] Tests: newer-only rule, check with the agent token, up to date / no package / Pi down (the offer stays), a download with the wrong hash installs nothing, a matching one goes on to the installer, a development build never installs, extraction leaves the settings out, the installer's note said once, the notification gate (9 tests); the Pi reports the build time (1).
+- [ ] Tried for real: deploy a newer build to the Pi, Update now on Home.
+
+**As built:** [Updates/UpdateService.cs](../../src/DeskDashboard.KvmAgent/Updates/UpdateService.cs), [Ui/Notifications.cs](../../src/DeskDashboard.KvmAgent/Ui/Notifications.cs), `Program.InstallCli` (`--keep-config`, `--after`, `--updated`). **Decision changed:** notifications are the agent's own small window above the tray (in its theme, without taking focus, gone after 8 s unless the pointer is on it), not Windows toasts: toasts through the Community Toolkit need the agent to target a Windows SDK, which adds the WinRT projection to the exe, working against 8.10's size goal for a handful of notices. They don't go to the notification centre.
 
 ### 8.10 Remove WinForms
 - [ ] `UseWindowsForms` off; the old editor and `TrayIcon` deleted; exe size recorded.
