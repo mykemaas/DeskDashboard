@@ -19,11 +19,14 @@ Design and reasoning: [plan/05-kvm-agent.md](../plan/05-kvm-agent.md), [plan/11-
    - `README.txt`
    - `appsettings.json`: **this PC's** settings, with the Pi's IP address and this PC's token. Keep it to this PC.
 2. Unzip the whole folder anywhere (Downloads is fine).
-3. Double-click `KvmAgent.exe` and click **OK**. It:
-   - copies itself (and `ddstatus.exe`) to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`
-   - saves the settings as `%LOCALAPPDATA%\DeskDashboard\KvmAgent\appsettings.json` (an existing file is kept as `appsettings.json.bak`)
+3. Double-click `KvmAgent.exe`. The setup wizard shows this PC's name and checks that the panel can be reached, then **Install**:
+   - copies the agent (and `ddstatus.exe`) to `%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\`
+   - saves the settings as `%LOCALAPPDATA%\DeskDashboard\KvmAgent\appsettings.json` (an existing file is kept as `appsettings.json.bak`). If the agent is already installed for this PC, its settings are kept and only the package's address and token are taken.
    - registers a Task Scheduler task for your user, **"DeskDashboard KVM agent"**, that starts it at sign-in, keeps running on battery and restarts it if it stops. If Task Scheduler is blocked, it uses a Startup-folder shortcut instead.
-   - sends a test report to the Pi and starts the agent
+   - adds **DeskDashboard Agent** to the Start menu and to Windows' **Installed apps**
+   - sends a test report to the Pi, checks whether the KVM's devices are here, and starts the agent
+
+   Each step ticks off as it's done. If the test report doesn't get through, the wizard says what to check and offers **Try again**; the agent is installed either way and keeps trying. **Set up launchers** on the last page opens the agent on its Launchers page.
 4. Look for the monitor icon in the tray (it may be under the **^** arrow):
 
    | Icon | Means |
@@ -39,17 +42,17 @@ On a managed work PC, if endpoint protection or policy blocks the agent, ask IT 
 
 ### Update
 
-Download a fresh package (the KVM page shows the agent version that the Pi is serving) and double-click `KvmAgent.exe` again. It stops the running agent, replaces it, and starts the new one. Your launchers, panels and integration settings are untouched.
+The agent updates itself from the Pi: after `deploy.ps1` puts a newer agent on the Pi, each PC's agent offers it (a notification, **Update to …** in the tray menu, and Overview) within a few seconds of reconnecting, or within 3 hours. **Update now** downloads it from the Pi, checks it, installs it in place and restarts; settings, launchers and panels are kept, and it says **Updated to …** when it's back. An older build on the Pi is never offered. **About & logs › Check now** asks straight away.
+
+You can also download a fresh package and run it: the wizard updates the installed agent, keeping its settings.
 
 From a command prompt, `KvmAgent.exe install` does the same without the dialog; add `--config <path>` to use a different settings file, or `--no-start` to not start it.
 
 ### Uninstall
 
-```bat
-"%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\KvmAgent.exe" uninstall
-```
+**Settings › Uninstall the agent**, or Windows' **Installed apps › DeskDashboard Agent › Uninstall**. It removes the sign-in task (or shortcut), the Start menu entry and the installed exe, and puts Claude Code's settings back as they were. Your launchers, panels and settings are kept unless you tick **Also remove my settings, launchers and panels**.
 
-This removes the sign-in task (or shortcut) and the installed exe, and keeps your settings. Add `--remove-config` to delete the settings too.
+From a command prompt: `"%LOCALAPPDATA%\Programs\DeskDashboard\KvmAgent\KvmAgent.exe" uninstall` (add `--remove-config` to delete the settings too).
 
 ## Files on the PC
 

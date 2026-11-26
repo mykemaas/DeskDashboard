@@ -735,8 +735,12 @@ internal sealed class UnsavedDialog : AgentDialog
 /// <summary>Uninstall, with the choice to keep or remove the launchers, panels and settings.</summary>
 internal sealed class UninstallDialog : AgentDialog
 {
+    /// <summary>Remove the data too (true), keep it (false), or cancelled (null): for the standalone dialog from "Installed apps".</summary>
+    public bool? Choice { get; private set; }
+
     public UninstallDialog() : base("Uninstall the agent?", 460)
     {
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var data = new CheckBox { Content = "Also remove my settings, launchers and panels" };
         Body.Children.Add(new TextBlock
         {
@@ -744,8 +748,9 @@ internal sealed class UninstallDialog : AgentDialog
             Text = "The agent stops, its sign-in task and Start menu entry are removed, and its program folder is deleted. The panel stops hearing from this PC.",
         });
         Body.Children.Add(data);
+        Body.Children.Add(Ui.Caption("Claude Code's settings are put back as they were."));
         AddButton("Cancel", () => Close(null));
-        var go = AddButton("Uninstall", () => Close((bool?)(data.IsChecked == true)));
+        var go = AddButton("Uninstall", () => { Choice = data.IsChecked == true; Close((bool?)Choice); });
         Ui.Danger(go);
     }
 }

@@ -114,8 +114,15 @@ flowchart TD
 
 **As built:** [Diagnostics/AgentLog.cs](../../src/DeskDashboard.KvmAgent/Diagnostics/AgentLog.cs) (`AgentLog`, `AgentDiagnostics`; no UI), [Ui/AboutPage.cs](../../src/DeskDashboard.KvmAgent/Ui/AboutPage.cs). ([mockups](../agent-design/mockups/index.html) 03–06), each replacing its WinForms page; the shared dialogs (key recorder with sequences and Win combos, icon picker, app picker) built once.
 
-### 8.8 Setup wizard and uninstall
-- [ ] Replaces the install message boxes; live steps; failure guidance; Uninstall dialog.
+### 8.8 Setup wizard and uninstall 🚧
+- [x] The wizard replaces both install message boxes: **Welcome** (this PC's name and the panel from the package, the panel checked with the agent token before anything is installed; "Update the agent on this PC" when one is installed), **Install** (each step ticks off live: copy, settings, sign-in task, Start menu, Installed apps; then a test report with its time and the KVM devices present or not), **Done** ("Home is on the panel", the tray, the hotkey from the settings, **Set up launchers** which opens the agent on Launchers, handed to an agent that's already starting through a page-request file).
+- [x] Problems: the test report not getting through ("Installed, with one problem": check the panel is on and the network is Private; **Try again** / Finish anyway); the install failing (why, Try again); no settings (how to download the package, or **I have the settings file…** for the zip or its appsettings.json). The agent started without settings now shows that page instead of exiting silently.
+- [x] Already installed for this PC: the wizard keeps its settings (hotkey, devices, timing edited in Settings) and takes only the package's address and token, instead of the old installer's copying the package's settings over them.
+- [x] Uninstall: Windows' **Installed apps** lists DeskDashboard Agent (per-user Uninstall key, no admin) and its Uninstall opens the same dialog as Settings (`uninstall --ui`); uninstalling puts Claude Code's settings back (status line, cost-events entries, project relays) and removes the Installed apps entry.
+- [x] Tests: a headless open of the wizard with a package, without one, and with a package missing its token (1). The install itself was already covered; trying the wizard for real is part of 8.11.
+- [ ] Tried by hand: the wizard (from a downloaded package), and Uninstall from Installed apps.
+
+**As built:** [Ui/SetupWindow.cs](../../src/DeskDashboard.KvmAgent/Ui/SetupWindow.cs) (`SetupApp`, `SetupWindow`), `Installer.Install(…, step)` (reports each step), `Installer.RegisterUninstall`/`RestoreClaudeCode`, `Program.TestReportResult`. `KvmAgent.exe setup --snapshot file.png` renders the Welcome page without installing (development).
 
 ### 8.9 Notifications and self-update 🚧
 - [x] Notifications: switch failed (from the hotkey), panel unreachable for more than a minute, hotkey taken, update ready (once per version), "Updating to x…", "Updated to x" after the restart, update failed; never the same one twice within 10 minutes (`NotificationGate`). One action each (Update now, Open, Settings, Details).

@@ -36,11 +36,12 @@ public static class Installer
         return Directory.EnumerateFiles(dir, "*appsettings.json").FirstOrDefault();
     }
 
-    /// <summary>Installs or updates. Returns the steps done, for the message box or console.</summary>
     /// <summary>Installs or updates. <paramref name="keepConfig"/>: a self-update, which never replaces this PC's settings.</summary>
-    public static IReadOnlyList<string> Install(string? configPath, bool keepConfig = false)
+    /// <remarks>Each step is also reported as it's done (the setup wizard ticks them off).</remarks>
+    public static IReadOnlyList<string> Install(string? configPath, bool keepConfig = false, Action<string>? step = null)
     {
         var steps = new List<string>();
+        void Add(string s) { steps.Add(s); step?.Invoke(s); }
         var source = Environment.ProcessPath ?? throw new InvalidOperationException("Can't tell where this program is.");
         if (!keepConfig) configPath ??= PackageConfig();
         else configPath = null;
@@ -53,7 +54,7 @@ public static class Installer
         if (!IsInstalledCopy)
         {
             File.Copy(source, InstalledExe, overwrite: true);
-            steps.Add($"Copied the agent to {InstalledExe}");
+            Add($"Copied the agent to {InstalledExe}");
             // The Claude Code status line relay (Phase 5B), when the package has it. Claude Code may be running it right
             // now, so retry briefly; an old copy keeps working if it can't be replaced.
             var relay = Path.Combine(Path.GetDirectoryName(source)!, ClaudeConnector.RelayFileName);
@@ -63,7 +64,7 @@ public static class Installer
                 {
                     try { File.Copy(relay, Path.Combine(InstallDir, ClaudeConnector.RelayFileName), overwrite: true); break; }
                     catch (IOException) when (attempt < 10) { Thread.Sleep(100); }
-                    catch (IOException) { steps.Add("Couldn't update ddstatus.exe (in use); the old one keeps working"); break; }
+                    catch (IOException) { Add("Couldn't update ddstatus.exe (in use); the old one keeps working"); break; }
                 }
             }
         }
@@ -71,22 +72,24 @@ public static class Installer
         {
             if (File.Exists(InstalledConfig)) File.Copy(InstalledConfig, InstalledConfig + ".bak", overwrite: true);
             File.Copy(configPath, InstalledConfig, overwrite: true);
-            steps.Add($"Saved this PC's settings to {InstalledConfig}");
+            Add($"Saved this PC's settings to {InstalledConfig}");
         }
 
         try
         {
             RegisterTask();
             if (File.Exists(Shortcut)) File.Delete(Shortcut);
-            steps.Add($"Starts at sign-in (Task Scheduler: \"{TaskName}\")");
+            Add($"Starts at sign-in (Task Scheduler: \"{TaskName}\")");
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
             CreateShortcut(Shortcut);
-            steps.Add($"Starts at sign-in (Startup-folder shortcut; Task Scheduler said: {ex.Message})");
+            Add($"Starts at sign-in (Startup-folder shortcut; Task Scheduler said: {ex.Message})");
         }
-        try { CreateShortcut(StartMenuShortcut); steps.Add("Added \"DeskDashboard Agent\" to the Start menu"); }
+        try { CreateShortcut(StartMenuShortcut); Add("Added \"DeskDashboard Agent\" to the Start menu"); }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException) { }
+        try { RegisterUninstall(); Add("Listed in Windows' Installed apps"); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException) { }
         return steps;
     }
 
@@ -102,11 +105,46 @@ public static class Installer
         Process.Start(new ProcessStartInfo(InstalledExe) { WorkingDirectory = InstallDir, UseShellExecute = true })?.Dispose();
     }
 
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\DeskDashboardAgent";
+
+    /// <summary>"Installed apps" (per user, no admin): its Uninstall opens the agent's uninstall dialog.</summary>
+    private static void RegisterUninstall()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(UninstallKey);
+        key.SetValue("DisplayName", "DeskDashboard Agent");
+        key.SetValue("DisplayVersion", AgentCore.Version);
+        key.SetValue("Publisher", "DeskDashboard");
+        key.SetValue("DisplayIcon", InstalledExe);
+        key.SetValue("InstallLocation", InstallDir);
+        key.SetValue("UninstallString", $"\"{InstalledExe}\" uninstall --ui");
+        key.SetValue("QuietUninstallString", $"\"{InstalledExe}\" uninstall");
+        key.SetValue("NoModify", 1, Microsoft.Win32.RegistryValueKind.DWord);
+        key.SetValue("NoRepair", 1, Microsoft.Win32.RegistryValueKind.DWord);
+        if (File.Exists(InstalledExe)) key.SetValue("EstimatedSize", (int)(new FileInfo(InstalledExe).Length / 1024), Microsoft.Win32.RegistryValueKind.DWord);
+    }
+
+    /// <summary>Claude Code's settings back as they were before Connect (status line, cost events, project relays).</summary>
+    private static string? RestoreClaudeCode()
+    {
+        try
+        {
+            using var store = new IntegrationSettingsStore(ConfigDir, watch: false);
+            if (!store.Current.Claude.Connected) return null;
+            var r = new ClaudeConnector().Disconnect(store.Current.Claude);
+            if (r.Ok) store.Update(s => s with { Claude = r.Settings });
+            return r.Ok ? "Put Claude Code's settings back as they were" : r.Message;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>Removes the task, the shortcut and (unless it's this process) the installed exe. Keeps the config unless asked.</summary>
     public static IReadOnlyList<string> Uninstall(bool removeConfig, bool fromRunningAgent = false)
     {
         var steps = new List<string>();
         if (!fromRunningAgent) StopRunning(); // stopping the task would end the agent asking for this
+        if (RestoreClaudeCode() is { } claude) steps.Add(claude);
+        try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
 
         try
         {

@@ -144,6 +144,30 @@ public sealed class AgentUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public void The_setup_wizard_opens_with_a_package_and_without_one()
+    {
+        var config = Path.Combine(_dir, "appsettings.json");
+        File.WriteAllText(config, """{ "Agent": { "MachineId": "work", "DisplayName": "Work", "DashboardUrl": "http://127.0.0.1:9", "Token": "t0k" } }""");
+        var welcome = new SetupWindow(config);
+        welcome.Show();
+        Pump();
+        Assert.False(welcome.Installed);
+        welcome.Close();
+
+        var none = new SetupWindow(null); // started without settings: how to get them
+        none.Show();
+        Pump();
+        none.Close();
+
+        var partial = Path.Combine(_dir, "partial.json");
+        File.WriteAllText(partial, """{ "Agent": { "MachineId": "work" } }""");
+        var noToken = new SetupWindow(partial);
+        noToken.Show();
+        Pump();
+        noToken.Close();
+    }
+
+    [AvaloniaFact]
     public void Launchers_survive_emptying_and_refilling()
     {
         using var store = new LauncherStore(_dir, watch: false);

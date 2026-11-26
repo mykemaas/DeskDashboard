@@ -68,6 +68,9 @@ public interface IAgentUiHost
     /// <summary>Agent:ShowTrayIcon. Off: the window opens from the Start menu entry (a second launch).</summary>
     bool ShowTrayIcon { get; }
 
+    /// <summary>The page a second launch asked for (<c>--open launchers</c>), once; null for the default.</summary>
+    string? TakeOpenPage();
+
     /// <summary>Raised (any thread) when another launch asks for the window.</summary>
     event EventHandler? OpenRequested;
 
@@ -199,7 +202,7 @@ internal sealed class AgentTray
         _icon.Clicked += (_, _) => _clicks.Click();
         TrayIcon.SetIcons(app, [_icon]);
         host.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
-        host.OpenRequested += (_, _) => Dispatcher.UIThread.Post(() => OpenWindow());
+        host.OpenRequested += (_, _) => Dispatcher.UIThread.Post(() => OpenWindow(host.TakeOpenPage() ?? "overview"));
         host.Noticed += (_, n) => Dispatcher.UIThread.Post(() => (_notices ??= new NoticeWindow(Act)).Show(n));
         _update.Click += (_, _) => _ = UpdateNowAsync();
         if (host.Update is { } update) update.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);

@@ -139,7 +139,10 @@ internal sealed class AgentSettingsController(
     /// <summary>Validation messages without the config-file prefix ("Agent:Token is missing" → "Token is missing").</summary>
     private static string Plain(string problem) => problem.Replace("Agent:", "", StringComparison.Ordinal);
 
-    public async Task<ConnectionCheck> CheckConnectionAsync(string url, string token)
+    public Task<ConnectionCheck> CheckConnectionAsync(string url, string token) => Check(url, token);
+
+    /// <summary>Address and token against the panel (an agent-token endpoint: 200 proves both). Also the setup wizard's check.</summary>
+    public static async Task<ConnectionCheck> Check(string url, string token)
     {
         if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new(false, "The address should look like http://192.168.1.132.");

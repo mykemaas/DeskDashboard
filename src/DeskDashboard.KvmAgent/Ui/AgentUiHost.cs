@@ -27,6 +27,26 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
 
     public event EventHandler? OpenRequested;
 
+    private static string PageRequestPath => Path.Combine(Installer.ConfigDir, "open-page.txt");
+
+    /// <summary>A second launch with <c>--open page</c> leaves the page here for the running agent.</summary>
+    public static void RequestPage(string page)
+    {
+        try { File.WriteAllText(PageRequestPath, page); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    public string? TakeOpenPage()
+    {
+        try
+        {
+            if (!File.Exists(PageRequestPath)) return null;
+            var page = File.ReadAllText(PageRequestPath).Trim();
+            File.Delete(PageRequestPath);
+            return page.Length > 0 ? page : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     /// <summary>Another launch of the agent asked for the window (any thread).</summary>
     public void RequestOpen() => OpenRequested?.Invoke(this, EventArgs.Empty);
 

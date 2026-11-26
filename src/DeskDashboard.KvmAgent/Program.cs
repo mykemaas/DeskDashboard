@@ -35,7 +35,7 @@ public static class Program
         if (command == "run" && args.Length == 0 && !Installer.IsInstalledCopy && Installer.PackageConfig() is not null)
             return InstallInteractive();
 
-        if (command != "run") ConsoleOutput.Attach();
+        if (command is not ("run" or "setup") && !args.Contains("--ui")) ConsoleOutput.Attach();
         try
         {
             return command switch
@@ -49,6 +49,8 @@ public static class Program
                 "release-keys" => ReleaseKeys(),
                 "install" => InstallCli(configPath, start: !args.Contains("--no-start"), keepConfig: args.Contains("--keep-config"),
                     after: int.TryParse(Opt("--after"), out var oldAgent) ? oldAgent : null, updated: Opt("--updated")),
+                "uninstall" when args.Contains("--ui") => SetupApp.Run(SetupMode.Uninstall, null),
+                "setup" => SetupApp.Run(SetupMode.Install, Opt("--config") ?? Installer.InstalledConfig, snapshot: Opt("--snapshot")), // development
                 "uninstall" => UninstallCli(args.Contains("--remove-config")),
                 "launchers" => ListLaunchers(configPath, Opt("--icons")),
                 "editor" => OpenEditorStandalone(configPath, Positional(args) == "panels"),
@@ -118,6 +120,7 @@ public static class Program
         if (!first)
         {
             // Already running for this user (the Start menu entry, or a second double-click): ask it to open its window.
+            if (openPage is not null) AgentUiHost.RequestPage(openPage); // "Set up launchers" from the wizard
             if (EventWaitHandle.TryOpenExisting(OpenEventName, out var running)) using (running) running.Set();
             return 0;
         }
@@ -129,7 +132,9 @@ public static class Program
         if (options is null)
         {
             logger.LogError("No config found. Tried: {Paths}", string.Join("; ", tried));
-            return 2;
+            // Started without settings (copied without its package, or the settings deleted): say how to get them.
+            single.ReleaseMutex();
+            return SetupApp.Run(SetupMode.Install, null);
         }
         if (options.Validate() is { Count: > 0 } problems)
         {
@@ -586,7 +591,10 @@ public static class Program
         return 0;
     }).GetAwaiter().GetResult();
 
-    private static int InstallInteractive()
+    private static int InstallInteractive() => SetupApp.Run(SetupMode.Install, Installer.PackageConfig());
+
+    /// <summary>The message boxes the setup wizard (Phase 8.8) replaced; kept until WinForms goes (8.10).</summary>
+    private static int InstallWithMessageBoxes()
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         var config = Installer.PackageConfig()!;
@@ -647,9 +655,19 @@ public static class Program
         return 0;
     }
 
-    /// <summary>One report with the installed config, so the install says whether the Pi is reachable.</summary>
-    private static string TestReport()
+    private static string TestReport() => TestReportResult().Text;
+
+    /// <summary>One report with the installed config, so the install says whether the Pi is reachable (the CLI and the setup wizard).</summary>
+    internal static (bool Ok, string Text, TimeSpan Took) TestReportResult()
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var text = TestReportText(out var ok);
+        return (ok, text, watch.Elapsed);
+    }
+
+    private static string TestReportText(out bool ok)
+    {
+        ok = false;
         try
         {
             var (options, _, _) = AgentOptions.Load(Installer.InstalledConfig);
@@ -658,8 +676,9 @@ public static class Program
             using var pi = new PiClient(options);
             var report = new KvmReport(options.MachineId, string.IsNullOrWhiteSpace(options.DisplayName) ? options.MachineId : options.DisplayName,
                 presence.KeyboardPresent, presence.MousePresent, DisplayOn: true, DateTimeOffset.Now, ReportReason.Startup, AgentCore.Version);
-            var (ok, status, _) = pi.ReportAsync(report, CancellationToken.None).GetAwaiter().GetResult();
-            return ok ? $"Test report reached the Pi ({status})" : $"Test report didn't get through ({status}); the agent keeps retrying";
+            var (sent, status, _) = pi.ReportAsync(report, CancellationToken.None).GetAwaiter().GetResult();
+            ok = sent;
+            return sent ? $"Test report reached the Pi ({status})" : $"Test report didn't get through ({status}); the agent keeps retrying";
         }
         catch (Exception ex)
         {
