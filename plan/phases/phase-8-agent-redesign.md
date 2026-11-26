@@ -145,7 +145,11 @@ flowchart TD
 - [ ] Tried by hand on Home: the hotkey, a KVM switch (USB arrival/removal), display off and on, sleep.
 
 ### 8.11 On both PCs: exit test
-- [ ] Install with the wizard on Home and Work; edit every former hand-edited setting in the window; publish an update on the Pi and install it with one click on each.
+- [x] Home: updates from the Pi with one click (four times, 2026-11-26); rename, launchers, panels and integrations edited in the window.
+- [ ] **Work:** download Work's package from the admin site's KVM page, run it, go through the wizard (it updates the old agent in place, keeping its settings).
+- [ ] **Both:** in Settings, change the hotkey and Reset it, check the KVM devices list (Find devices on one), toggle the tray icon off and back (Start menu entry), change a timing value and Restart; the connection check.
+- [ ] **Both:** deploy a newer build to the Pi and take it with **Update now** on each.
+- [ ] **Home:** the hotkey, a KVM switch, display off and on, and sleep still reported after WinForms went (8.10).
 
 ## Results
 
@@ -164,9 +168,9 @@ flowchart TD
 
 | Doc | What changes |
 |---|---|
-| [05-kvm-agent.md](../05-kvm-agent.md) | UI as built; self-update |
-| [agent-design/README.md](../agent-design/README.md) | Status: built; differences from the mockups |
-| [docs/agent-install.md](../../docs/agent-install.md) | The wizard, Settings, updates |
-| [10-web-admin.md](../10-web-admin.md) | Package version and the agent download endpoint |
-| [08-risks-and-open-questions.md](../08-risks-and-open-questions.md) | Decisions |
-| [07-roadmap.md](../07-roadmap.md) | Tick Phase 8 |
+| [05-kvm-agent.md](../05-kvm-agent.md) | ✅ UI as built; install, self-update, uninstall |
+| [agent-design/README.md](../agent-design/README.md) | ✅ Status: built; § As built lists the differences from the mockups |
+| [docs/agent-install.md](../../docs/agent-install.md) | ✅ The wizard, Settings, updates, uninstall, tray |
+| [10-web-admin.md](../10-web-admin.md) | ✅ The agent-token endpoints (package info and download, rename) |
+| [08-risks-and-open-questions.md](../08-risks-and-open-questions.md) | ✅ Decisions changed while building |
+| [07-roadmap.md](../07-roadmap.md) | Tick Phase 8 (after the exit test) |
