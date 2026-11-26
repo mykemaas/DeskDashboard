@@ -24,6 +24,8 @@ using ToolTip = Avalonia.Controls.ToolTip;
 using FontFamily = Avalonia.Media.FontFamily;
 using Size = Avalonia.Size;
 
+using DeskDashboard.KvmAgent.Settings;
+
 namespace DeskDashboard.KvmAgent.Ui;
 
 /// <summary>What the UI needs from the running agent (Program wires it). Callable from the UI thread.</summary>
@@ -47,8 +49,20 @@ public interface IAgentUiHost
     /// <summary>The existing editor (WinForms) on a page: "launchers", "panels", "integrations". Until those pages are ported.</summary>
     void OpenEditor(string page);
 
+    /// <summary>The Settings page's view of the agent (Phase 8.3); null until the agent has started.</summary>
+    IAgentSettings? Settings { get; }
+
+    /// <summary>Agent:ShowTrayIcon. Off: the window opens from the Start menu entry (a second launch).</summary>
+    bool ShowTrayIcon { get; }
+
+    /// <summary>Raised (any thread) when another launch asks for the window.</summary>
+    event EventHandler? OpenRequested;
+
     /// <summary>Open the window as soon as the app starts (<c>run --open</c>).</summary>
     bool OpenOnStart { get; }
+
+    /// <summary>The page <c>run --open page</c> opens ("settings"); "overview" by default.</summary>
+    string OpenPage { get; }
 
     /// <summary>Development: render the opened window to this PNG after 3 s (<c>run --snapshot</c>).</summary>
     string? SnapshotPath { get; }
@@ -97,7 +111,7 @@ public sealed class AgentApp(IAgentUiHost host) : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         _tray = new AgentTray(this, host);
-        if (host.OpenOnStart) _tray.OpenWindow();
+        if (host.OpenOnStart) _tray.OpenWindow(host.OpenPage);
         if (host.SnapshotPath is { } png)
             DispatcherTimer.RunOnce(() => _tray.Snapshot(png), TimeSpan.FromSeconds(3));
         base.OnFrameworkInitializationCompleted();
@@ -146,6 +160,7 @@ internal sealed class AgentTray
         _icon.Clicked += (_, _) => _clicks.Click();
         TrayIcon.SetIcons(app, [_icon]);
         host.Changed += (_, _) => Dispatcher.UIThread.Post(Refresh);
+        host.OpenRequested += (_, _) => Dispatcher.UIThread.Post(() => OpenWindow());
         Refresh();
     }
 
@@ -162,6 +177,7 @@ internal sealed class AgentTray
         if (!_icons.TryGetValue(s.Tray, out var icon)) _icons[s.Tray] = icon = new WindowIcon(_host.TrayIcon(s.Tray));
         _icon.Icon = icon;
         _icon.ToolTipText = s.Tooltip;
+        _icon.IsVisible = _host.ShowTrayIcon;
         _switch.Header = s.OtherPc is { } o ? $"Switch to {o.Name}    ({s.Hotkey})" : "Switch KVM";
         _switch.IsEnabled = s.CanSwitch;
         _flyout?.Update(s);
@@ -185,6 +201,17 @@ internal sealed class AgentTray
     public void Snapshot(string path)
     {
         if (_window is not { } w) return;
+        Render(w, path);
+        // A long page: also its end, as path-end.png.
+        if (Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<ScrollViewer>(w.PageContent) is { } scroll && scroll.Extent.Height > scroll.Viewport.Height)
+        {
+            scroll.ScrollToEnd();
+            DispatcherTimer.RunOnce(() => Render(w, Path.ChangeExtension(path, null) + "-end.png"), TimeSpan.FromMilliseconds(500));
+        }
+    }
+
+    private static void Render(Window w, string path)
+    {
         var size = new PixelSize((int)w.Bounds.Width, (int)w.Bounds.Height);
         using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96, 96));
         bitmap.Render(w);
@@ -327,6 +354,7 @@ internal sealed class MainWindow : Window
     private readonly ListBox _nav = new() { Width = 220, Margin = new Thickness(8) };
     private readonly ContentControl _page = new() { Margin = new Thickness(28, 20, 28, 20) };
     private readonly OverviewPage _overview;
+    private SettingsPage? _settings;
     private static readonly (string Id, string Label)[] Pages =
     [
         ("overview", "Overview"), ("launchers", "Launchers"), ("panels", "Panels"),
@@ -359,10 +387,17 @@ internal sealed class MainWindow : Window
         Navigate("overview");
     }
 
+    /// <summary>The page's content inside its scroll viewer (development snapshots).</summary>
+    public Control PageContent => _page;
+
     public void Navigate(string page) =>
         _nav.SelectedItem = _nav.Items.OfType<ListBoxItem>().FirstOrDefault(i => (string?)i.Tag == page) ?? _nav.Items[0];
 
-    public void Update(AgentStatus s) => _overview.Update(s);
+    public void Update(AgentStatus s)
+    {
+        _overview.Update(s);
+        _settings?.UpdateStatus(s);
+    }
 
     private void Show(string page)
     {
@@ -371,8 +406,8 @@ internal sealed class MainWindow : Window
             "overview" => _overview,
             "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label,
                 "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
-            "settings" => Ui.MovingPage("Settings", "Settings are being built (Phase 8.3). Until then, the agent's settings are in appsettings.json.",
-                "Open config folder", _host.OpenConfigFolder),
+            "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),
+            "settings" => Ui.MovingPage("Settings", "The agent is still starting.", "Open config folder", _host.OpenConfigFolder),
             _ => Ui.MovingPage("About & logs", $"DeskDashboard Agent {AgentCore.Version}. The log viewer arrives in Phase 8.7.", "Open log", _host.OpenLog),
         };
         if (page == "overview") _overview.Update(_host.Status());
@@ -482,7 +517,7 @@ internal static class Ui
         return b;
     }
 
-    private static Border Card(Control child)
+    public static Border Card(Control child)
     {
         var b = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 12), BorderThickness = new Thickness(1), Child = child };
         b.Bind(Border.BackgroundProperty, b.GetResourceObservable("AgentCardBrush"));
@@ -503,19 +538,62 @@ internal static class Ui
         return Card(dock);
     }
 
+    public static Color ToneColor(StatusTone tone) => tone switch
+    {
+        StatusTone.Ok => Color.Parse("#6CCB5F"), StatusTone.Warn => Color.Parse("#FCE100"), StatusTone.Bad => Color.Parse("#FF99A4"),
+        StatusTone.Info => Color.Parse("#99EBFF"), _ => Color.Parse("#8B8B8B"),
+    };
+
     public static Border Pill(string text, StatusTone tone)
     {
-        var color = tone switch
+        var pill = new Border { CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center };
+        SetPill(pill, text, tone);
+        return pill;
+    }
+
+    public static void SetPill(Border pill, string text, StatusTone tone)
+    {
+        var color = ToneColor(tone);
+        pill.Background = new SolidColorBrush(color, 0.18);
+        pill.Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(color) };
+    }
+
+    /// <summary>A recessed area under a setting (the device list, a result).</summary>
+    public static Border Inset(Control child)
+    {
+        var b = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(16, 10), Margin = new Thickness(0, 0, 0, 4), Child = child };
+        b.Bind(Border.BackgroundProperty, b.GetResourceObservable("AgentCard2Brush"));
+        return b;
+    }
+
+    public static TextBlock GlyphText(string glyph, double size) =>
+        new() { Text = glyph, FontFamily = Glyph.Font, FontSize = size, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>"Ctrl+Alt+Win+K" as key caps.</summary>
+    public static Control KeyChips(string keys)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var parts = keys.Split('+');
+        for (var i = 0; i < parts.Length; i++)
         {
-            StatusTone.Ok => Color.Parse("#6CCB5F"), StatusTone.Warn => Color.Parse("#FCE100"), StatusTone.Bad => Color.Parse("#FF99A4"),
-            StatusTone.Info => Color.Parse("#99EBFF"), _ => Color.Parse("#8B8B8B"),
-        };
-        return new Border
-        {
-            CornerRadius = new CornerRadius(11), Padding = new Thickness(8, 2), VerticalAlignment = VerticalAlignment.Center,
-            Background = new SolidColorBrush(color, 0.18),
-            Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = new SolidColorBrush(color) },
-        };
+            if (i > 0) row.Children.Add(new TextBlock { Text = "+", Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center });
+            var cap = new Border
+            {
+                CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1, 1, 1, 2), Padding = new Thickness(7, 1), MinWidth = 24,
+                Child = new TextBlock { Text = parts[i], FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
+            };
+            cap.Bind(Border.BackgroundProperty, cap.GetResourceObservable("AgentCardBrush"));
+            cap.Bind(Border.BorderBrushProperty, cap.GetResourceObservable("AgentStrokeBrush"));
+            row.Children.Add(cap);
+        }
+        return row;
+    }
+
+    /// <summary>A destructive action's button (Uninstall).</summary>
+    public static void Danger(Button b)
+    {
+        b.Background = new SolidColorBrush(Color.Parse("#C42B1C"));
+        b.Foreground = Brushes.White;
     }
 
     /// <summary>A PC card: filled with the accent when it has the keyboard, outlined otherwise (as the panel's KVM buttons).</summary>

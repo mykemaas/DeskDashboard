@@ -1,5 +1,7 @@
 using System.Diagnostics;
 
+using DeskDashboard.KvmAgent.Settings;
+
 namespace DeskDashboard.KvmAgent.Ui;
 
 /// <summary>The running agent as the UI sees it: Program sets the delegates; the UI calls them on its thread.</summary>
@@ -13,9 +15,17 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
     public Func<int, Task> SetVolume { get; set; } = _ => Task.CompletedTask;
     public Action<string> OpenEditor { get; set; } = _ => { };
     public string ConfigFolder { get; set; } = "";
+    public IAgentSettings? Settings { get; set; }
+    public bool ShowTrayIcon => options.ShowTrayIcon;
+
+    public event EventHandler? OpenRequested;
+
+    /// <summary>Another launch of the agent asked for the window (any thread).</summary>
+    public void RequestOpen() => OpenRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary><c>run --open</c>: open the window at start. <c>run --snapshot file.png</c>: also render it to a PNG after 3 s (development).</summary>
     public bool OpenOnStart { get; set; }
+    public string OpenPage { get; set; } = "overview";
     public string? SnapshotPath { get; set; }
 
     public event EventHandler? Changed;

@@ -20,6 +20,9 @@ public static class Installer
     public static string InstalledConfig => Path.Combine(ConfigDir, "appsettings.json");
     private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DeskDashboard KVM agent.lnk");
 
+    /// <summary>The Start menu entry: opens the agent's window (a second launch signals the running agent), the way back when the tray icon is hidden.</summary>
+    public static string StartMenuShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "DeskDashboard Agent.lnk");
+
     /// <summary>True when this process is the installed copy.</summary>
     public static bool IsInstalledCopy =>
         Environment.ProcessPath is { } p && string.Equals(Path.GetFullPath(p), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase);
@@ -77,9 +80,11 @@ public static class Installer
         }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidCastException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
         {
-            CreateShortcut();
+            CreateShortcut(Shortcut);
             steps.Add($"Starts at sign-in (Startup-folder shortcut; Task Scheduler said: {ex.Message})");
         }
+        try { CreateShortcut(StartMenuShortcut); steps.Add("Added \"DeskDashboard Agent\" to the Start menu"); }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException) { }
         return steps;
     }
 
@@ -96,10 +101,11 @@ public static class Installer
     }
 
     /// <summary>Removes the task, the shortcut and (unless it's this process) the installed exe. Keeps the config unless asked.</summary>
-    public static IReadOnlyList<string> Uninstall(bool removeConfig)
+    public static IReadOnlyList<string> Uninstall(bool removeConfig, bool fromRunningAgent = false)
     {
         var steps = new List<string>();
-        StopRunning();
+        if (!fromRunningAgent) StopRunning(); // stopping the task would end the agent asking for this
+
         try
         {
             dynamic service = Service();
@@ -108,18 +114,53 @@ public static class Installer
         }
         catch (Exception ex) when (IsComMiss(ex)) { }
         if (File.Exists(Shortcut)) { File.Delete(Shortcut); steps.Add("Removed the Startup shortcut"); }
+        if (File.Exists(StartMenuShortcut)) { File.Delete(StartMenuShortcut); steps.Add("Removed the Start menu entry"); }
         if (IsInstalledCopy)
         {
-            steps.Add($"Delete {InstallDir} by hand (this program is running from it)");
+            DeleteAfterExit(InstallDir);
+            steps.Add($"{InstallDir} is removed a few seconds after the agent exits");
         }
         else if (Directory.Exists(InstallDir))
         {
             steps.Add(DeleteWithRetry(InstallDir) ? $"Removed {InstallDir}" : $"Couldn't remove {InstallDir} yet (in use); delete it later");
         }
-        if (removeConfig && Directory.Exists(ConfigDir))
+        if (removeConfig && Directory.Exists(ConfigDir) && IsInstalledCopy)
+        {
+            DeleteAfterExit(ConfigDir); // the running agent's log is in it
+            steps.Add($"{ConfigDir} is removed a few seconds after the agent exits");
+        }
+        else if (removeConfig && Directory.Exists(ConfigDir))
             steps.Add(DeleteWithRetry(ConfigDir) ? $"Removed {ConfigDir}" : $"Couldn't remove {ConfigDir} yet (in use)");
         return steps;
     }
+
+    /// <summary>
+    /// Whether the agent starts at sign-in: its task is enabled (or the Startup shortcut exists). Null when neither
+    /// exists (not installed, or installed by hand).
+    /// </summary>
+    public static bool? StartsAtSignIn
+    {
+        get
+        {
+            try { if (FindTask() is { } task) return (bool)task.Enabled; }
+            catch (Exception ex) when (IsComMiss(ex) || ex is Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { }
+            return File.Exists(Shortcut) ? true : null;
+        }
+    }
+
+    /// <summary>Turns starting at sign-in on or off: enables or disables the task (registering it if it's missing).</summary>
+    public static void SetStartsAtSignIn(bool on)
+    {
+        dynamic? task = FindTask();
+        if (task is not null) task.Enabled = on;
+        else if (on) RegisterTask();
+        if (!on && File.Exists(Shortcut)) File.Delete(Shortcut);
+    }
+
+    /// <summary>The running exe can't delete its own folder: a hidden cmd waits a few seconds, then removes it.</summary>
+    private static void DeleteAfterExit(string dir) =>
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 4 127.0.0.1 > nul & rmdir /s /q \"{dir}\"")
+        { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden })?.Dispose();
 
     /// <summary>A just-stopped agent can hold its folder for a moment: try for about two seconds.</summary>
     private static bool DeleteWithRetry(string dir)
@@ -199,14 +240,14 @@ public static class Installer
         service.GetFolder("\\").RegisterTaskDefinition(TaskName, definition, TASK_CREATE_OR_UPDATE, null, null, TASK_LOGON_INTERACTIVE_TOKEN);
     }
 
-    private static void CreateShortcut()
+    private static void CreateShortcut(string path)
     {
         var type = Type.GetTypeFromProgID("WScript.Shell") ?? throw new COMException("Can't create a shortcut.");
         dynamic shell = Activator.CreateInstance(type)!;
-        dynamic link = shell.CreateShortcut(Shortcut);
+        dynamic link = shell.CreateShortcut(path);
         link.TargetPath = InstalledExe;
         link.WorkingDirectory = InstallDir;
-        link.Description = "DeskDashboard KVM agent";
+        link.Description = "DeskDashboard Agent: the KVM switch, launchers and context panels";
         link.Save();
     }
 }

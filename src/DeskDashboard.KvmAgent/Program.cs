@@ -9,6 +9,7 @@ using DeskDashboard.KvmAgent.Launchers;
 using DeskDashboard.KvmAgent.Panels;
 using Microsoft.Extensions.Logging;
 
+using DeskDashboard.KvmAgent.Settings;
 using DeskDashboard.KvmAgent.Ui;
 
 namespace DeskDashboard.KvmAgent;
@@ -20,6 +21,7 @@ namespace DeskDashboard.KvmAgent;
 public static class Program
 {
     private const string MutexName = @"Local\DeskDashboard.KvmAgent";
+    private const string OpenEventName = @"Local\DeskDashboard.KvmAgent.Open";
 
     [STAThread]
     public static int Main(string[] args)
@@ -38,7 +40,8 @@ public static class Program
         {
             return command switch
             {
-                "run" => Run(configPath, open: args.Contains("--open"), snapshot: Opt("--snapshot")),
+                "run" => Run(configPath, open: args.Contains("--open"), snapshot: Opt("--snapshot"), after: int.TryParse(Opt("--after"), out var pid) ? pid : null,
+                    openPage: Opt("--open") is { } p && !p.StartsWith("--", StringComparison.Ordinal) ? p : null),
                 "list" => List(),
                 "discover" => Discover(int.Parse(Opt("--rounds") ?? "1"), int.Parse(Opt("--settle") ?? "4")),
                 "test" => Test(configPath).GetAwaiter().GetResult(),
@@ -102,10 +105,22 @@ public static class Program
 
     // ---- run -------------------------------------------------------------------------------------------------
 
-    private static int Run(string? configPath, bool open = false, string? snapshot = null)
+    private static int Run(string? configPath, bool open = false, string? snapshot = null, int? after = null, string? openPage = null)
     {
+        // A restart (Settings): the old agent is exiting; wait for it so the mutex is free.
+        if (after is { } oldPid)
+        {
+            try { using var old = System.Diagnostics.Process.GetProcessById(oldPid); old.WaitForExit(15_000); }
+            catch (ArgumentException) { } // already gone
+        }
         using var single = new Mutex(initiallyOwned: true, MutexName, out var first);
-        if (!first) return 0; // already running for this user
+        if (!first)
+        {
+            // Already running for this user (the Start menu entry, or a second double-click): ask it to open its window.
+            if (EventWaitHandle.TryOpenExisting(OpenEventName, out var running)) using (running) running.Set();
+            return 0;
+        }
+        using var openRequests = new EventWaitHandle(false, EventResetMode.AutoReset, OpenEventName);
 
         var logs = new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, console: false);
         var logger = logs.CreateLogger("KvmAgent");
@@ -179,7 +194,6 @@ public static class Program
         var ui = new AgentUiHost(options);
         void RefreshTray() => ui.RaiseChanged();
 
-        var hotkey = Hotkey.Parse(options.ToggleHotkey);
 
         void ReleaseStuckKeys(string why)
         {
@@ -192,7 +206,7 @@ public static class Program
             try
             {
                 // Switch only once the hotkey's keys are up, so this PC sees their key-ups before the keyboard moves away.
-                var waited = await KeyboardState.WaitForReleaseAsync(hotkey?.Key ?? Keys.None, TimeSpan.FromSeconds(3));
+                var waited = await KeyboardState.WaitForReleaseAsync(Hotkey.Parse(options.ToggleHotkey)?.Key ?? Keys.None, TimeSpan.FromSeconds(3));
                 ReleaseStuckKeys("before switching"); // anything still down after 3 s
                 logger.LogInformation("Switch: asking the Pi to switch the KVM (keys released after {Ms:0} ms)", waited.TotalMilliseconds);
                 var r = await pi.ToggleAsync(CancellationToken.None);
@@ -243,15 +257,11 @@ public static class Program
             ReleaseStuckKeys("keyboard arrived");
         });
 
-        if (hotkey is { } hk)
-        {
-            if (!window.RegisterHotkey(hk, Toggle))
-                logger.LogWarning("Hotkey {Hotkey} is taken by another app; switch from the tray icon instead", options.ToggleHotkey);
-        }
-        else
-        {
-            logger.LogWarning("Agent:ToggleHotkey '{Hotkey}' isn't a valid hotkey (e.g. Ctrl+Alt+Win+K)", options.ToggleHotkey);
-        }
+        // Settings (Phase 8.3): saved to the config and applied live; it owns the hotkey's registration.
+        var settings = new AgentSettingsController(options, path!, window, Toggle, core, RefreshTray, AgentApp.Shutdown, logger);
+        settings.ApplyHotkey();
+        ui.Settings = settings;
+        ThreadPool.RegisterWaitForSingleObject(openRequests, (_, _) => ui.RequestOpen(), null, Timeout.Infinite, executeOnlyOnce: false);
 
         pi.StateReceived += (_, _) => RefreshTray();
         pi.ConnectionChanged += (_, _) => RefreshTray();
@@ -277,6 +287,7 @@ public static class Program
 
         // Avalonia owns this thread's message loop from here; it also services the hidden window, the hook and the old editor.
         ui.OpenOnStart = open || snapshot is not null;
+        ui.OpenPage = openPage ?? "overview";
         ui.SnapshotPath = snapshot;
         AgentApp.Run(ui, []);
         core.DisposeAsync().AsTask().GetAwaiter().GetResult();

@@ -62,9 +62,9 @@ This removes the sign-in task (or shortcut) and the installed exe, and keeps you
 | `…\KvmAgent\integrations.json` | Slack and Claude Code settings |
 | `…\KvmAgent\logs\` | Rolling log files |
 
-The tray menu has **Open config folder** and **View log**.
+**Settings** in the agent's window (double-click the tray icon) changes everything in `appsettings.json`: the panel's address and token (checked against the panel before saving, or imported from a downloaded package), this PC's name, the hotkey (click it and press the new keys; **Reset** goes back to the default), the KVM devices (**Find devices…**), starting at sign-in, the tray icon, and the timing. Each change is saved at once, with the previous file kept as `appsettings.json.bak`. The hotkey, devices, name and tray icon apply straight away; a new address or token restarts the agent; timing applies at the next restart (**Restart the agent** is next to it). **Settings file › Open folder** opens the folder.
 
-The agent looks for `appsettings.json` in `%LOCALAPPDATA%\DeskDashboard\KvmAgent`, then `%ProgramData%\DeskDashboard\KvmAgent`, then next to the exe. Its `Agent` section:
+You can still edit the file by hand while the agent is stopped. The agent looks for `appsettings.json` in `%LOCALAPPDATA%\DeskDashboard\KvmAgent`, then `%ProgramData%\DeskDashboard\KvmAgent`, then next to the exe. Its `Agent` section:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -76,14 +76,14 @@ The agent looks for `appsettings.json` in `%LOCALAPPDATA%\DeskDashboard\KvmAgent
 | `PollSeconds` | `5` | |
 | `DebounceMilliseconds` | `1000` | Wait after a USB change before checking |
 | `ToggleHotkey` | `Ctrl+Alt+Win+K` | |
-| `ShowTrayIcon` | `true` | |
+| `ShowTrayIcon` | `true` | Off: open the agent from the Start menu's **DeskDashboard Agent** (starting it again while it runs opens its window) |
 | `Devices` | KVM hub, receiver, keyboard | USB devices (`Role`, `Vid`, `Pid`) that mean "the KVM is on this PC". Present if **any** is present. |
 
-The package ships the matchers found on this setup: `05E3:0610` (the KVM's USB 2 hub), `046D:C52B` (a Logitech Unifying receiver) and `1A2C:4324` (the keyboard). If you change the keyboard or receiver, run `discover` (below) and paste its output into `Devices`.
+The package ships the matchers found on this setup: `05E3:0610` (the KVM's USB 2 hub), `046D:C52B` (a Logitech Unifying receiver) and `1A2C:4324` (the keyboard). If you change the keyboard or receiver, use **Settings › KVM devices › Find devices…**: switch the KVM away and back when it asks, and it lists what moved. The device list there shows whether each one is present right now. (`discover`, below, does the same from the command line.)
 
 ## Tray menu
 
-**Switch KVM** · **Launchers & Panels…** · **Release stuck keys** · **Send test report** · **Open config folder** · **View log** · **Exit**
+Left-click: a status flyout (both PCs, Switch, volume, Slack and Claude Code at a glance). Double-click: the agent's window. Right-click: **Switch to …** (with the hotkey) · **Open DeskDashboard Agent** · **Release stuck keys** · **Send test report** · **Open log** · **Exit**
 
 ## Command line
 
@@ -164,8 +164,8 @@ Things to know:
 | Symptom | Check |
 |---|---|
 | Red tray icon | The Pi's IP in `DashboardUrl`; the Pi is up (`http://<pi-ip>/api/v1/health`); the network is **Private** in Windows. `KvmAgent.exe test` shows the Pi's answer. |
-| Amber icon, or the panel doesn't know which PC is selected | The `Devices` matchers. Run `list` on each PC, or `discover`. |
-| Hotkey does nothing | Another app has Ctrl+Alt+Win+K; change `ToggleHotkey`. Check the log. |
+| Amber icon, or the panel doesn't know which PC is selected | The KVM devices: **Settings › KVM devices** shows which are present; **Find devices…** finds them again. |
+| Hotkey does nothing | **Settings › Switch hotkey** says "Taken by another app" when another app has it: record a different one. |
 | Modifier keys act stuck after a switch | Tray → **Release stuck keys**, or `KvmAgent.exe release-keys` |
 | "No config found" in the log | Download the package again and reinstall. |
 | Installed but not running after sign-in | Task Scheduler → **DeskDashboard KVM agent**; or a shortcut in the Startup folder if the task was refused |

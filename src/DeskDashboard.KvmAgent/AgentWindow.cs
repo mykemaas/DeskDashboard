@@ -60,9 +60,20 @@ internal sealed class AgentWindow : Form
     /// <summary>Registers the global hotkey (plan/05 § Behaviour: the KVM toggle). False if another app already owns it.</summary>
     public bool RegisterHotkey(Hotkey hotkey, Action onPressed)
     {
+        UnregisterHotkey();
         _onHotkey = onPressed;
-        return RegisterHotKey(Handle, HotkeyId, hotkey.Modifiers | Hotkey.ModNoRepeat, (uint)hotkey.Key);
+        _registered = RegisterHotKey(Handle, HotkeyId, hotkey.Modifiers | Hotkey.ModNoRepeat, (uint)hotkey.Key);
+        return _registered;
     }
+
+    /// <summary>Lets go of the hotkey (a new one is being set, or the recorder needs to see the keys).</summary>
+    public void UnregisterHotkey()
+    {
+        if (_registered && IsHandleCreated) UnregisterHotKey(Handle, HotkeyId);
+        _registered = false;
+    }
+
+    private bool _registered;
 
     protected override void WndProc(ref Message m)
     {
@@ -117,7 +128,7 @@ internal sealed class AgentWindow : Form
         if (disposing)
         {
             SystemEvents.SessionEnding -= OnSessionEnding;
-            if (_onHotkey is not null && IsHandleCreated) UnregisterHotKey(Handle, HotkeyId);
+            UnregisterHotkey();
             if (_deviceNotify != 0) UnregisterDeviceNotification(_deviceNotify);
             if (_powerNotify != 0) UnregisterPowerSettingNotification(_powerNotify);
         }
