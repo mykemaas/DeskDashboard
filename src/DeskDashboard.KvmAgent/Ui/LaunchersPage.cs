@@ -75,6 +75,7 @@ internal sealed class LaunchersPage : UserControl, IEditingPage
     private readonly TextBlock _saveDetail = new() { FontSize = 12, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _saveProblem = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private readonly Button _undo;
+    private Grid? _split;
     private string? _selected;
     private bool _typing;
     private bool _diskChanged;
@@ -191,7 +192,7 @@ internal sealed class LaunchersPage : UserControl, IEditingPage
         if (_draft.Items.Count == 0) { _body.Content = Empty(); }
         else
         {
-            if (_body.Content is not Grid) _body.Content = Split();
+            if (_body.Content is not Grid) _body.Content = _split ??= Split(); // built once: it holds the list, preview and details
             BuildList();
             BuildPreview();
             if (!_typing) BuildDetails();
@@ -357,7 +358,9 @@ internal sealed class LaunchersPage : UserControl, IEditingPage
         return false;
     }
 
-    private void Select(string id)
+    internal LauncherDraft Draft => _draft;
+
+    internal void Select(string id)
     {
         if (_selected == id) return;
         _selected = id;

@@ -250,6 +250,7 @@ public static class Program
         ui.ConfigFolder = Path.GetDirectoryName(path)!;
         ui.Launchers = launchers;
         ui.Shell = shell;
+        ui.UiError = ex => logger.LogError(ex, "UI error (the agent keeps running)");
         ui.Panels = panels;
         ui.PanelService = panelService;
         panelService.ActiveChanged += (_, _) => RefreshTray();

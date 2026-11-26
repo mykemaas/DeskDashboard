@@ -323,18 +323,31 @@ internal sealed class PanelsPage : UserControl, IEditingPage
             if (id == _profileId) item.Background = new SolidColorBrush(AccentColor, 0.18);
             item.PointerPressed += (_, e) =>
             {
-                if (!e.GetCurrentPoint(item).Properties.IsLeftButtonPressed || id == _profileId) return;
-                _profileId = id;
-                _buttonId = FirstButton();
-                _previewTab = "";
-                BuildProfiles();
-                BuildRight();
+                if (e.GetCurrentPoint(item).Properties.IsLeftButtonPressed) SelectProfile(id);
             };
             item.ContextFlyout = ProfileMenu(p);
             _profiles.Children.Add(item);
         }
         if (_profiles.Children.Count == 0)
             _profiles.Children.Add(new Border { Padding = new Thickness(12), Child = Ui.Caption(_draft.Items.Count == 0 ? "No panels yet." : "Nothing matches the filter.") });
+    }
+
+    internal void SelectProfile(string id)
+    {
+        if (id == _profileId) return;
+        _profileId = id;
+        _buttonId = FirstButton();
+        _previewTab = "";
+        BuildProfiles();
+        BuildRight();
+    }
+
+    internal PanelDraft Draft => _draft;
+
+    internal void ShowTab(string tab)
+    {
+        _tab = tab;
+        BuildRight();
     }
 
     private Color AccentColor => (this.FindResource("AgentAccentBrush") as ISolidColorBrush)?.Color ?? Colors.SteelBlue;
@@ -405,11 +418,14 @@ internal sealed class PanelsPage : UserControl, IEditingPage
 
     // ---- Buttons tab
 
-    private readonly ContentControl _preview = new();
-    private readonly StackPanel _buttonList = new();
+    // New for every build of the tab: a control can have only one parent, and the old tab may still hold the last ones.
+    private ContentControl _preview = new();
+    private StackPanel _buttonList = new();
 
     private Control ButtonsTab(PanelProfile p)
     {
+        _preview = new ContentControl();
+        _buttonList = new StackPanel();
         BuildPreview(p);
         BuildButtonList(p);
         var listCard = Ui.Card(_buttonList);
@@ -613,7 +629,7 @@ internal sealed class PanelsPage : UserControl, IEditingPage
 
     private string? LauncherName(string id) => _launchers?.Find(id)?.Name;
 
-    private void SelectButton(string id)
+    internal void SelectButton(string id)
     {
         if (_buttonId == id) return;
         _buttonId = id;

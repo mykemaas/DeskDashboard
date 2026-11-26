@@ -67,6 +67,10 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
 
     public void Exit() => AgentApp.Shutdown();
 
+    public Action<Exception> UiError { get; set; } = _ => { };
+
+    void IAgentUiHost.ReportUiError(Exception ex) => UiError(ex);
+
     private static void Open(string folder)
     {
         if (Directory.Exists(folder)) Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });

@@ -79,6 +79,9 @@ public interface IAgentUiHost
     Stream TrayIcon(TrayLook look);
 
     void Exit();
+
+    /// <summary>A UI bug: logged, and the agent keeps running (its tray, hotkey and reports matter more than a page).</summary>
+    void ReportUiError(Exception ex);
 }
 
 /// <summary>
@@ -89,18 +92,21 @@ public sealed class AgentApp(IAgentUiHost host) : Application
 {
     private AgentTray? _tray;
 
-    public override void Initialize()
+    public override void Initialize() => ApplyTheme(this, host.Accent);
+
+    /// <summary>Fluent plus the agent design's tokens (also the headless UI tests' app).</summary>
+    internal static void ApplyTheme(Application app, string accent)
     {
-        RequestedThemeVariant = ThemeVariant.Default;
-        Styles.Add(new FluentTheme());
+        app.RequestedThemeVariant = ThemeVariant.Default;
+        app.Styles.Add(new FluentTheme());
         // The agent design's tokens (plan/agent-design § Visual system). Accent: this PC's panel colour; darker in the
         // light theme for contrast (the panel's own values are for a dark background).
-        var work = host.Accent.Equals("#FFB74D", StringComparison.OrdinalIgnoreCase);
+        var work = accent.Equals("#FFB74D", StringComparison.OrdinalIgnoreCase);
         var accentDark = Color.Parse(work ? "#FFB74D" : "#4FC3F7");
         var accentLight = Color.Parse(work ? "#A35F00" : "#0F7FB8");
-        Resources["SystemAccentColor"] = accentDark;
-        Resources.ThemeDictionaries[ThemeVariant.Light] = Tokens("#F3F3F3", "#F9F9F9", "#FFFFFF", "#F6F6F6", "#E5E5E5", accentLight, "#FFFFFF");
-        Resources.ThemeDictionaries[ThemeVariant.Dark] = Tokens("#202020", "#272727", "#2B2B2B", "#323232", "#3A3A3A", accentDark, "#000000");
+        app.Resources["SystemAccentColor"] = accentDark;
+        app.Resources.ThemeDictionaries[ThemeVariant.Light] = Tokens("#F3F3F3", "#F9F9F9", "#FFFFFF", "#F6F6F6", "#E5E5E5", accentLight, "#FFFFFF");
+        app.Resources.ThemeDictionaries[ThemeVariant.Dark] = Tokens("#202020", "#272727", "#2B2B2B", "#323232", "#3A3A3A", accentDark, "#000000");
     }
 
     private static ResourceDictionary Tokens(string mica, string layer, string card, string card2, string stroke, Color accent, string onAccent) => new()
@@ -118,6 +124,12 @@ public sealed class AgentApp(IAgentUiHost host) : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        // An exception in a click handler would otherwise end the whole agent (KVM reports, hotkey, panels).
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            host.ReportUiError(e.Exception);
+            e.Handled = true;
+        };
         _tray = new AgentTray(this, host);
         if (host.OpenOnStart) _tray.OpenWindow(host.OpenPage);
         if (host.SnapshotPath is { } png)

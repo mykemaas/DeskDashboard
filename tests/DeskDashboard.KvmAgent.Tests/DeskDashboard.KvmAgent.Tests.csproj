@@ -12,6 +12,8 @@
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- The agent's pages, opened and clicked through headless (Phase 8.5: a page rebuild crashed the agent). -->
+    <PackageReference Include="Avalonia.Headless.XUnit" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\DeskDashboard.KvmAgent\DeskDashboard.KvmAgent.csproj" />
