@@ -131,7 +131,8 @@ internal sealed class IntegrationsPage : UserControl
         // ---- Claude Code
         var usage = _claude.Current();
         var relay = RelayPath();
-        var claude = IntegrationStatus.Claude(s.Claude, usage, _connector.ManagedStatusLine, _claude.OtlpProblem, File.Exists(relay), now);
+        var lastRun = RelayRun.Read();
+        var claude = IntegrationStatus.Claude(s.Claude, usage, _connector.ManagedStatusLine, _claude.OtlpProblem, File.Exists(relay), now, lastRun);
         var connect = s.Claude.Connected
             ? Ui.Button("Disconnect", () => Connect(false))
             : Ui.Button("Connect", () => Connect(true));
@@ -163,7 +164,7 @@ internal sealed class IntegrationsPage : UserControl
         var budgetRow = Option("Monthly budget ($)", applies ? "Shown against this month's spend. The Console's real limits can't be read." : "Only for API-key or cloud usage", budget);
         budgetRow.Opacity = applies ? 1 : 0.55;
         _body.Children.Add(budgetRow);
-        _body.Children.Add(HowItConnects(s, relay));
+        _body.Children.Add(HowItConnects(s, relay, lastRun, now));
     }
 
     /// <summary>The relay next to this exe, else the installed one (a development build runs from elsewhere).</summary>
@@ -186,7 +187,7 @@ internal sealed class IntegrationsPage : UserControl
         Build();
     }
 
-    private Control HowItConnects(IntegrationSettings s, string relay)
+    private Control HowItConnects(IntegrationSettings s, string relay, RelayRun? lastRun, DateTimeOffset now)
     {
         var installed = s.Claude.Connected && File.Exists(relay);
         var telemetry = new ToggleSwitch { IsChecked = s.Claude.Telemetry, OnContent = "On", OffContent = "Off" };
@@ -210,7 +211,7 @@ internal sealed class IntegrationsPage : UserControl
                 Spacing = 2,
                 Children =
                 {
-                    Option("Status line relay", "Session and week limits. Your own status line still runs behind it. Only terminal sessions draw a status line.",
+                    Option("Status line relay", $"Session and week limits. Your own status line still runs behind it. Only terminal sessions draw a status line. {(lastRun is null ? "Claude Code hasn't run it yet." : lastRun.Describe(now) + ".")}",
                         Ui.Pill(installed ? "Installed" : s.Claude.Connected ? "Missing" : "Not installed", installed ? StatusTone.Ok : s.Claude.Connected ? StatusTone.Bad : StatusTone.Neutral), indent: 16),
                     Option("Cost events (OpenTelemetry, this PC only)", "Spend from every session, VS Code included. Takes effect for sessions started after you change it.", telemetry, indent: 16),
                     Option("Backup of your Claude settings", $"{_connector.BackupPath}{(File.Exists(_connector.BackupPath) ? "" : " (made on Connect)")} · Disconnect restores what Connect changed", backup, indent: 16),

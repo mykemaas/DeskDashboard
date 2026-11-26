@@ -27,8 +27,25 @@ public static class Program
             using var stdout = Console.OpenStandardOutput();
             stdout.Write(input);
         }
-        Send(input, TimeSpan.FromMilliseconds(50));
+        var sent = Send(input, TimeSpan.FromMilliseconds(50));
+        Mark(sent, input);
         return 0;
+    }
+
+    /// <summary>
+    /// Where the relay notes its last run, for the agent's Integrations page ("Claude Code last ran the status line 1 min
+    /// ago"): when, whether the agent got it, and whether the reading had limits. No session data.
+    /// </summary>
+    public static string MarkerPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskDashboard", "KvmAgent", "ddstatus-last.txt");
+
+    private static void Mark(bool sent, byte[] input)
+    {
+        try
+        {
+            var limits = System.Text.Encoding.UTF8.GetString(input).Contains("\"rate_limits\"", StringComparison.Ordinal);
+            File.WriteAllText(MarkerPath, $"{DateTimeOffset.UtcNow:O}\n{(sent ? "delivered" : "no agent")}\n{(limits ? "limits" : "no limits")}\n");
+        }
+        catch (Exception) { } // never in the status line's way
     }
 
     internal static bool Send(byte[] json, TimeSpan timeout, string? pipeName = null)

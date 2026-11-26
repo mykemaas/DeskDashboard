@@ -45,7 +45,14 @@ public sealed class IntegrationStatusTests : IDisposable
 
         var noLimits = IntegrationStatus.Claude(connected, Usage(ClaudeMode.Subscription, spend: new SpendReading(47.27m, null, "2026-11", true, "none")), false, null, true, Now);
         Assert.Equal("No limits yet", noLimits.Pill);
-        Assert.Contains("terminal", noLimits.ProblemTitle);
+        Assert.Contains("hasn't run the status line", noLimits.ProblemTitle);
+        Assert.Contains("terminal session", noLimits.Problem);
+        Assert.Contains("$47.27 this month (est.)", noLimits.Problem);
+
+        var spendOnly = Usage(ClaudeMode.Subscription, spend: new SpendReading(1m, null, "2026-11", true, "none"));
+        Assert.Contains("wasn't listening", IntegrationStatus.Claude(connected, spendOnly, false, null, true, Now, new RelayRun(Now.AddMinutes(-1), false, false)).ProblemTitle);
+        Assert.Contains("without limits", IntegrationStatus.Claude(connected, spendOnly, false, null, true, Now, new RelayRun(Now.AddMinutes(-1), true, false)).ProblemTitle);
+        Assert.Contains("next reply", IntegrationStatus.Claude(connected, spendOnly, false, null, true, Now, new RelayRun(Now.AddMinutes(-1), true, true)).ProblemTitle);
 
         var api = IntegrationStatus.Claude(connected with { Mode = ClaudeMode.ApiSpend }, Usage(ClaudeMode.Subscription, spend: new SpendReading(90m, 100m, "2026-11", false, "budget")), false, null, true, Now);
         Assert.Equal("$90.00 of $100 this month", api.Pill);
@@ -56,6 +63,17 @@ public sealed class IntegrationStatusTests : IDisposable
         Assert.Equal("Not connected", IntegrationStatus.Claude(new ClaudeSettings(), null, false, null, true, Now).Pill);
         Assert.Equal("Relay missing", IntegrationStatus.Claude(connected, null, false, null, false, Now).Pill);
         Assert.Equal("Cost events off", IntegrationStatus.Claude(connected, null, false, "Port 4318 is in use", true, Now).Pill);
+    }
+
+    [Fact]
+    public void The_relays_note_is_read_back()
+    {
+        var run = RelayRun.Parse("2026-11-26T08:59:00.0000000+00:00\ndelivered\nlimits\n");
+        Assert.Equal(new RelayRun(Now.AddMinutes(-1), true, true), run);
+        Assert.Equal("Last ran 1 min ago · delivered · with limits", run!.Describe(Now));
+        Assert.False(RelayRun.Parse("2026-11-26T08:59:00Z\nno agent\nno limits")!.Delivered);
+        Assert.Null(RelayRun.Parse("garbage"));
+        Assert.Null(RelayRun.Parse(null));
     }
 
     [Fact]

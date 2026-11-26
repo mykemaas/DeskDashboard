@@ -5,6 +5,29 @@ using DeskDashboard.KvmAgent.Ui;
 namespace DeskDashboard.KvmAgent.Integrations;
 
 /// <summary>An integration's header on the Integrations page (agent design 05): what it's doing, a pill, and a problem in plain words.</summary>
+/// <summary>The status line relay's note of its last run (ddstatus-last.txt): when, whether the agent got it, and whether it had limits.</summary>
+public sealed record RelayRun(DateTimeOffset At, bool Delivered, bool HadLimits)
+{
+    public static string MarkerPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskDashboard", "KvmAgent", "ddstatus-last.txt");
+
+    public static RelayRun? Parse(string? text)
+    {
+        var lines = text?.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        return lines is { Length: >= 3 } && DateTimeOffset.TryParse(lines[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at)
+            ? new RelayRun(at, lines[1] == "delivered", lines[2] == "limits") : null;
+    }
+
+    public static RelayRun? Read()
+    {
+        try { return File.Exists(MarkerPath) ? Parse(File.ReadAllText(MarkerPath)) : null; }
+        catch (IOException) { return null; }
+    }
+
+    /// <summary>"1 min ago · delivered · with limits".</summary>
+    public string Describe(DateTimeOffset now) =>
+        $"Last ran {AgentStatus.Ago(At, now)} · {(Delivered ? "delivered" : "the agent wasn't listening")} · {(HadLimits ? "with limits" : "no limits in it")}";
+}
+
 public sealed record IntegrationLine(string Subtitle, string Pill, StatusTone Tone, string? ProblemTitle = null, string? Problem = null);
 
 /// <summary>Status first (Phase 8.6): computed from the settings and the collectors' state; no UI.</summary>
@@ -24,7 +47,8 @@ public static class IntegrationStatus
         return new(sub, pill, summary?.UnseenMentionsAndDms > 0 ? StatusTone.Info : StatusTone.Ok);
     }
 
-    public static IntegrationLine Claude(ClaudeSettings s, ClaudeUsageDto? usage, bool managedStatusLine, string? otlpProblem, bool relayInstalled, DateTimeOffset now)
+    public static IntegrationLine Claude(ClaudeSettings s, ClaudeUsageDto? usage, bool managedStatusLine, string? otlpProblem, bool relayInstalled, DateTimeOffset now,
+        RelayRun? lastRun = null)
     {
         var mode = s.Mode ?? usage?.Mode;
         var how = mode is { } m && m is not (ClaudeMode.NotConnected) ? $"{ModeWords(m)}{(s.Mode is null ? " (detected)" : "")}" : null;
@@ -54,14 +78,25 @@ public static class IntegrationStatus
         {
             var text = $"${spend.UsedUsd.ToString("0.00", CultureInfo.InvariantCulture)}{(spend.LimitUsd is { } l ? $" of ${l.ToString("0", CultureInfo.InvariantCulture)}" : "")} {AgentStatus.PeriodWords(spend.Period)}{(spend.IsEstimate ? " (est.)" : "")}";
             if (mode == ClaudeMode.Subscription)
-                return new(sub, "No limits yet", StatusTone.Warn, "Session and week limits need a terminal session.",
-                    $"Sessions in VS Code or the desktop app don't draw a status line, so the panel shows this month's usage at API prices instead ({text}). Run claude in a terminal to see limits.");
+                return NoLimits(sub, lastRun, now, $"Meanwhile the panel shows this month's usage at API prices ({text}).");
             var over = spend.LimitUsd is { } lim && lim > 0 ? (double)(spend.UsedUsd / lim) * 100 : 0;
             return new(sub, text, over >= 95 ? StatusTone.Bad : over >= 80 ? StatusTone.Warn : StatusTone.Ok);
         }
         return new(sub, "No readings yet", StatusTone.Neutral, null,
             usage?.Status ?? "Start a Claude Code session on this PC; its usage shows here within a minute.");
     }
+
+    /// <summary>Why a subscription shows no session and week limits, from the relay's note of its last run.</summary>
+    private static IntegrationLine NoLimits(string sub, RelayRun? run, DateTimeOffset now, string meanwhile) => run switch
+    {
+        null => new(sub, "No limits yet", StatusTone.Warn, "Claude Code hasn't run the status line on this PC yet.",
+            $"It runs in a terminal session (not VS Code or the desktop app) once Claude has replied, in sessions started after Connect. {meanwhile}"),
+        { Delivered: false } => new(sub, "No limits yet", StatusTone.Warn, $"The status line ran {AgentStatus.Ago(run.At, now)}, but the agent wasn't listening.",
+            $"It should arrive with the next reply. If it doesn't, restart the agent. {meanwhile}"),
+        { HadLimits: false } => new(sub, "No limits yet", StatusTone.Warn, $"The status line ran {AgentStatus.Ago(run.At, now)}, without limits in it.",
+            $"Claude Code adds session and week limits to the status line after the first reply in a session; older versions don't send them (update Claude Code). {meanwhile}"),
+        _ => new(sub, "No limits yet", StatusTone.Warn, $"Limits came {AgentStatus.Ago(run.At, now)}; they show again with the next reply.", meanwhile),
+    };
 
     /// <summary>The budget is only shown against spend you pay per use.</summary>
     public static bool BudgetApplies(ClaudeMode? mode) => mode is ClaudeMode.ApiSpend or ClaudeMode.CloudSpend;
