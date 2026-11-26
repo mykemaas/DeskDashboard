@@ -82,12 +82,13 @@ flowchart TD
 
 | Item | Value |
 |---|---|
-| Agent exe size before / after | |
+| Agent exe size before / after | 51.3 MB (WinForms) → 61.8 MB with Avalonia added (8.2; WinForms still in) |
 | Agent start time before / after | |
 
 ## Notes and surprises
 
 - **WinForms and Avalonia in one project clash on names** (`Application`, `Button`, `Control`, `Color`, `Orientation`…): the new UI file aliases them until WinForms goes (8.10). A `using` alias can't beat a type in an enclosing namespace, so the old `TrayIcon` class became `LegacyTrayIcon`.
+- **The flyout first opened mid-screen:** with `SizeToContent` the window's height isn't known until after its first layout, so it was placed using a default height. It's now placed with the last known size before showing, and placed again on every size change while visible. The header icons use the Windows icon font (Segoe Fluent Icons, falling back to MDL2 Assets) rather than emoji and arrows, so they line up. Tray clicks were tried by hand on Home on 2026-11-26: the flyout works.
 - **WinUI resource names** (`CardBackgroundFillColorDefaultBrush` and friends) don't exist in Avalonia's Fluent theme; the agent defines its own light/dark tokens from the agent design.
 
 ## Docs to update when done

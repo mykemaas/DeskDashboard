@@ -21,6 +21,8 @@ using HorizontalAlignment = Avalonia.Layout.HorizontalAlignment;
 using Brushes = Avalonia.Media.Brushes;
 using Color = Avalonia.Media.Color;
 using ToolTip = Avalonia.Controls.ToolTip;
+using FontFamily = Avalonia.Media.FontFamily;
+using Size = Avalonia.Size;
 
 namespace DeskDashboard.KvmAgent.Ui;
 
@@ -239,23 +241,24 @@ internal sealed class TrayFlyout : Window
             _volumeText.Text = ((int)_volume.Value).ToString();
             _ = host.SetVolumeAsync((int)_volume.Value);
         };
-        var open = Ui.IconButton("Open the agent", "↗", () => { Hide(); openWindow("overview"); });
-        var settings = Ui.IconButton("Settings", "⚙", () => { Hide(); openWindow("settings"); });
+        var open = Ui.IconButton("Open the agent", Ui.Glyph.OpenWindow, () => { Hide(); openWindow("overview"); });
+        var settings = Ui.IconButton("Settings", Ui.Glyph.Settings, () => { Hide(); openWindow("settings"); });
         Content = new StackPanel
         {
             Margin = new Thickness(16),
             Spacing = 12,
             Children =
             {
-                new DockPanel { Children = { Dock(new StackPanel { Orientation = Orientation.Horizontal, Children = { open, settings } }, Avalonia.Controls.Dock.Right),
+                new DockPanel { Children = { Dock(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -4, -6, 0), Children = { open, settings } }, Avalonia.Controls.Dock.Right),
                     new StackPanel { Children = { new TextBlock { Text = "DeskDashboard", FontWeight = FontWeight.SemiBold }, _sub } } } },
                 new UniformGrid { Columns = 2, ColumnSpacing = 8, Children = { _thisCard, _otherCard } },
                 new StackPanel { Spacing = 6, Children = { _switch, _switchResult } },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = "🔊", VerticalAlignment = VerticalAlignment.Center }, _volume, _volumeText } },
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { new TextBlock { Text = Ui.Glyph.Volume, FontFamily = Ui.Glyph.Font, FontSize = 16, VerticalAlignment = VerticalAlignment.Center }, _volume, _volumeText } },
                 new Separator(),
                 _glance,
             },
         };
+        SizeChanged += (_, _) => { if (IsVisible) Place(); };
         Deactivated += (_, _) => Hide();
         KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) Hide(); };
     }
@@ -291,16 +294,29 @@ internal sealed class TrayFlyout : Window
     /// <summary>Above the tray: the bottom-right corner of the work area of the screen the cursor is on.</summary>
     public void ShowNearTray()
     {
+        _screen = Screens.ScreenFromPoint(Native.CursorPosition()) ?? Screens.Primary;
+        Place();   // before showing, with the last known size, so it doesn't appear mid-screen first
         Show();
-        var screen = Screens.ScreenFromPoint(Native.CursorPosition()) ?? Screens.Primary;
-        if (screen is not null)
-        {
-            var area = screen.WorkingArea;
-            var scale = screen.Scaling;
-            var size = new PixelSize((int)(Bounds.Width * scale), (int)(Bounds.Height * scale));
-            Position = new PixelPoint(area.Right - size.Width - (int)(12 * scale), area.Bottom - size.Height - (int)(12 * scale));
-        }
+        Place();
         Activate();
+    }
+
+    private Screen? _screen;
+    private Size _lastSize = new(380, 440);
+
+    /// <summary>
+    /// Pins the flyout's bottom-right corner above the tray. On the first show the height isn't known until layout
+    /// (SizeToContent), so this runs again on every size change while visible.
+    /// </summary>
+    private void Place()
+    {
+        if (_screen is not { } screen) return;
+        var size = FrameSize is { Height: > 0 } f ? f : Bounds is { Height: > 0 } b ? b.Size : _lastSize;
+        _lastSize = size;
+        var area = screen.WorkingArea;
+        var scale = screen.Scaling;
+        Position = new PixelPoint(area.Right - (int)Math.Ceiling(size.Width * scale) - (int)(12 * scale),
+            area.Bottom - (int)Math.Ceiling(size.Height * scale) - (int)(12 * scale));
     }
 }
 
@@ -443,9 +459,24 @@ internal static class Ui
         return b;
     }
 
+    /// <summary>Icons from the Windows icon font (Segoe Fluent Icons on Windows 11, MDL2 Assets on 10): same box, same baseline.</summary>
+    public static class Glyph
+    {
+        public const string OpenWindow = "";
+        public const string Settings = "";
+        public const string Volume = "";
+        public static readonly FontFamily Font = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+    }
+
     public static Button IconButton(string tip, string glyph, Action click)
     {
-        var b = new Button { Content = glyph, Width = 32, Height = 32, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        var b = new Button
+        {
+            Content = new TextBlock { Text = glyph, FontFamily = Glyph.Font, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            Width = 32, Height = 32, Padding = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(4),
+        };
         ToolTip.SetTip(b, tip);
         b.Click += (_, _) => click();
         return b;
