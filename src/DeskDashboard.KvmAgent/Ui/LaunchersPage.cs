@@ -759,6 +759,7 @@ internal sealed class AppPickerDialog : AgentDialog
     private readonly DispatcherTimer _iconTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private readonly Queue<(StartMenuApp App, ContentControl Host)> _pending = new();
     private List<StartMenuApp> _apps = [];
+    private List<StartMenuApp> _running = [];
 
     public AppPickerDialog() : base("Pick an app", 520)
     {
@@ -786,7 +787,7 @@ internal sealed class AppPickerDialog : AgentDialog
         {
             _search.Focus();
             // Shell COM on the UI (STA) thread, after the window has painted.
-            Dispatcher.UIThread.Post(() => { _apps = AppPickerForm.Enumerate(); Fill(); }, DispatcherPriority.Background);
+            Dispatcher.UIThread.Post(() => { _running = Running(); _apps = AppPickerForm.Enumerate(); Fill(); }, DispatcherPriority.Background);
         };
         Closed += (_, _) => _iconTimer.Stop();
     }
@@ -800,7 +801,30 @@ internal sealed class AppPickerDialog : AgentDialog
         var words = (_search.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         _list.Items.Clear();
         _pending.Clear();
-        foreach (var app in _apps.Where(a => words.All(w => a.Name.Contains(w, StringComparison.OrdinalIgnoreCase))).Take(300))
+        bool Hit(StartMenuApp a) => words.All(w => a.Name.Contains(w, StringComparison.OrdinalIgnoreCase));
+        var running = _running.Where(Hit).ToList();
+        if (running.Count > 0) _list.Items.Add(new ListBoxItem { Content = new TextBlock { Text = "RUNNING NOW", FontSize = 11, FontWeight = FontWeight.SemiBold, Opacity = 0.6 }, IsEnabled = false });
+        foreach (var app in running) Add(app);
+        if (running.Count > 0) _list.Items.Add(new ListBoxItem { Content = new TextBlock { Text = "START MENU", FontSize = 11, FontWeight = FontWeight.SemiBold, Opacity = 0.6 }, IsEnabled = false });
+        foreach (var app in _apps.Where(Hit).Take(300)) Add(app);
+        _list.SelectedItem = _list.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is StartMenuApp);
+        if (_pending.Count > 0) _iconTimer.Start();
+    }
+
+    /// <summary>Apps with a window open now (agent design 08 § C: running apps first), launched by their exe.</summary>
+    private static List<StartMenuApp> Running()
+    {
+        var own = Environment.ProcessId;
+        var (windows, _) = new DeskDashboard.KvmAgent.Panels.Win32WindowSystem().Scan();
+        return windows.Where(w => w.ProcessId != own && w.Title.Length > 0 && w.PackageFamily is null)
+            .Select(w => RunningApps.ExePath(w.ProcessId)).OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(exe => new StartMenuApp(System.Diagnostics.FileVersionInfo.GetVersionInfo(exe).FileDescription is { Length: > 0 } d ? d : Path.GetFileNameWithoutExtension(exe), exe))
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private void Add(StartMenuApp app)
+    {
         {
             var host = new ContentControl { Width = 24, Height = 24 };
             if (_icons.TryGetValue(app.Target, out var b)) host.Content = b is null ? null : new Image { Source = b };
@@ -811,8 +835,6 @@ internal sealed class AppPickerDialog : AgentDialog
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { host, new TextBlock { Text = app.Name, VerticalAlignment = VerticalAlignment.Center } } },
             });
         }
-        if (_list.ItemCount > 0) _list.SelectedIndex = 0;
-        if (_pending.Count > 0) _iconTimer.Start();
     }
 
     private void LoadSome()

@@ -56,6 +56,10 @@ public interface IAgentUiHost
     DeskDashboard.KvmAgent.Launchers.LauncherStore? Launchers { get; }
     DeskDashboard.KvmAgent.Launchers.ShellLauncher? Shell { get; }
 
+    /// <summary>This PC's context-panel profiles and the service that matches and runs them (the Panels page).</summary>
+    DeskDashboard.KvmAgent.Panels.PanelStore? Panels { get; }
+    DeskDashboard.KvmAgent.Panels.PanelService? PanelService { get; }
+
     /// <summary>Agent:ShowTrayIcon. Off: the window opens from the Start menu entry (a second launch).</summary>
     bool ShowTrayIcon { get; }
 
@@ -360,6 +364,7 @@ internal sealed class MainWindow : Window
     private readonly OverviewPage _overview;
     private SettingsPage? _settings;
     private LaunchersPage? _launchers;
+    private PanelsPage? _panels;
     private readonly ContentControl _footer = new();
     private static readonly (string Id, string Label)[] Pages =
     [
@@ -372,7 +377,7 @@ internal sealed class MainWindow : Window
         _host = host;
         _overview = new OverviewPage(host);
         Title = "DeskDashboard Agent";
-        Width = 1180; Height = 760; MinWidth = 900; MinHeight = 560;
+        Width = 1320; Height = 860; MinWidth = 900; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         this.Bind(BackgroundProperty, this.GetResourceObservable("AgentMicaBrush"));
         foreach (var (id, label) in Pages) _nav.Items.Add(new ListBoxItem { Content = label, Tag = id, Padding = new Thickness(12, 8) });
@@ -463,6 +468,7 @@ internal sealed class MainWindow : Window
         {
             "overview" => _overview,
             "launchers" when _host.Launchers is { } store && _host.Shell is { } shell => _launchers ??= new LaunchersPage(store, shell),
+            "panels" when _host.Panels is { } panels && _host.PanelService is { } service => _panels ??= new PanelsPage(_host, panels, service, _host.Launchers),
             "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label,
                 "This page is being rebuilt here. Until then, the existing editor has it.", "Open the editor", () => _host.OpenEditor(page)),
             "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),

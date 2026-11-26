@@ -250,6 +250,8 @@ public static class Program
         ui.ConfigFolder = Path.GetDirectoryName(path)!;
         ui.Launchers = launchers;
         ui.Shell = shell;
+        ui.Panels = panels;
+        ui.PanelService = panelService;
         panelService.ActiveChanged += (_, _) => RefreshTray();
 
         // The keyboard just came back from the other PC: keys held while it left never got their key-up here.

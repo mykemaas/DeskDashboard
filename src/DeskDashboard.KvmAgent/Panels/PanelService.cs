@@ -182,7 +182,66 @@ public sealed class PanelService : IDisposable
             if (window is null) return new CommandResult(CommandOutcome.NotActive, $"{profile.Profile.Name} isn't active any more.");
             if (profile.Find(buttonId) is not { } found) return new CommandResult(CommandOutcome.NotFound, $"No button '{buttonId}' in {profile.Profile.Name}.");
 
-            var action = profile.Profile.Game ? found.Action.WithScanCodes() : found.Action;
+            return await RunAsync(profile, window, found.Action);
+        }
+        finally
+        {
+            _invokeGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The editor's Test (Phase 8.5): runs one button of a profile that may not be saved yet, exactly as a tap on the
+    /// panel would (focus first, give it back), against that profile's window if it matches now.
+    /// </summary>
+    public async Task<CommandResult> TestAsync(PanelProfile draft, string buttonId)
+    {
+        var (profile, error) = CompiledProfile.Compile(draft);
+        if (profile is null) return new CommandResult(CommandOutcome.Failed, error);
+        if (profile.Find(buttonId) is not { } found) return new CommandResult(CommandOutcome.NotFound, "Save the button first.");
+        await _invokeGate.WaitAsync();
+        try
+        {
+            WindowInfo? window;
+            lock (_gate) window = ProfileMatcher.Window(profile, Snapshot(_time.GetUtcNow()));
+            if (window is null) return new CommandResult(CommandOutcome.NotActive, $"{draft.Name} doesn't match now ({Why(profile)}).");
+            return await RunAsync(profile, window, found.Action);
+        }
+        finally
+        {
+            _invokeGate.Release();
+        }
+    }
+
+    /// <summary>Whether a (draft) profile matches right now, and why not if it doesn't: the editor's live check.</summary>
+    public (bool Matches, string Why) Check(PanelProfile draft)
+    {
+        var (profile, error) = CompiledProfile.Compile(draft);
+        if (profile is null) return (false, error!);
+        lock (_gate)
+        {
+            var s = Snapshot(_time.GetUtcNow());
+            return ProfileMatcher.Window(profile, s) is { } w ? (true, w.Title) : (false, Why(profile, s));
+        }
+    }
+
+    private string Why(CompiledProfile p) { lock (_gate) return Why(p, Snapshot(_time.GetUtcNow())); }
+
+    private static string Why(CompiledProfile p, WindowSnapshot s)
+    {
+        var m = p.Profile.Match;
+        var mine = s.Windows.Where(w => string.Equals(w.Process, m.Process, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (mine.Count == 0) return $"{m.Process} isn't running";
+        if (p.Title is not null && !mine.Any(w => p.Title.IsMatch(w.Title))) return "no window title matches";
+        if (m.Mode == MatchMode.Foreground && (s.Foreground is null || !ProfileMatcher.Matches(p, s.Foreground))) return $"{m.Process} isn't in front";
+        if (m.MicInUse && !ProfileMatcher.UsesMic(p, s)) return $"{m.Process} isn't using the microphone";
+        return "it doesn't match";
+    }
+
+    private async Task<CommandResult> RunAsync(CompiledProfile profile, WindowInfo window, AgentAction baseAction)
+    {
+        {
+            var action = profile.Profile.Game ? baseAction.WithScanCodes() : baseAction;
             var o = action.Options;
             var focus = o.FocusProfile && action.SendsInput;
             nint previous = 0;
@@ -211,10 +270,6 @@ public sealed class PanelService : IDisposable
                 _windows.Focus(previous);
             }
             return result;
-        }
-        finally
-        {
-            _invokeGate.Release();
         }
     }
 

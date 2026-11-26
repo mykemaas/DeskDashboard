@@ -18,6 +18,8 @@ internal sealed class AgentUiHost(AgentOptions options) : IAgentUiHost
     public IAgentSettings? Settings { get; set; }
     public Launchers.LauncherStore? Launchers { get; set; }
     public Launchers.ShellLauncher? Shell { get; set; }
+    public Panels.PanelStore? Panels { get; set; }
+    public Panels.PanelService? PanelService { get; set; }
     public bool ShowTrayIcon => options.ShowTrayIcon;
 
     public event EventHandler? OpenRequested;
