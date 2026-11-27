@@ -197,15 +197,15 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 
 ---
 
-## Phase 8: Agent redesign ([agent-design/](agent-design/README.md))
+## Phase 8: Agent redesign ([agent-design/](agent-design/README.md)) ✅ (2026-11-27)
 
-- [ ] Agent UI on **Avalonia 12** (Fluent, light/dark, Mica), replacing WinForms; non-UI code unchanged behind view models
-- [ ] Tray: status flyout on left-click, shorter menu, **double-click opens the window**, Windows notifications with actions
-- [ ] Main window: Overview, Launchers (with tile preview), Panels (live panel preview, an editor per action type, sequence key recorder), Integrations (live health), Settings (connection, **editable hotkey, default `Ctrl+Alt+Win+K`**, KVM devices with Find devices, uninstall), About & logs
-- [ ] Setup wizard replacing the install message boxes
-- [ ] **Self-update:** the Pi reports its agent package version; the agent offers "Update now", downloads from the Pi with its token, installs in place, restarts
+- [x] Agent UI on **Avalonia 12** (Fluent, light/dark), replacing WinForms (removed: exe 51.3 → **49.2 MB**); non-UI code unchanged *(Mica not yet)*
+- [x] Tray: status flyout on left-click, shorter menu, **double-click opens the window**, notifications with one action *(the agent's own window, not Windows toasts)*
+- [x] Main window: Overview, Launchers (with tile preview), Panels (live panel preview, an editor per action type, sequence key recorder), Integrations (live health), Settings (connection, **editable hotkey, default `Ctrl+Alt+Win+K`**, KVM devices with Find devices, uninstall), About & logs
+- [x] Setup wizard replacing the install message boxes; Windows' Installed apps entry
+- [x] **Self-update:** the agent asks the Pi's package version (agent-token endpoint), offers a newer build, downloads it with its token, checks the hash, installs in place keeping its settings, restarts
 
-**Exit criteria:** on both PCs, the agent installs with the wizard, every setting that was hand-edited is editable in the window, and an update published on the Pi is offered and installed with one click.
+**Exit criteria:** on both PCs, the agent installs with the wizard, every setting that was hand-edited is editable in the window, and an update published on the Pi is offered and installed with one click. **Passed 2026-11-27** ([phase-8](phases/phase-8-agent-redesign.md)).
 
 ---
 
