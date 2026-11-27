@@ -1,5 +1,6 @@
 @page "/integrations"
 @using DeskDashboard.Contracts
+@using DeskDashboard.Core.Calendar
 @using DeskDashboard.Core.Integrations
 @using DeskDashboard.Core.Kvm
 @using DeskDashboard.Core.Settings
@@ -11,12 +12,15 @@
 @inject SettingsStore Store
 @inject IOptionsMonitor<IntegrationOptions> Options
 @inject ISnackbar Snackbar
+@inject CalendarState Calendar
+@inject IOptionsMonitor<CalendarOptions> CalendarOptionsMonitor
+@inject IServiceProvider Services
 
 <PageTitle>Integrations · DeskDashboard</PageTitle>
 <MudText Typo="Typo.h4" GutterBottom="true">Integrations</MudText>
 <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-4">
-    Slack and Claude Code are collected on each PC, and each PC decides what leaves it (tray icon → Launchers &amp; Panels… → Integrations).
-    These settings only change how the panel shows them. Slack notifications are kept in memory only.
+    Slack, Claude Code and Outlook are read on each PC, and each PC decides what leaves it (the agent's window → Integrations).
+    These settings only change how the panel shows them, plus the personal calendars the panel fetches itself. Slack notifications and meetings are kept in memory only.
 </MudText>
 
 <MudGrid>
@@ -43,6 +47,43 @@
 </MudGrid>
 <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3 mb-4" OnClick="SaveAsync">Save</MudButton>
 
+<MudPaper Outlined="true" Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6" GutterBottom="true">Personal calendars</MudText>
+    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">
+        A secret calendar link the panel fetches every few minutes, merged with each PC's Outlook meetings on the Calendar widget. Google Calendar: Settings › your calendar ›
+        <b>Secret address in iCal format</b>. iCloud and Outlook.com: share or publish the calendar and copy the ICS link. Only titles and times are shown.
+    </MudText>
+    @if (_feeds.Count > 0)
+    {
+        <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+            <thead><tr><th>Name</th><th>Link</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var feed in _feeds)
+                {
+                    var f = feed;
+                    var source = Calendar.Sources().FirstOrDefault(s => s.SourceId.Equals(CalendarState.FeedId(f.Name), StringComparison.OrdinalIgnoreCase));
+                    <tr>
+                        <td>@f.Name</td>
+                        <td><code>@IcsReader.Mask(f.Url)</code></td>
+                        <td>
+                            @if (source is null) { <span class="text-secondary">Not fetched yet</span> }
+                            else if (source.Status is { } problem) { <span style="color:var(--mud-palette-warning)">@problem</span> }
+                            else { <span>@source.Count meeting(s) until the end of tomorrow · fetched @source.AsOf.ToLocalTime().ToString("t")</span> }
+                        </td>
+                        <td><MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" aria-label="Remove" OnClick="() => RemoveFeedAsync(f)" /></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+    <MudStack Row="true" Spacing="3" AlignItems="AlignItems.End">
+        <MudTextField T="string" @bind-Value="_newName" Label="Name" Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width:180px" />
+        <MudTextField T="string" @bind-Value="_newUrl" Label="Secret ICS link (https:// or webcal://)" Variant="Variant.Outlined" Margin="Margin.Dense" InputType="InputType.Password" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="AddFeedAsync">Add</MudButton>
+        @if (_feeds.Count > 0) { <MudButton Variant="Variant.Text" OnClick="FetchNow">Fetch now</MudButton> }
+    </MudStack>
+</MudPaper>
+
 @foreach (var m in Kvm.Current.Machines)
 {
     var machine = m;
@@ -60,6 +101,15 @@
                     <td>
                         @if (summary.Status is { } status) { <span>@status</span> }
                         else { <span>@summary.Unseen unseen (@summary.UnseenMentionsAndDms DMs or mentions) · @Slack.Feed().Count(i => string.Equals(i.MachineId, machine.Id, StringComparison.OrdinalIgnoreCase)) recent</span> }
+                    </td>
+                </tr>
+                <tr>
+                    <td><b>Calendar</b></td>
+                    <td>
+                        @{ var cal = Calendar.Sources().FirstOrDefault(s => s.SourceId.Equals(machine.Id, StringComparison.OrdinalIgnoreCase)); }
+                        @if (cal is null) { <span>No meetings yet (the agent reads classic Outlook once it's updated and connected).</span> }
+                        else if (cal.Status is { } calStatus) { <span>@calStatus</span> }
+                        else { <span>@cal.Count meeting(s) until the end of tomorrow · as of @cal.AsOf.ToLocalTime().ToString("t")</span> }
                     </td>
                 </tr>
                 <tr>
@@ -92,6 +142,42 @@
         (_sameAccount, _warn, _danger) = (o.Claude.SameAccount, o.Claude.WarnPercent, o.Claude.DangerPercent);
         Slack.Changed += OnChanged;
         Claude.Changed += OnChanged;
+        Calendar.Changed += OnChanged;
+        _feeds = [.. CalendarOptionsMonitor.CurrentValue.Feeds.Select(f => new CalendarFeed { Name = f.Name, Url = f.Url })];
+    }
+
+    private List<CalendarFeed> _feeds = [];
+    private string? _newName = "Personal", _newUrl;
+
+    private async Task AddFeedAsync()
+    {
+        var name = (_newName ?? "").Trim();
+        if (name.Length == 0 || name.Length > 24) { Snackbar.Add("Give the calendar a short name (up to 24 characters).", Severity.Warning); return; }
+        if (_feeds.Any(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { Snackbar.Add("There's already a calendar with that name.", Severity.Warning); return; }
+        if (IcsReader.FeedUri(_newUrl ?? "") is null) { Snackbar.Add("That isn't an https:// or webcal:// link.", Severity.Warning); return; }
+        _feeds.Add(new CalendarFeed { Name = name, Url = _newUrl!.Trim() });
+        if (await SaveFeedsAsync($"Added {name}; fetching it now."))
+            (_newName, _newUrl) = ("Personal", null);
+    }
+
+    private Task RemoveFeedAsync(CalendarFeed feed)
+    {
+        _feeds.Remove(feed);
+        return SaveFeedsAsync($"Removed {feed.Name}.");
+    }
+
+    /// <summary>The whole list into settings.json; the Pi's feed service picks the change up and fetches at once.</summary>
+    private async Task<bool> SaveFeedsAsync(string done)
+    {
+        var result = await Store.SaveSectionAsync($"{CalendarOptions.SectionName}:{nameof(CalendarOptions.Feeds)}", _feeds);
+        Snackbar.Add(result.Saved ? done : "Couldn't save.", result.Saved ? Severity.Success : Severity.Error);
+        return result.Saved;
+    }
+
+    private void FetchNow()
+    {
+        (Services.GetService(typeof(IcsCalendarService)) as IcsCalendarService)?.RefreshNow();
+        Snackbar.Add("Fetching…", Severity.Info);
     }
 
     private static string Mode(ClaudeMode m) => m switch
@@ -121,5 +207,6 @@
     {
         Slack.Changed -= OnChanged;
         Claude.Changed -= OnChanged;
+        Calendar.Changed -= OnChanged;
     }
 }

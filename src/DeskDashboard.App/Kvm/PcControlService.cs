@@ -85,6 +85,9 @@ public sealed class PcControlService(
     public Task<CommandResult> OpenSlackAsync(string machineId, string? notificationId, CancellationToken ct = default) =>
         SendAsync(machineId, "open Slack", c => c.OpenSlack(notificationId), ct, log: true);
 
+    public Task<CommandResult> JoinMeetingAsync(string machineId, string eventId, CancellationToken ct = default) =>
+        SendAsync(machineId, "join meeting", c => c.JoinMeeting(eventId), ct, log: true);
+
     public async Task SlackSeenAsync()
     {
         try { await hub.Clients.All.SlackSeen(); }

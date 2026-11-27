@@ -54,6 +54,7 @@ public sealed record IntegrationSettings
 {
     public SlackSettings Slack { get; init; } = new();
     public ClaudeSettings Claude { get; init; } = new();
+    public CalendarSettings Calendar { get; init; } = new();
 }
 
 /// <summary>

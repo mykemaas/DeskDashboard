@@ -132,6 +132,11 @@ public static class DeskDashHosting
         services.Configure<DeskDashboard.Core.Integrations.IntegrationOptions>(configuration.GetSection(DeskDashboard.Core.Integrations.IntegrationOptions.SectionName));
         services.AddSingleton<DeskDashboard.Core.Integrations.SlackState>();
         services.AddSingleton<DeskDashboard.Core.Integrations.ClaudeUsageState>();
+        // Calendar (Phase 9): each PC's meetings from its agent, and the ICS feeds the Pi fetches.
+        services.Configure<DeskDashboard.Core.Calendar.CalendarOptions>(configuration.GetSection(DeskDashboard.Core.Calendar.CalendarOptions.SectionName));
+        services.AddSingleton<DeskDashboard.Core.Calendar.CalendarState>();
+        services.AddSingleton<DeskDashboard.Core.Calendar.IcsCalendarService>();
+        services.AddHostedService(sp => sp.GetRequiredService<DeskDashboard.Core.Calendar.IcsCalendarService>());
         services.AddSingleton(sp => new DeskDashboard.Core.ContextPanels.ContextPanelViewModel(
             sp.GetRequiredService<DeskDashboard.Core.ContextPanels.ContextPanelState>(), sp.GetRequiredService<IKvmState>(),
             sp.GetRequiredService<DeskDashboard.Core.PcControl.IPcControl>(), sp.GetRequiredService<IOverlayService>(),

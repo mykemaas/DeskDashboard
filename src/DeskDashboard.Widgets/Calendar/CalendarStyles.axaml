@@ -1,0 +1,29 @@
+<!-- Shared calendar styles: source dots (Home blue, Work amber, personal), the countdown's colours, Join, and results. -->
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Ellipse.dot"><Setter Property="Fill" Value="{DynamicResource InfoBrush}" /></Style>
+  <Style Selector="Ellipse.dot.home"><Setter Property="Fill" Value="{DynamicResource HomeBrush}" /></Style>
+  <Style Selector="Ellipse.dot.work"><Setter Property="Fill" Value="{DynamicResource WorkBrush}" /></Style>
+  <Style Selector="TextBlock.busy"><Setter Property="Foreground" Value="{DynamicResource Text2Brush}" /><Setter Property="FontStyle" Value="Italic" /></Style>
+  <Style Selector="TextBlock.countdown"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Style>
+  <Style Selector="TextBlock.countdown.soon"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+  <Style Selector="TextBlock.countdown.on"><Setter Property="Foreground" Value="{DynamicResource OkBrush}" /></Style>
+  <Style Selector="TextBlock.result"><Setter Property="Foreground" Value="{DynamicResource OkBrush}" /></Style>
+  <Style Selector="TextBlock.result.failed"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+  <Style Selector="Button.join">
+    <Setter Property="Height" Value="48" />
+    <Setter Property="MinWidth" Value="120" />
+    <Setter Property="Padding" Value="18,0" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="FontSize" Value="17" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource OkBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
+  </Style>
+  <Style Selector="Button.join:pointerover /template/ ContentPresenter, Button.join:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource OkBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
+  </Style>
+  <Style Selector="Button.join:pressed"><Setter Property="Opacity" Value="0.8" /></Style>
+</Styles>

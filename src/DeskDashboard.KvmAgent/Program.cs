@@ -177,7 +177,10 @@ public static class Program
         claude.OtlpProblem = otlp.Problem;
         slack.Start();
         claude.Start();
-        pi.RegisterCommands(new AgentCommandHandler(audio, actions, panelService, slack));
+        // Calendar (Phase 9): Outlook's meetings on this PC; join links stay here.
+        using var calendar = new CalendarCollector(integrations, new OutlookComCalendar(), pi.PushAsync, shell, logger);
+        calendar.Start();
+        pi.RegisterCommands(new AgentCommandHandler(audio, actions, panelService, slack, calendar));
         // On the UI thread (it has the message loop the hook needs): re-check at once when the foreground window changes.
         using var foregroundHook = new ForegroundHook(panelService.Poke);
         if (!foregroundHook.Installed) logger.LogWarning("No foreground hook; context panels follow the 500 ms scan only");
@@ -256,6 +259,7 @@ public static class Program
         ui.Integrations = integrations;
         ui.Slack = slack;
         ui.Claude = claude;
+        ui.Calendar = calendar;
         panelService.ActiveChanged += (_, _) => RefreshTray();
 
         // The keyboard just came back from the other PC: keys held while it left never got their key-up here.
@@ -307,6 +311,7 @@ public static class Program
             await panelService.PublishAsync();
             await slack.PublishAllAsync();
             await claude.PublishAsync();
+            await calendar.PublishAsync();
             if (!core.Started) return; // StartAsync sends the first report itself
             try { await core.ReportNowAsync(ReportReason.Startup, CancellationToken.None); }
             catch (Exception ex) { logger.LogWarning("Report after connect failed: {Error}", ex.Message); }

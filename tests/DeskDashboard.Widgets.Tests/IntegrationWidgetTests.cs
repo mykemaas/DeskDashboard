@@ -43,6 +43,7 @@ public sealed class IntegrationWidgetTests
         public Task<CommandResult> LaunchAsync(string? m, string id, CancellationToken ct = default) => Ok();
         public Task<CommandResult> InvokeButtonAsync(string? m, string p, string b, CancellationToken ct = default) => Ok();
         public Task<CommandResult> OpenSlackAsync(string m, string? id, CancellationToken ct = default) { Sent.Add($"open {m} {id}"); return Ok(); }
+        public Task<CommandResult> JoinMeetingAsync(string machineId, string eventId, CancellationToken ct = default) => Task.FromResult(CommandResult.Done);
         public Task SlackSeenAsync() { Sent.Add("seen"); return Task.CompletedTask; }
     }
 

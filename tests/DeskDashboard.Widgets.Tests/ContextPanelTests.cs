@@ -48,6 +48,7 @@ public sealed class ContextPanelTests
             return Task.FromResult(Result);
         }
         public Task<CommandResult> OpenSlackAsync(string m, string? id, CancellationToken ct = default) => Task.FromResult(CommandResult.Done);
+        public Task<CommandResult> JoinMeetingAsync(string machineId, string eventId, CancellationToken ct = default) => Task.FromResult(CommandResult.Done);
         public Task SlackSeenAsync() => Task.CompletedTask;
     }
 

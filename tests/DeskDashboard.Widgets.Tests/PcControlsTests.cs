@@ -48,6 +48,7 @@ public sealed class PcControlsTests
         public Task<CommandResult> LaunchAsync(string? m, string id, CancellationToken ct = default) => Log($"{m ?? DefaultTarget} launch {id}");
         public Task<CommandResult> InvokeButtonAsync(string? m, string p, string b, CancellationToken ct = default) => Log($"{m ?? DefaultTarget} panel {p}/{b}");
         public Task<CommandResult> OpenSlackAsync(string m, string? id, CancellationToken ct = default) => Task.FromResult(CommandResult.Done);
+        public Task<CommandResult> JoinMeetingAsync(string machineId, string eventId, CancellationToken ct = default) => Task.FromResult(CommandResult.Done);
         public Task SlackSeenAsync() => Task.CompletedTask;
     }
 

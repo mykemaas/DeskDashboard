@@ -48,6 +48,9 @@ public interface IAgentHub
 
     /// <summary>The PC's Claude Code usage (Phase 5B), on connect and on change, at most every 10 s.</summary>
     Task ClaudeUsage(ClaudeUsageDto usage);
+
+    /// <summary>The PC's meetings (Phase 9: Outlook on that PC), on connect and when they change.</summary>
+    Task Calendar(CalendarDto calendar);
 }
 
 /// <summary>Pi → agent calls over the SignalR hub: state pushes, and commands the PC answers (client results).</summary>
@@ -83,6 +86,9 @@ public interface IAgentClient
 
     /// <summary>The panel's Slack feed was opened: the PC's unseen count goes to 0.</summary>
     Task SlackSeen();
+
+    /// <summary>Join this meeting (Phase 9): the PC opens the Teams/Zoom link it found. Unknown ids are refused.</summary>
+    Task<CommandResult> JoinMeeting(string eventId);
 }
 
 /// <summary>The agent package the Pi carries: its version ("0.2.0+1a2b3c4") and KvmAgent.exe's SHA-256 (hex), for self-update.</summary>

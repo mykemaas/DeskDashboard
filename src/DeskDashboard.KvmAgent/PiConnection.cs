@@ -83,6 +83,7 @@ public sealed class PiConnection : IReportSink, IAsyncDisposable
         _hub.On<string, string, CommandResult>(nameof(IAgentClient.InvokeButton), (p, b) => Logged($"Panel {p}/{b}", () => commands.InvokeButtonAsync(p, b)));
         _hub.On<string?, CommandResult>(nameof(IAgentClient.OpenSlack), id => Logged("OpenSlack", () => commands.OpenSlackAsync(id)));
         _hub.On(nameof(IAgentClient.SlackSeen), () => commands.SlackSeenAsync());
+        _hub.On<string, CommandResult>(nameof(IAgentClient.JoinMeeting), id => Logged("JoinMeeting", () => commands.JoinMeetingAsync(id)));
     }
 
     private async Task<CommandResult> Logged(string what, Func<Task<CommandResult>> run)

@@ -98,6 +98,23 @@ public static class IntegrationStatus
         _ => new(sub, "No limits yet", StatusTone.Warn, $"Limits came {AgentStatus.Ago(run.At, now)}; they show again with the next reply.", meanwhile),
     };
 
+    /// <summary>The calendar's header (Phase 9): Outlook read or why not, and the next meeting.</summary>
+    public static IntegrationLine Calendar(CalendarSettings s, CalendarDto? last, DateTimeOffset now)
+    {
+        if (!s.Enabled) return new("Off: the panel doesn't see this PC's meetings", "Off", StatusTone.Neutral);
+        if (last is null) return new("Reading Outlook…", "Starting", StatusTone.Neutral);
+        if (last.Status is { } problem)
+            return new(problem, problem.Contains("running", StringComparison.Ordinal) ? "Outlook closed" : "Can't read", StatusTone.Warn,
+                problem.Contains("running", StringComparison.Ordinal) ? "Outlook isn't running." : "Outlook didn't answer.",
+                problem.Contains("running", StringComparison.Ordinal) ? "The agent reads classic Outlook while it's open (it never starts it). Open Outlook and the meetings show within 2 minutes." : problem);
+        var today = last.Events.Count(e => !e.AllDay && e.Start.Date == now.Date);
+        var next = last.Events.Where(e => !e.AllDay && e.End > now).OrderBy(e => e.Start).FirstOrDefault();
+        var sub = $"Reading Outlook · {today} meeting{(today == 1 ? "" : "s")} today";
+        if (next is null) return new(sub, "Nothing more today", StatusTone.Ok);
+        var when = next.Start <= now ? "Now" : next.Start.Date == now.Date ? next.Start.ToString("t", CultureInfo.CurrentCulture) : $"Tomorrow {next.Start:t}";
+        return new(sub, $"{when}{(s.ShowTitles && next.Title.Length > 0 ? $" · {(next.Title.Length > 28 ? next.Title[..27] + "…" : next.Title)}" : "")}", StatusTone.Info);
+    }
+
     /// <summary>The budget is only shown against spend you pay per use.</summary>
     public static bool BudgetApplies(ClaudeMode? mode) => mode is ClaudeMode.ApiSpend or ClaudeMode.CloudSpend;
 

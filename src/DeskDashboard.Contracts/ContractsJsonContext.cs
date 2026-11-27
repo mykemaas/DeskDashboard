@@ -11,6 +11,7 @@ namespace DeskDashboard.Contracts;
 [JsonSerializable(typeof(KvmReport))]
 [JsonSerializable(typeof(AgentPackageInfo))]
 [JsonSerializable(typeof(AgentNameDto))]
+[JsonSerializable(typeof(CalendarDto))]
 [JsonSerializable(typeof(KvmStateDto))]
 [JsonSerializable(typeof(SwitchResult))]
 [JsonSerializable(typeof(AudioStateDto))]

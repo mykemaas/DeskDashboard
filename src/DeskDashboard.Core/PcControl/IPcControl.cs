@@ -29,6 +29,9 @@ public interface IPcControl
     /// <summary>Opens Slack on that PC, at the notification's conversation when it's known (Phase 5B).</summary>
     Task<CommandResult> OpenSlackAsync(string machineId, string? notificationId, CancellationToken ct = default);
 
+    /// <summary>Joins a meeting on the PC whose calendar it's from (Phase 9): the PC opens the link it found.</summary>
+    Task<CommandResult> JoinMeetingAsync(string machineId, string eventId, CancellationToken ct = default);
+
     /// <summary>The panel's Slack feed was opened: every connected PC resets its unseen count.</summary>
     Task SlackSeenAsync();
 

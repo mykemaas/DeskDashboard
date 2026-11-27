@@ -162,7 +162,7 @@ public static class KvmApi
 /// <summary>The agents' persistent connection (plan/05-kvm-agent.md § Command channel).</summary>
 [Authorize(Policy = KvmApi.AgentPolicy)]
 public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcControlState pc, ContextPanelState panels, SlackState slack,
-    ClaudeUsageState claude, AgentConnections connections, ILogger<AgentHub> logger) : Hub<IAgentClient>, IAgentHub
+    ClaudeUsageState claude, AgentConnections connections, ILogger<AgentHub> logger, DeskDashboard.Core.Calendar.CalendarState? calendar = null) : Hub<IAgentClient>, IAgentHub
 {
     private string MachineId => Context.User?.AgentMachineId() ?? throw new HubException("No machine.");
 
@@ -211,6 +211,8 @@ public sealed class AgentHub(KvmStateService kvm, IKvmSwitch kvmSwitch, PcContro
     public Task SlackSummary(SlackSummaryDto summary) => Check(slack.SetSummary(MachineId, summary));
 
     public Task ClaudeUsage(ClaudeUsageDto usage) => Check(claude.Set(MachineId, usage));
+
+    public Task Calendar(CalendarDto calendarDto) => Check(calendar?.Set(MachineId, calendarDto));
 
     private static Task Check(string? error) => error is null ? Task.CompletedTask : throw new HubException(error);
 

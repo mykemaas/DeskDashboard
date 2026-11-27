@@ -39,17 +39,20 @@ internal sealed class IntegrationsPage : UserControl
     private readonly IntegrationSettingsStore _store;
     private readonly SlackCollector _slack;
     private readonly ClaudeUsageCollector _claude;
+    private readonly CalendarCollector? _calendar;
     private readonly ClaudeConnector _connector = new();
     private readonly StackPanel _body = new() { Spacing = 4 };
     private readonly Border _message = new() { IsVisible = false, CornerRadius = new CornerRadius(6), Padding = new Thickness(12, 8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _expanded;
 
-    public IntegrationsPage(IAgentUiHost host, IntegrationSettingsStore store, SlackCollector slack, ClaudeUsageCollector claude)
+    public IntegrationsPage(IAgentUiHost host, IntegrationSettingsStore store, SlackCollector slack, ClaudeUsageCollector claude, CalendarCollector? calendar = null)
     {
         _store = store;
         _slack = slack;
         _claude = claude;
+        _calendar = calendar;
+        if (calendar is not null) calendar.Changed += (_, _) => Dispatcher.UIThread.Post(AutoBuild);
         Content = new StackPanel
         {
             Children =
@@ -179,6 +182,21 @@ internal sealed class IntegrationsPage : UserControl
         budgetRow.Opacity = applies ? 1 : 0.55;
         _body.Children.Add(budgetRow);
         _body.Children.Add(HowItConnects(s, relay, lastRun, now));
+
+        // ---- Calendar (Phase 9)
+        if (_calendar is not null)
+        {
+            var cal = IntegrationStatus.Calendar(s.Calendar, _calendar.Current, now);
+            var calOn = new ToggleSwitch { IsChecked = s.Calendar.Enabled, OnContent = "", OffContent = "", VerticalAlignment = VerticalAlignment.Center };
+            calOn.IsCheckedChanged += (_, _) => Save(x => x with { Calendar = x.Calendar with { Enabled = calOn.IsChecked == true } });
+            var calHeader = Header("31", "#0F6CBD", "Calendar", cal, calOn);
+            calHeader.Margin = new Thickness(0, 20, 0, 0);
+            _body.Children.Add(calHeader);
+            if (cal.ProblemTitle is not null) _body.Children.Add(InfoBar(cal.Tone, cal.ProblemTitle, cal.Problem!));
+            var titles = new ToggleSwitch { IsChecked = s.Calendar.ShowTitles, IsEnabled = s.Calendar.Enabled, OnContent = "On", OffContent = "Off" };
+            titles.IsCheckedChanged += (_, _) => Save(x => x with { Calendar = x.Calendar with { ShowTitles = titles.IsChecked == true } });
+            _body.Children.Add(Option("Show meeting titles", "Off: the panel shows \"Busy\" and the time. Attendees, location and the body never leave this PC; a Teams or Zoom link stays here too (Join asks this PC to open it).", titles));
+        }
     }
 
     private IReadOnlyList<ProjectStatusLine> _projects = [];

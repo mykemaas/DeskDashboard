@@ -62,6 +62,7 @@ public interface IAgentUiHost
     DeskDashboard.KvmAgent.Integrations.IntegrationSettingsStore? Integrations { get; }
     DeskDashboard.KvmAgent.Integrations.SlackCollector? Slack { get; }
     DeskDashboard.KvmAgent.Integrations.ClaudeUsageCollector? Claude { get; }
+    DeskDashboard.KvmAgent.Integrations.CalendarCollector? Calendar { get; }
 
     /// <summary>Agent:ShowTrayIcon. Off: the window opens from the Start menu entry (a second launch).</summary>
     bool ShowTrayIcon { get; }
@@ -549,7 +550,7 @@ internal sealed class MainWindow : Window
             "launchers" when _host.Launchers is { } store && _host.Shell is { } shell => _launchers ??= new LaunchersPage(store, shell),
             "panels" when _host.Panels is { } panels && _host.PanelService is { } service => _panels ??= new PanelsPage(_host, panels, service, _host.Launchers),
             "integrations" when _host.Integrations is { } integrations && _host.Slack is { } slack && _host.Claude is { } claude =>
-                _integrations ??= new IntegrationsPage(_host, integrations, slack, claude),
+                _integrations ??= new IntegrationsPage(_host, integrations, slack, claude, _host.Calendar),
             "launchers" or "panels" or "integrations" => Ui.MovingPage(Pages.First(p => p.Id == page).Label, "The agent is still starting.", "Open config folder", _host.OpenConfigFolder),
             "settings" when _host.Settings is { } settings => _settings ??= new SettingsPage(_host, settings),
             "settings" => Ui.MovingPage("Settings", "The agent is still starting.", "Open config folder", _host.OpenConfigFolder),
