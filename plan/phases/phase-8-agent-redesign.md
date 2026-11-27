@@ -142,7 +142,8 @@ flowchart TD
 - [x] System.Drawing stays, as the System.Drawing.Common package (no WinForms): `IconExtractor` (icons to PNG) and the tray icon's drawing (`TrayArt`, now a PNG for Avalonia's tray icon).
 - [x] Per-monitor DPI from an app manifest (WinForms' `ApplicationHighDpiMode` went with it; the hidden window exists before Avalonia starts).
 - [x] **Exe 61.9 MB → 49.2 MB** (below the 51.3 MB of the WinForms-only agent before Phase 8). 188 tests pass without WinForms; installed on Home: starts cleanly (no notification-registration warnings), hub connected, 50 MB working set.
-- [ ] Tried by hand on Home: the hotkey, a KVM switch (USB arrival/removal), display off and on, sleep.
+- [x] Tried by hand on Home: the hotkey, a KVM switch, display off and on, sleep (2026-11-27).
+- [x] **Found in the exit test: Exit and Restart never ended the agent** (since 8.2; updates worked only because the installer kills the old process). After the UI loop ended, the clean-up awaited on the UI thread, whose SynchronizationContext is Avalonia's dispatcher, which no longer runs: it waited forever. Now the clean-up runs on the thread pool with a 5 s deadline, and a last-resort exit follows. Also new: a **stop** signal (a named event; `KvmAgent.exe stop`), which the installer now uses before killing, so a replaced agent sends its goodbye report. Checked on Home: `stop` ends the agent in 0.4 s with "KvmAgent stopped" in the log.
 
 ### 8.11 On both PCs: exit test
 - [x] Home: updates from the Pi with one click (four times, 2026-11-26); rename, launchers, panels and integrations edited in the window.

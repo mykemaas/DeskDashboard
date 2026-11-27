@@ -213,9 +213,32 @@ public static class Installer
         return false;
     }
 
-    /// <summary>Stops the task and any other agent in this session, so the exe can be replaced.</summary>
+    /// <summary>
+    /// Asks the running agent to exit cleanly (it sends a goodbye report) and waits for every other agent process in this
+    /// session to end. True when none is left.
+    /// </summary>
+    public static bool AskToStop(TimeSpan wait)
+    {
+        if (EventWaitHandle.TryOpenExisting(Program.StopEventName, out var stop)) using (stop) stop.Set();
+        var deadline = DateTime.UtcNow + wait;
+        var self = Environment.ProcessId;
+        var session = Process.GetCurrentProcess().SessionId;
+        foreach (var p in Process.GetProcessesByName("KvmAgent"))
+        {
+            using (p)
+            {
+                if (p.Id == self || p.SessionId != session) continue;
+                var left = deadline - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero || !p.WaitForExit(left)) return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>Stops the task and any other agent in this session, so the exe can be replaced: politely first, then by force.</summary>
     private static void StopRunning()
     {
+        AskToStop(TimeSpan.FromSeconds(5));
         try
         {
             dynamic? task = FindTask();

@@ -21,6 +21,7 @@ public static class Program
 {
     private const string MutexName = @"Local\DeskDashboard.KvmAgent";
     private const string OpenEventName = @"Local\DeskDashboard.KvmAgent.Open";
+    internal const string StopEventName = @"Local\DeskDashboard.KvmAgent.Stop";
 
     [STAThread]
     public static int Main(string[] args)
@@ -46,6 +47,7 @@ public static class Program
                 "test" => Test(configPath).GetAwaiter().GetResult(),
                 "toggle" => Toggle(configPath).GetAwaiter().GetResult(),
                 "release-keys" => ReleaseKeys(),
+                "stop" => StopCli(),
                 "install" => InstallCli(configPath, start: !args.Contains("--no-start"), keepConfig: args.Contains("--keep-config"),
                     after: int.TryParse(Opt("--after"), out var oldAgent) ? oldAgent : null, updated: Opt("--updated")),
                 "uninstall" when args.Contains("--ui") => SetupApp.Run(SetupMode.Uninstall, null),
@@ -86,6 +88,7 @@ public static class Program
                 [--config path] [--no-start]   the downloaded package opens the setup wizard instead
               KvmAgent.exe uninstall       remove the sign-in task and the installed exe [--remove-config] [--ui]
               KvmAgent.exe release-keys    release Ctrl/Alt/Shift/Win if Windows thinks they're stuck down
+              KvmAgent.exe stop            ask the running agent to exit (it sends a last report)
               KvmAgent.exe volume [n|mute|unmute]   show or set this PC's volume (what the panel controls)
               KvmAgent.exe launchers       list this PC's launchers (launchers.json next to the config)
                 [--icons folder]           and save their icons there as PNGs
@@ -122,6 +125,9 @@ public static class Program
             return 0;
         }
         using var openRequests = new EventWaitHandle(false, EventResetMode.AutoReset, OpenEventName);
+        // "Please stop" (the installer, before it replaces the exe; `KvmAgent.exe stop`): a clean exit with a goodbye report.
+        using var stopRequests = new EventWaitHandle(false, EventResetMode.ManualReset, StopEventName);
+        ThreadPool.RegisterWaitForSingleObject(stopRequests, (_, _) => AgentApp.Shutdown(), null, Timeout.Infinite, executeOnlyOnce: true);
 
         var logs = new FileLoggerProvider(FileLoggerProvider.DefaultDirectory, console: false);
         var logger = logs.CreateLogger("KvmAgent");
@@ -318,10 +324,20 @@ public static class Program
         ui.OpenPage = openPage ?? "overview";
         ui.SnapshotPath = snapshot;
         AgentApp.Run(ui, []);
-        core.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        pi.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        logger.LogInformation("Stopping");
+        // This thread's SynchronizationContext is Avalonia's, whose loop has just ended: an await here would wait for
+        // a dispatcher that never runs again (the agent hung on Exit and Restart until 2026-11-27). Clean up on the
+        // thread pool, with a deadline.
+        var cleanup = Task.Run(async () =>
+        {
+            await core.DisposeAsync();
+            await pi.DisposeAsync();
+        });
+        if (!cleanup.Wait(TimeSpan.FromSeconds(5))) logger.LogWarning("Clean-up took over 5 s; exiting anyway");
         coreAudio?.Dispose();
         logger.LogInformation("KvmAgent stopped");
+        // A last resort: nothing left behind (a pipe server, a COM thread) may keep the process alive.
+        new Thread(() => { Thread.Sleep(3000); Environment.Exit(0); }) { IsBackground = true }.Start();
         return 0;
     }
 
@@ -616,6 +632,14 @@ public static class Program
         {
             return $"Test report failed ({ex.Message}); the agent keeps retrying";
         }
+    }
+
+    /// <summary><c>stop</c>: asks the running agent to exit cleanly and waits for it (up to 10 s).</summary>
+    private static int StopCli()
+    {
+        var stopped = Installer.AskToStop(TimeSpan.FromSeconds(10));
+        Console.WriteLine(stopped ? "Stopped." : "The agent didn't stop in time (or isn't running).");
+        return stopped ? 0 : 3;
     }
 
     private static int ReleaseKeys()
