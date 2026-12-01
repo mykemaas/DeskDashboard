@@ -26,6 +26,19 @@ public class LogBufferTests
     }
 
     [Fact]
+    public void Clear_empties_it_and_long_messages_are_cut()
+    {
+        var buffer = new LogBuffer();
+        var logger = new LogBufferProvider(buffer).CreateLogger("X");
+        logger.LogWarning("{Page}", new string('x', 5000));
+        Assert.StartsWith(new string('x', LogBufferProvider.MaxMessageLength) + "…", buffer.Snapshot()[0].Message);
+        buffer.Clear();
+        Assert.Empty(buffer.Snapshot());
+        logger.LogInformation("after");
+        Assert.Single(buffer.Snapshot());
+    }
+
+    [Fact]
     public void Exceptions_are_summarised_on_the_line()
     {
         var buffer = new LogBuffer();

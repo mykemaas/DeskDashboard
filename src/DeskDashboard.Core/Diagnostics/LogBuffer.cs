@@ -34,6 +34,12 @@ public sealed class LogBuffer
         lock (_gate) return _lines.ToList();
     }
 
+    /// <summary>Empties the tail (for everyone viewing it). The console and journal keep their copies.</summary>
+    public void Clear()
+    {
+        lock (_gate) _lines.Clear();
+    }
+
     public void Add(LogLine line)
     {
         lock (_gate)
@@ -48,6 +54,9 @@ public sealed class LogBuffer
 /// <summary>Feeds <see cref="LogBuffer"/>. The usual Logging:LogLevel filters apply.</summary>
 public sealed class LogBufferProvider(LogBuffer buffer, TimeProvider? time = null) : ILoggerProvider
 {
+    /// <summary>Longer messages are cut in the buffer (the console and journal still get them whole).</summary>
+    public const int MaxMessageLength = 1000;
+
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     public ILogger CreateLogger(string categoryName) => new BufferLogger(buffer, ShortCategory(categoryName), _time);
@@ -69,6 +78,8 @@ public sealed class LogBufferProvider(LogBuffer buffer, TimeProvider? time = nul
             if (!IsEnabled(logLevel)) return;
             var message = formatter(state, exception);
             if (exception is not null) message += $" ({exception.GetType().Name}: {exception.Message})";
+            // One runaway message (say, a whole web page echoed in an error) shouldn't swamp the live tail.
+            if (message.Length > MaxMessageLength) message = message[..MaxMessageLength] + $"… ({message.Length - MaxMessageLength:N0} more characters)";
             buffer.Add(new LogLine(time.GetLocalNow(), logLevel, category, message));
         }
     }

@@ -116,6 +116,15 @@ public sealed class CalendarTests
         """;
 
     [Fact]
+    public void Ics_a_web_page_instead_of_a_calendar_gives_a_short_error()
+    {
+        var page = "<!doctype html><html><head>" + new string('x', 50_000) + "</head></html>";
+        var ex = Assert.Throws<FormatException>(() => IcsReader.Read(page, T, T.AddDays(1), TimeZoneInfo.Utc));
+        Assert.Contains("web page", ex.Message);
+        Assert.True(ex.Message.Length < 200);
+    }
+
+    [Fact]
     public void Ics_recurrences_exceptions_time_zones_and_all_day_events()
     {
         var zone = TimeZoneInfo.Utc;

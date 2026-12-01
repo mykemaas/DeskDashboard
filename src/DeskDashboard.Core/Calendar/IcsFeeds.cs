@@ -19,6 +19,13 @@ public static class IcsReader
 {
     public static IReadOnlyList<CalendarEventDto> Read(string ics, DateTimeOffset from, DateTimeOffset to, TimeZoneInfo zone)
     {
+        // A wrong or non-secret link usually answers 200 with a sign-in page; Ical.Net would echo that page back in its
+        // parse error, so check the shape first and say something short.
+        var head = ics.AsSpan().TrimStart("﻿ \t\r\n");
+        if (!head.StartsWith("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase))
+            throw new FormatException(head.StartsWith("<")
+                ? "The link returned a web page (probably a sign-in page), not a calendar. Use the calendar's secret iCal address."
+                : "The link didn't return an iCalendar file.");
         var calendar = Ical.Net.Calendar.Load(ics) ?? throw new FormatException("Not an iCalendar file.");
         var list = new List<CalendarEventDto>();
         // Occurrences are listed by start; begin a day early so a long meeting already running is included.
@@ -136,6 +143,7 @@ public sealed class IcsCalendarService(
         {
             if (ct.IsCancellationRequested) return;
             var message = ex is HttpRequestException { StatusCode: { } code } ? $"The link answered {(int)code} {code}" : ex.Message;
+            if (message.Length > 300) message = message[..300] + "…";
             _logger.LogWarning("Calendar feed {Name} ({Url}): {Error}", feed.Name, IcsReader.Mask(feed.Url), message);
             // Keep the last good meetings; say why they may be old.
             var last = state.All().Where(m => m.SourceId.Equals(id, StringComparison.OrdinalIgnoreCase)).Select(m => m.Event).ToList();
