@@ -11,6 +11,15 @@ using Avalonia.Threading;
 namespace DeskDashboard.Core.UI;
 
 /// <summary>
+/// An overlay that needs more of the 1480×320 panel than the standard sheet padding (24, 20) leaves, such as the Wi-Fi
+/// sheet's keyboard. Its content must still keep clear of the close button (top right, 66 px).
+/// </summary>
+public interface IOverlaySheetPadding
+{
+    Thickness SheetPadding { get; }
+}
+
+/// <summary>
 /// Draws <see cref="IOverlayService.Current"/> over the pages (plan/design/02-components.md § Overlay): a 72 % black
 /// scrim (tap closes), a sheet inset 12 px with a 20 px radius, and a 56 px round close button 10 px from the
 /// sheet's top-right corner. Closes after <see cref="InactivityTimeout"/> without input.
@@ -21,6 +30,8 @@ public sealed class OverlayHost : Panel
 
     private readonly Border _scrim;
     private readonly ContentControl _content;
+    private readonly Border _sheet;
+    private static readonly Thickness DefaultPadding = new(24, 20);
     private readonly DispatcherTimer _idle;
     private IOverlayService? _service;
 
@@ -56,11 +67,11 @@ public sealed class OverlayHost : Panel
         close.Bind(Button.BackgroundProperty, this.GetResourceObservable("Surface2Brush"));
         close.Click += (_, _) => _service?.Close();
 
-        var sheet = new Border
+        var sheet = _sheet = new Border
         {
             Margin = new Thickness(12),
             CornerRadius = new CornerRadius(20),
-            Padding = new Thickness(24, 20),
+            Padding = DefaultPadding,
             ClipToBounds = true,
             Child = _content,
         };
@@ -95,6 +106,7 @@ public sealed class OverlayHost : Panel
     {
         var current = _service?.Current;
         var wasVisible = IsVisible;
+        _sheet.Padding = current is IOverlaySheetPadding p ? p.SheetPadding : DefaultPadding;
         _content.Content = current;
         if (current is null)
         {

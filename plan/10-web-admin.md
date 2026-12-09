@@ -68,10 +68,14 @@ The app runs unprivileged, so system changes go through narrowly scoped permissi
 
   ```js
   polkit.addRule(function(action, subject) {
-      if (subject.user == "deskdashboard" &&
-          (action.id == "org.freedesktop.timedate1.set-timezone" ||
-           action.id == "org.freedesktop.login1.reboot" ||
-           action.id == "org.freedesktop.login1.power-off")) {
+      if (subject.user != "deskdashboard") return polkit.Result.NOT_HANDLED;
+      if (action.id == "org.freedesktop.timedate1.set-timezone" ||
+          action.id == "org.freedesktop.login1.reboot" ||
+          action.id == "org.freedesktop.login1.power-off" ||
+          action.id == "org.freedesktop.NetworkManager.network-control" ||       // Phase 10: the panel's Wi-Fi sheet
+          action.id == "org.freedesktop.NetworkManager.wifi.scan" ||
+          action.id == "org.freedesktop.NetworkManager.enable-disable-wifi" ||
+          action.id == "org.freedesktop.NetworkManager.settings.modify.system") {
           return polkit.Result.YES;
       }
   });
@@ -79,7 +83,7 @@ The app runs unprivileged, so system changes go through narrowly scoped permissi
 
 - **Reboot and shutdown** go through `org.freedesktop.login1` (systemd-logind), which is covered by the same rule.
 - **Restart the app:** the app simply exits with a "restart requested" code, and systemd's `Restart=always` brings it back.
-- **Wi-Fi changes are deliberately out of scope.** One wrong click would cut off the web UI you need to fix it. Use Raspberry Pi Imager or SSH for Wi-Fi.
+- **Wi-Fi changes are deliberately out of scope for the admin site.** One wrong click would cut off the web UI you need to fix it. Wi-Fi is changed **on the panel** instead (Phase 10: the info sheet's Wi-Fi row, or a tap on the clock while it shows NO WI-FI), which works with no network at all ([phase-10](phases/phase-10-wifi-recovery.md)).
 
 ## Security
 
@@ -91,7 +95,7 @@ The app runs unprivileged, so system changes go through narrowly scoped permissi
 
 ## Touchscreen settings (small subset)
 
-The touchscreen isn't the main place for configuration; there's no keyboard. A long-press on the clock opens a small **on-panel info sheet**. It shows the admin URL as text **and a QR code**, so you can scan it with your phone. It also offers a few toggles: night mode now, and screen off now.
+The touchscreen isn't the main place for configuration; there's no keyboard. A long-press on the clock opens a small **on-panel info sheet**. It shows the admin URL as text **and a QR code**, so you can scan it with your phone. It also offers a few toggles: night mode now, and screen off now. Its **Wi-Fi** row opens the Wi-Fi sheet, with an on-screen keyboard for the password: the one setting that has to work without the network (Phase 10).
 
 ## Endpoints summary (port 80)
 

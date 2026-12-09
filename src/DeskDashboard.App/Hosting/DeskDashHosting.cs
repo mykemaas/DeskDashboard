@@ -165,6 +165,11 @@ public static class DeskDashHosting
         services.AddHostedService<WatchdogService>();
         services.AddSingleton<PiHealthMonitor>();
         services.AddHostedService(sp => sp.GetRequiredService<PiHealthMonitor>());
+        // Wi-Fi recovery (Phase 10): nmcli on the Pi; on Windows IsSupported is false and the monitor does nothing.
+        services.AddSingleton<DeskDashboard.Core.Network.IWifiControl>(sp =>
+            new DeskDashboard.Core.Network.NmcliWifiControl(null, sp.GetRequiredService<ILogger<DeskDashboard.Core.Network.NmcliWifiControl>>()));
+        services.AddSingleton<DeskDashboard.Core.Network.WifiMonitor>();
+        services.AddHostedService(sp => sp.GetRequiredService<DeskDashboard.Core.Network.WifiMonitor>());
         services.AddSingleton<IAppControl, HostAppControl>();
         services.AddSingleton<DashboardViewModel>();
         return services;

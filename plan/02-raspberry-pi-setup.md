@@ -229,7 +229,7 @@ sudo systemctl enable --now deskdashboard.service
 
 The service intentionally does **not** wait for `network-online.target`. The UI comes up immediately, and network widgets fill in as the network appears.
 
-**Polkit rule** for the admin site (time zone, reboot, shutdown): install `/etc/polkit-1/rules.d/50-deskdashboard.rules` from `deploy/pi/` (contents in [10-web-admin.md](10-web-admin.md)).
+**Polkit rule** for the admin site (time zone, reboot, shutdown) and the panel's Wi-Fi sheet (NetworkManager: scan, join, save; Phase 10): install `/etc/polkit-1/rules.d/50-deskdashboard.rules` from `deploy/pi/` (contents in [10-web-admin.md](10-web-admin.md)).
 
 **First run:** open `http://<pi-ip>/` from any PC, set the admin password, then set the location, time zone, and KVM machines. On the Pi's screen, a long-press on the clock shows the admin URL and a QR code.
 

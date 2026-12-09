@@ -15,8 +15,9 @@
       <Setter Property="FontSize" Value="15" />
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
+    <!-- 56 high (the minimum target) so four rows fit the sheet's 256 px: Wi-Fi, Night mode, Screen off, Restart. -->
     <Style Selector="Button.sw">
-      <Setter Property="Height" Value="64" />
+      <Setter Property="Height" Value="56" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
       <Setter Property="HorizontalContentAlignment" Value="Left" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -97,7 +98,19 @@
     </Grid>
 
     <!-- Actions -->
-    <StackPanel Grid.Column="3" Spacing="10" VerticalAlignment="Center" Margin="0,0,66,0">
+    <StackPanel Grid.Column="3" Spacing="8" VerticalAlignment="Center" Margin="0,0,66,0">
+      <Button Classes="sw" IsEnabled="{Binding CanWifi}" Command="{Binding OpenWifiCommand}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+          <ui:LineIcon Data="{DynamicResource IconWifi}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock Text="Wi-Fi" />
+            <TextBlock Text="{Binding WifiName}" FontSize="13" FontWeight="Normal" Foreground="{DynamicResource Text3Brush}"
+                       TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <ui:LineIcon Grid.Column="2" Data="{DynamicResource IconChevR}" Width="20" Height="20" Foreground="{DynamicResource Text3Brush}"
+                       VerticalAlignment="Center" />
+        </Grid>
+      </Button>
       <Button Classes="sw" IsEnabled="{Binding CanNight}" Command="{Binding ToggleNightCommand}">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
           <ui:LineIcon Data="{DynamicResource IconWxMoon}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />

@@ -17,8 +17,17 @@
                VerticalAlignment="Top"
                Margin="4,0,0,0" />
 
-    <!-- Top right: Pi health badge (only when something is wrong now), then Not synced -->
+    <!-- Top right: NO WI-FI (tap the clock to fix it), the Pi health badge (only when something is wrong now), then Not synced -->
     <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Top">
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsWifiLost}">
+        <ui:LineIcon Data="{DynamicResource IconWifiOff}" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" />
+        <TextBlock Text="NO WI-FI · TAP TO FIX"
+                   FontSize="{DynamicResource FontSizeMicro}"
+                   FontWeight="SemiBold"
+                   LetterSpacing="1"
+                   Foreground="{DynamicResource DangerBrush}"
+                   VerticalAlignment="Center" />
+      </StackPanel>
       <!-- Warn colour, danger colour with .danger; DynamicResource so the night palette applies -->
       <StackPanel Name="Health" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasHealthProblem}"
                   Classes.danger="{Binding HealthIsDanger}">

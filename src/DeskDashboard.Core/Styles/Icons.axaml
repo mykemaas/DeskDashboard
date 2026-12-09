@@ -93,4 +93,7 @@
   <!-- Slack and Claude Code (Phase 5B) -->
   <StreamGeometry x:Key="IconGauge">m12 14 4-4 M3.34 19a10 10 0 1 1 17.32 0</StreamGeometry>
   <StreamGeometry x:Key="IconActivity">M22 12h-4l-3 9L9 3l-3 9H2</StreamGeometry>
+  <!-- Wi-Fi recovery (Phase 10; Lucide wifi, wifi-off) -->
+  <StreamGeometry x:Key="IconWifi">M12 20h.01 M2 8.8a15 15 0 0 1 20 0 M5 12.9a10 10 0 0 1 14 0 M8.5 16.4a5 5 0 0 1 7 0</StreamGeometry>
+  <StreamGeometry x:Key="IconWifiOff">M12 20h.01 M8.5 16.4a5 5 0 0 1 7 0 M5 12.9a10 10 0 0 1 5.2-2.7 M19 12.9a10 10 0 0 0-2-1.5 M2 8.8a15 15 0 0 1 4.2-2.6 M22 8.8a15 15 0 0 0-11.3-3.8 M2 2l20 20</StreamGeometry>
 </ResourceDictionary>

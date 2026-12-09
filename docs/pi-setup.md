@@ -77,7 +77,7 @@ It is safe to run again; each step checks whether it's already done.
 
 - Installs `/etc/deskdashboard/appsettings.Production.json` **only if it doesn't exist yet**.
 - Installs the systemd unit ([deskdashboard.service](../deploy/pi/deskdashboard.service)), enables it, and disables the login prompt on tty1.
-- Installs the polkit rule ([50-deskdashboard.rules](../deploy/pi/50-deskdashboard.rules)) so the admin site can set the time zone, reboot and shut down.
+- Installs the polkit rule ([50-deskdashboard.rules](../deploy/pi/50-deskdashboard.rules)) so the admin site can set the time zone, reboot and shut down, and the panel's Wi-Fi sheet can scan for and join networks.
 - Writes `/etc/sudoers.d/deskdashboard`, so the deploy user can start, stop, restart and check the service without a password, and adds the deploy user to `systemd-journal` so it can read the log.
 - Turns Wi-Fi power saving off (it delays agent reports otherwise). This takes effect the next time the connection comes up, so after the reboot.
 - Caps the journal at 50 MB.
@@ -241,5 +241,38 @@ Optional hardening (in [plan/02 § 9](../plan/02-raspberry-pi-setup.md#9-hardeni
 | Touch rotated or mirrored | The board's Rotate Touch setting isn't at factory, or `Display:Rotation` is wrong. See section 3. |
 | Lightning-bolt icon, random reboots | Under-voltage: see [power-wiring.md](power-wiring.md#check-the-pi-isnt-under-volted). |
 | Agent reports arrive late | Wi-Fi power save still on; reboot after `setup.sh`, then check with `/sbin/iw`. |
+| **NO WI-FI** on the clock | Tap the clock, pick the network, and type the password if asked. See [Wi-Fi recovery](#wi-fi-recovery). |
+| Wi-Fi sheet says it isn't allowed to change Wi-Fi | The polkit rule on the Pi predates Phase 10. Install it again: see [Wi-Fi recovery](#wi-fi-recovery). |
 | KVM doesn't switch | [kvm-interface.md § Testing](kvm-interface.md#test-it-by-hand) |
 | Admin changes lost on the panel | Compare `settings.json` with `settings.json.bak` in `/var/lib/deskdashboard`. |
+
+### Wi-Fi recovery
+
+**From the panel (Phase 10).** When Wi-Fi has been down for about a minute, the clock shows **NO WI-FI · TAP TO FIX**. Tap the clock (or long-press it and tap **Wi-Fi** on the info sheet) to open the Wi-Fi sheet:
+
+- A **saved** or **open** network is joined as soon as you tap it.
+- A new secured network, or a saved one whose password no longer works, asks for the password on an on-screen keyboard. `?123` and `=\<` switch to digits and symbols; ⇧ once is one capital letter, twice is caps lock.
+- The sheet closes itself 3 s after it connects.
+
+The panel needs the Phase 10 polkit rule. On a Pi set up before then, install it once:
+
+```powershell
+scp deploy/pi/50-deskdashboard.rules pi@deskdash.local:/tmp/
+ssh -t pi@deskdash.local 'sudo install -m 644 /tmp/50-deskdashboard.rules /etc/polkit-1/rules.d/'
+```
+
+**If the panel can't do it** (the app won't start, say), you need a console. Ctrl+Alt+F2 does nothing while the dashboard runs, because it holds tty1. So:
+
+1. Power off, put the SD card in a PC, and open `cmdline.txt` on the **bootfs** drive. It's one line: add ` systemd.mask=deskdashboard.service` to the end of it, without a line break.
+2. Boot with a USB keyboard attached. Press **Ctrl+Alt+F2** and log in as `pi`.
+3. Fix Wi-Fi with `nmcli`. A saved profile's name is often not the network's name (`preconfigured`, `netplan-wlan0-…`), so list them first:
+   ```bash
+   nmcli connection show                         # saved profiles (NAME, UUID, TYPE)
+   nmcli device wifi list                        # what the Pi can see
+   sudo nmcli connection up <name or UUID>       # a saved profile
+   sudo nmcli --ask device wifi connect "<SSID>" # or a new one; asks for the password
+   ```
+4. Take the mask out again and reboot:
+   ```bash
+   sudo sed -i 's/ systemd.mask=deskdashboard.service//' /boot/firmware/cmdline.txt && sudo sync && sudo reboot
+   ```

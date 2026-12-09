@@ -1,6 +1,7 @@
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using DeskDashboard.Core.Diagnostics;
+using DeskDashboard.Core.Network;
 using DeskDashboard.Core.Time;
 using DeskDashboard.Core.UI;
 using DeskDashboard.Core.Widgets;
@@ -31,6 +32,8 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     private readonly DeskDashboard.Core.Screen.ScreenPowerService? _screen;
     private readonly DeskDashboard.Core.Screen.NightModeService? _night;
     private readonly PiHealthMonitor? _health;
+    private readonly WifiMonitor? _wifiMonitor;
+    private readonly IWifiControl? _wifi;
     private int _disposed;
 
     public ClockWidgetViewModel(
@@ -44,8 +47,17 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
         ITimeZoneService? zones = null,
         DeskDashboard.Core.Screen.ScreenPowerService? screen = null,
         DeskDashboard.Core.Screen.NightModeService? night = null,
-        PiHealthMonitor? health = null)
+        PiHealthMonitor? health = null,
+        WifiMonitor? wifiMonitor = null,
+        IWifiControl? wifi = null)
     {
+        _wifi = wifi is { IsSupported: true } ? wifi : null;
+        _wifiMonitor = wifiMonitor;
+        if (_wifiMonitor is not null)
+        {
+            _wifiMonitor.Changed += OnWifiChanged;
+            IsWifiLost = _wifiMonitor.IsLost;
+        }
         _health = health;
         if (_health is not null)
         {
@@ -113,6 +125,19 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
 
     public bool HasHealthProblem => HealthBadge.Length > 0;
 
+    /// <summary>Wi-Fi has been down a while (<see cref="WifiMonitor.IsLost"/>): the NO WI-FI badge shows, and a tap opens the Wi-Fi sheet.</summary>
+    [ObservableProperty]
+    public partial bool IsWifiLost { get; private set; }
+
+    private void OnWifiChanged(object? sender, EventArgs e) => OnUi(() => IsWifiLost = _wifiMonitor?.IsLost == true);
+
+    /// <summary>Opens the Wi-Fi sheet (from the info sheet's Wi-Fi row, or a tap while NO WI-FI shows).</summary>
+    public void OpenWifi()
+    {
+        if (_overlay is null || _wifi is null) return;
+        _overlay.Show(new DeskDashboard.Widgets.Wifi.WifiSheetViewModel(_wifi, _overlay, _wifiMonitor, _time));
+    }
+
     private void OnHealthChanged(object? sender, PiHealth e) => OnUi(() => ApplyHealth(e));
 
     private void ApplyHealth(PiHealth h)
@@ -144,6 +169,11 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
 
     public override void OnTap(Point position)
     {
+        if (IsWifiLost && _wifi is not null && _overlay is not null)
+        {
+            OpenWifi();
+            return;
+        }
         if (!_options.TapTogglesSeconds)
             return;
         ShowSeconds = !ShowSeconds;
@@ -156,7 +186,8 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
     {
         if (_overlay is null || _system is null)
             return;
-        _overlay.Show(new InfoSheetViewModel(_system.Read(), _app, _time, _screen, _night));
+        _overlay.Show(new InfoSheetViewModel(_system.Read(), _app, _time, _screen, _night,
+            _wifiMonitor?.Current, _wifi is null ? null : OpenWifi));
     }
 
     private void Tick()
@@ -203,6 +234,8 @@ public sealed partial class ClockWidgetViewModel : WidgetViewModel
             _timer.Dispose();
             _defaultsChange?.Dispose();
             if (_zones is not null) _zones.Changed -= OnZoneChanged;
+            if (_health is not null) _health.Changed -= OnHealthChanged;
+            if (_wifiMonitor is not null) _wifiMonitor.Changed -= OnWifiChanged;
         }
         return base.DisposeAsync();
     }

@@ -15,7 +15,9 @@ Detailed, working plans for each roadmap phase. The roadmap ([../07-roadmap.md](
 | 5B: Slack and Claude Code usage | [phase-5b-slack-claude.md](phase-5b-slack-claude.md) | ✅ Done (exit test and `rate_limits` spike carried) | 2026-11-25 | 2026-11-25 |
 | 6: Screen power, multi-page, polish | [phase-6-screen-power-polish.md](phase-6-screen-power-polish.md) | ✅ Done (idle CPU with the screen on carried to Phase 7) | 2026-11-25 | 2026-11-25 |
 | 7: Hardening and CI | [phase-7-hardening-ci.md](phase-7-hardening-ci.md) | ✅ Done | 2026-11-25 | 2026-11-25 |
-| 8: Agent redesign | [phase-8-agent-redesign.md](phase-8-agent-redesign.md) | 🚧 In progress | 2026-11-25 | |
+| 8: Agent redesign | [phase-8-agent-redesign.md](phase-8-agent-redesign.md) | ✅ Done | 2026-11-25 | 2026-11-27 |
+| 9: Calendar / next meeting | [phase-9-calendar.md](phase-9-calendar.md) | 🚧 In progress (exit test to run) | 2026-11-27 | |
+| 10: Wi-Fi recovery on the panel | [phase-10-wifi-recovery.md](phase-10-wifi-recovery.md) | 🚧 In progress (built; panel test to run) | 2026-12-09 | |
 
 Status key: ⏳ Not started · 📝 Planned (doc written) · 🚧 In progress · ✅ Done · ⏸ Blocked
 

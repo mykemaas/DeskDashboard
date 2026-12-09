@@ -35,6 +35,7 @@ stateDiagram-v2
 | Date | 22 px, `--text-2`, 18 px below the time. Format from settings (`dddd, MMMM d`). |
 | Label | For extra instances: `--fs-micro` upper case, top left ("LONDON") |
 | Not synced | Top right: ⚠ plus "NOT SYNCED" in `--warn`, until NTP reports synced |
+| No Wi-Fi | Top right, first: Wi-Fi-off icon plus "NO WI-FI · TAP TO FIX" in `--danger`, once Wi-Fi has been down 45 s with no Ethernet. While it shows, a tap opens the Wi-Fi sheet (Phase 10). |
 | Long-press | Opens the info sheet |
 
 ## Weather tile
@@ -112,7 +113,7 @@ Mute (72 px) · − (64) · slider (fills) · + (64) · value (40 px numerals, 9
 ## Overlay
 
 - Scrim: `--scrim` (72% black) over the whole panel. Tapping it closes the overlay.
-- Sheet: inset 12 px, `--surface`, 20 px radius, 20–24 px padding.
+- Sheet: inset 12 px, `--surface`, 20 px radius, 20–24 px padding. An overlay that needs the room (the Wi-Fi sheet's keyboard) asks for 10–12 px with `IOverlaySheetPadding`, and keeps its top row 66 px clear of the close button.
 - Close: a 56 px round button, top right, 10 px from the corner.
 - Opens with a 160 ms opacity fade (scrim and sheet together, `DurationFade`); closes instantly.
 - Closes on ✕, a scrim tap, 30 s of inactivity, or when a context panel arrives.
@@ -175,6 +176,14 @@ stateDiagram-v2
 
 ## Info sheet rows (`.sw`)
 
-- 64 px high, 16 px radius, `--surface-2`. 24 px icon plus a 18 px/550 label.
+- 56 px high (64 before Phase 10, when a fourth row arrived), 8 px apart, 16 px radius, `--surface-2`. 24 px icon plus a 18 px/550 label.
+- Rows, top to bottom: **Wi-Fi** (network name or "Not connected" underneath, chevron; opens the Wi-Fi sheet), Night mode, Screen off, Restart dashboard.
 - Toggle: 56 × 32 track with a 24 px knob. On: `--ok`.
 - Actions with side effects (Restart dashboard) use the two-tap confirm.
+
+## Wi-Fi sheet (Phase 10)
+
+- **List:** Wi-Fi icon and "Connected to …" / "Not connected" (22 px/600), the last result under it (`--ok`, or `--danger` for errors), Rescan on the right. Networks in three columns of 64 px buttons: name (19 px/600), Saved / Secured / Open (13 px, `--text-3`), a lock for secured ones, signal %. The connected one has an `--ok` border.
+- **Password:** a 56 px top row: back, "PASSWORD FOR" plus the network, the field (dots, or the text with the eye button; the hint or error on its right), Connect (`--info`, disabled until 8 characters). Below it the keyboard.
+- **Keyboard (`TouchKeyboard`):** four rows filling the width, 6 px gaps (~49 px high keys, ~130 px wide on the panel). Keys `--surface-2`, special keys `--surface-3`, Enter (Connect) and an active shift `--info`; caps lock underlines the shift arrow. Layers: letters, `?123` (digits and common symbols), `=\<` (the rest of printable ASCII).
+- **Connecting:** an indeterminate bar and "Connecting to …", up to ~25 s.

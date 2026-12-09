@@ -1,10 +1,15 @@
 // Lets the unprivileged deskdashboard service set the time zone and reboot or power off the Pi
-// (plan/10-web-admin.md § System-level settings). Installed to /etc/polkit-1/rules.d/ by setup.sh.
+// (plan/10-web-admin.md § System-level settings), and scan for and join Wi-Fi networks from the panel's Wi-Fi sheet
+// (plan/phases/phase-10-wifi-recovery.md). Installed to /etc/polkit-1/rules.d/ by setup.sh.
 polkit.addRule(function(action, subject) {
-    if (subject.user == "deskdashboard" &&
-        (action.id == "org.freedesktop.timedate1.set-timezone" ||
-         action.id == "org.freedesktop.login1.reboot" ||
-         action.id == "org.freedesktop.login1.power-off")) {
+    if (subject.user != "deskdashboard") return polkit.Result.NOT_HANDLED;
+    if (action.id == "org.freedesktop.timedate1.set-timezone" ||
+        action.id == "org.freedesktop.login1.reboot" ||
+        action.id == "org.freedesktop.login1.power-off" ||
+        action.id == "org.freedesktop.NetworkManager.network-control" ||
+        action.id == "org.freedesktop.NetworkManager.wifi.scan" ||
+        action.id == "org.freedesktop.NetworkManager.enable-disable-wifi" ||
+        action.id == "org.freedesktop.NetworkManager.settings.modify.system") {
         return polkit.Result.YES;
     }
 });

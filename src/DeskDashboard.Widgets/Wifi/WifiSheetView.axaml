@@ -1,0 +1,143 @@
+<!-- Wi-Fi sheet (plan/phases/phase-10-wifi-recovery.md): a list of networks, then a password row over a full-width
+     on-screen keyboard. The view model asks the overlay for thin padding (IOverlaySheetPadding), which leaves
+     1432×276; the top rows keep 66 px on the right clear for the overlay's close button. -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wifi="using:DeskDashboard.Widgets.Wifi"
+             xmlns:ui="using:DeskDashboard.Core.UI"
+             x:Class="DeskDashboard.Widgets.Wifi.WifiSheetView"
+             x:DataType="wifi:WifiSheetViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.pill">
+      <Setter Property="Height" Value="56" />
+      <Setter Property="MinWidth" Value="56" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{DynamicResource InfoBrush}" />
+    </Style>
+    <Style Selector="Button.pill:disabled">
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+    <Style Selector="Button.pill:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Surface3Brush}" />
+    </Style>
+    <Style Selector="Button.net">
+      <Setter Property="Height" Value="64" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="14" />
+      <Setter Property="Background" Value="{DynamicResource Surface2Brush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="Button.net.inuse">
+      <Setter Property="BorderBrush" Value="{DynamicResource OkBrush}" />
+    </Style>
+    <Style Selector="TextBlock.msg">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Foreground" Value="{DynamicResource OkBrush}" />
+      <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+    <Style Selector="TextBlock.msg.error">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- 1: the networks -->
+    <Grid RowDefinitions="56,*" RowSpacing="10" IsVisible="{Binding IsList}">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14" Margin="0,0,66,0">
+        <ui:LineIcon Data="{DynamicResource IconWifi}" Width="28" Height="28" Foreground="{DynamicResource Text2Brush}"
+                     VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+          <TextBlock Text="{Binding Header}" FontSize="22" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="msg" Classes.error="{Binding MessageIsError}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" />
+        </StackPanel>
+        <Button Grid.Column="2" Classes="pill" Command="{Binding RescanCommand}" IsEnabled="{Binding !IsScanning}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ui:LineIcon Data="{DynamicResource IconRefresh}" Width="20" Height="20" Foreground="{DynamicResource Text2Brush}" />
+            <TextBlock Text="{Binding ScanLabel}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden">
+        <ItemsControl ItemsSource="{Binding Networks}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="10" RowSpacing="10" VerticalAlignment="Top" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="wifi:WifiNetworkItem">
+              <Button Classes="net" Classes.inuse="{Binding InUse}"
+                      Command="{Binding $parent[UserControl].((wifi:WifiSheetViewModel)DataContext).ChooseCommand}"
+                      CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding Ssid}" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" FontSize="13" Foreground="{DynamicResource Text3Brush}" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <ui:LineIcon Data="{DynamicResource IconLock}" Width="16" Height="16" IsVisible="{Binding IsSecured}"
+                                 Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Signal}" FontSize="15" Foreground="{DynamicResource Text2Brush}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <TextBlock Grid.Row="1" Text="No networks found. Tap Rescan." IsVisible="{Binding HasNoNetworks}"
+                 FontSize="18" Foreground="{DynamicResource Text3Brush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Grid>
+
+    <!-- 2: the password -->
+    <Grid RowDefinitions="56,*" RowSpacing="6" IsVisible="{Binding IsPassword}">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="10" Margin="0,0,66,0">
+        <Button Classes="pill" Padding="0" Width="56" Command="{Binding BackCommand}">
+          <ui:LineIcon Data="{DynamicResource IconChevL}" Width="24" Height="24" Foreground="{DynamicResource TextBrush}" />
+        </Button>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" MaxWidth="320" Margin="4,0">
+          <TextBlock Text="PASSWORD FOR" FontSize="{DynamicResource FontSizeMicro}" FontWeight="SemiBold" LetterSpacing="1"
+                     Foreground="{DynamicResource Text3Brush}" />
+          <TextBlock Text="{Binding TargetSsid}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+        <Border Grid.Column="2" CornerRadius="14" Padding="16,0" Background="{DynamicResource Surface2Brush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Binding DisplayPassword}" FontSize="22" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Classes="msg error" Text="{Binding Message}" IsVisible="{Binding HasMessage}"
+                       VerticalAlignment="Center" MaxWidth="420" />
+            <TextBlock Grid.Column="1" Text="{Binding PasswordHint}" IsVisible="{Binding !HasMessage}" FontSize="15"
+                       Foreground="{DynamicResource Text3Brush}" VerticalAlignment="Center" />
+          </Grid>
+        </Border>
+        <Button Grid.Column="3" Classes="pill" Padding="0" Width="56" Command="{Binding ToggleShowPasswordCommand}">
+          <ui:LineIcon Data="{DynamicResource IconEye}" Width="24" Height="24" Foreground="{DynamicResource Text2Brush}" />
+        </Button>
+        <Button Grid.Column="4" Classes="pill primary" Width="160" Content="Connect" Command="{Binding ConnectCommand}" />
+      </Grid>
+      <ui:TouchKeyboard Grid.Row="1" Text="{Binding Password}" MaxLength="63" EnterLabel="Connect"
+                        EnterCommand="{Binding ConnectCommand}" />
+    </Grid>
+
+    <!-- 3: connecting -->
+    <StackPanel IsVisible="{Binding IsBusy}" Spacing="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <ProgressBar IsIndeterminate="True" Width="360" Height="6" />
+      <TextBlock Text="{Binding BusyText}" FontSize="24" HorizontalAlignment="Center" />
+      <TextBlock Text="This can take up to half a minute." FontSize="15" Foreground="{DynamicResource Text3Brush}"
+                 HorizontalAlignment="Center" />
+    </StackPanel>
+  </Panel>
+</UserControl>

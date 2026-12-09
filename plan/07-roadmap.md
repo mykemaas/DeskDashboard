@@ -209,6 +209,20 @@ Needs the agent command channel (Phase 4). The huddle panel also needs context p
 
 ---
 
+## Phase 10: Wi-Fi recovery on the panel ([phase-10](phases/phase-10-wifi-recovery.md)) 🚧 (2026-12-09)
+
+The Pi dropped off Wi-Fi on 2026-12-09 and the only way back in was a console reached by editing `cmdline.txt` from a PC.
+
+- [x] Wi-Fi service: `nmcli` status, scan and connect as the service user; saved profiles found by SSID and brought up by UUID
+- [x] `WifiMonitor` and a **NO WI-FI · TAP TO FIX** badge on the clock (down 45 s, no Ethernet)
+- [x] Info sheet **Wi-Fi** row; **Wi-Fi sheet** (networks, password page) with an on-screen **`TouchKeyboard`**
+- [x] Polkit rule: NetworkManager network-control, scan, radio, modify system connections
+- [ ] Install the rule on the Pi and run the exit test
+
+**Exit criteria:** with Wi-Fi taken down, the clock shows NO WI-FI within about a minute. From the panel alone, rejoin a saved network, and join with a typed password after the saved one was made wrong. The connection survives a reboot.
+
+---
+
 ## Phase 9+: Backlog
 
 Pick from [04-widgets.md § Future widget backlog](04-widgets.md#future-widget-backlog). Suggested order:

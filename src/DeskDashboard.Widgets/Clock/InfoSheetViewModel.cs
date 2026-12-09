@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeskDashboard.Core.Diagnostics;
+using DeskDashboard.Core.Network;
 using DeskDashboard.Core.Screen;
 using DeskDashboard.Core.Widgets;
 
@@ -10,7 +11,8 @@ namespace DeskDashboard.Widgets.Clock;
 /// <summary>
 /// The on-panel info sheet, opened by a long-press on the clock (plan/10-web-admin.md § Touchscreen settings;
 /// mockup DD.infoSheet): the admin URL as text and a QR code, a few status lines, and "Restart dashboard" with a
-/// two-tap confirm; a Night mode switch (until the next automatic change) and Screen off (until a PC wakes or a tap).
+/// two-tap confirm; a Night mode switch (until the next automatic change) and Screen off (until a PC wakes or a tap);
+/// and a Wi-Fi row that opens the Wi-Fi sheet (Phase 10).
 /// </summary>
 public sealed partial class InfoSheetViewModel : WidgetViewModel
 {
@@ -22,10 +24,20 @@ public sealed partial class InfoSheetViewModel : WidgetViewModel
     private readonly ITimer _disarm;
     private readonly ScreenPowerService? _screen;
     private readonly NightModeService? _night;
+    private readonly Action? _openWifi;
 
     public InfoSheetViewModel(SystemSnapshot s, IAppControl? app, TimeProvider time,
-        ScreenPowerService? screen = null, NightModeService? night = null)
+        ScreenPowerService? screen = null, NightModeService? night = null, WifiStatus? wifi = null, Action? openWifi = null)
     {
+        _openWifi = openWifi;
+        WifiName = wifi switch
+        {
+            { IsConnected: true, Ssid: { } ssid } => ssid,
+            { IsConnected: true } => "Connected",
+            { State: WifiLinkState.Connecting } => "Connecting…",
+            { State: WifiLinkState.Unknown } or null => "Choose a network",
+            _ => "Not connected",
+        };
         _app = app;
         _screen = screen;
         _night = night;
@@ -54,6 +66,15 @@ public sealed partial class InfoSheetViewModel : WidgetViewModel
     public string Wifi { get; }
     public string TimeSync { get; }
     public bool TimeSynced { get; }
+
+    /// <summary>The Wi-Fi row's second line: the network's name, or "Not connected".</summary>
+    public string WifiName { get; }
+
+    public bool CanWifi => _openWifi is not null;
+
+    /// <summary>Replaces this sheet with the Wi-Fi sheet.</summary>
+    [RelayCommand]
+    private void OpenWifi() => _openWifi?.Invoke();
 
     public bool CanNight => _night is not null;
     public bool CanScreenOff => _screen is not null;

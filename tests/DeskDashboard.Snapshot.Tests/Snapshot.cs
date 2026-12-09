@@ -47,7 +47,34 @@ public static class Snapshot
             Content = new Border { Padding = new Thickness(12), Child = host },
         };
         window.Bind(Window.BackgroundProperty, window.GetResourceObservable("BgBrush"));
+        RenderAndCompare(name, window, caller);
+    }
+
+    /// <summary>
+    /// Renders <paramref name="vm"/> as an overlay over an empty page on the full 1480×320 panel, as the app's overlay
+    /// layer shows it (scrim, sheet, close button).
+    /// </summary>
+    public static void MatchOverlay(string name, WidgetViewModel vm, bool night = false, [CallerFilePath] string caller = "")
+    {
+        Application.Current!.RequestedThemeVariant = night ? AppThemeVariants.Night : AppThemeVariants.Day;
+        var overlay = new OverlayService();
+        overlay.Show(vm);
+        var host = new OverlayHost { Service = overlay };
+        var window = new Window
+        {
+            Width = 1480, Height = 320, SizeToContent = SizeToContent.Manual,
+            Content = host,
+        };
+        window.Bind(Window.BackgroundProperty, window.GetResourceObservable("BgBrush"));
+        // Skip the 160 ms fade-in, so the capture never lands mid-animation.
+        RenderAndCompare(name, window, caller, () => { host.Transitions = null; host.Opacity = 1; });
+    }
+
+    private static void RenderAndCompare(string name, Window window, string caller, Action? settle = null)
+    {
         window.Show();
+        Dispatcher.UIThread.RunJobs();
+        settle?.Invoke();
         for (var i = 0; i < 3; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); }
         using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("Nothing rendered");
         window.Close();
