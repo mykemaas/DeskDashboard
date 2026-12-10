@@ -33,3 +33,7 @@ The build fails if `Theme.axaml` is out of date with the tokens; run `gen-theme`
 ```
 
 Set the panel's rotation and DRM card in `/etc/deskdashboard/appsettings.Production.json` on the Pi (`Display:Rotation`, `Display:RotationStrategy`, `Display:DrmCard`).
+
+## Licence
+
+[MIT](LICENSE). Two things in the repo keep their own licences, with their notices in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md): the Inter font files (SIL Open Font License 1.1) and the icon paths taken from [Lucide](https://lucide.dev) (ISC).
